@@ -230,6 +230,8 @@ body.enSala #lDots i[data-s="7"]{display:block}
 #arbAviso{position:fixed;left:0;right:0;top:0;z-index:70;background:#0b2545;color:#fff;text-align:center;padding:10px 8px;font-size:26px;font-weight:800;line-height:1.15}
 #arbAviso small{display:block;font-size:15px;font-weight:500;margin-top:3px}
 #arbGrid{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:6px 0}
+#arbGrid.g10{grid-template-columns:repeat(3,1fr)}
+@media(min-width:900px){#arbGrid.g10{grid-template-columns:repeat(5,1fr)}}
 #arbGrid .vt{position:relative;aspect-ratio:4/3;background:#000;overflow:hidden;border:1px solid #3a3f47}
 #arbGrid video{width:100%;height:100%;object-fit:cover;display:block}
 #arbGrid .vt span{position:absolute;left:0;right:0;bottom:0;padding:3px 6px;font-size:13px;color:#fff;background:rgba(0,0,0,.65);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -404,6 +406,7 @@ input,select{background:#1a1d21;color:#fff;border-color:var(--line)}
   <div class="card" id="cSin">
     <div class="lbl">Competencia en vivo</div>
     <div class="note" id="cInfo"></div>
+    <div class="row"><div><span class="lbl">Tu nombre (obligatorio para competir)</span><input id="cNombre" placeholder="Nombre y apellido" autocomplete="off"></div></div>
     <div class="row"><div><span class="lbl">Tipo de carrera</span><select id="cModo"><option value="dist">Por distancia</option><option value="tiempo">Por tiempo</option></select></div></div>
     <div class="row">
       <div><span class="lbl" id="cDistLbl">Distancia (metros)</span><input id="cDist" type="text" inputmode="decimal"></div>
@@ -411,6 +414,7 @@ input,select{background:#1a1d21;color:#fff;border-color:var(--line)}
     </div>
     <div class="chips" id="cChips"></div>
     <div class="row"><button class="pri" id="cCrear">Crear competencia (yo también remo)</button></div>
+    <div class="row"><div><span class="lbl">Si sos árbitro: remeros con cámara</span><select id="cCap"><option value="4">Hasta 4 remeros</option><option value="10">Hasta 10 remeros (mejor desde una PC)</option></select></div></div>
     <div class="row"><button id="cCrearArb">Crear como árbitro (yo no remo)</button></div>
     <div class="note">Como árbitro ves las cámaras de los remeros en vivo, habilitás la prueba y recibís el video, las posiciones y los registros.</div>
     <div class="row"><div><span class="lbl">Código de sala</span><input id="cCod" maxlength="4" autocapitalize="characters" autocomplete="off" placeholder="Ej: K7QM"></div></div>
@@ -435,6 +439,7 @@ input,select{background:#1a1d21;color:#fff;border-color:var(--line)}
     <div class="row"><button id="cVid">Video con los demás: sí</button></div>
     <div class="note" id="cVidEst"></div>
     <div class="row"><button class="pri" id="cListo">Estoy listo</button><button class="pri hide" id="cLargar">Largar</button><button class="hide" id="cFinal">Dar por terminada</button></div>
+    <div class="note hide" id="cMsg" style="color:#ffb4b4;font-weight:600"></div>
     <div class="row"><button class="pri hide" id="cXls">Planilla de resultados (Excel)</button></div>
     <div class="row"><button class="pri hide" id="cImg">Imagen de resultados (con fotos)</button><button id="cWaRes" class="hide">Resultados por WhatsApp (texto)</button></div>
     <div class="row"><button id="cSalir">Salir de la sala</button></div>
@@ -572,7 +577,7 @@ input,select{background:#1a1d21;color:#fff;border-color:var(--line)}
 
 <script>
 'use strict';
-const APP_V = 34;
+const APP_V = 37;
 const KEY = 'ergoVivo.v2', KEYH = 'ergoVivo.hist';
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -1876,7 +1881,7 @@ async function fb(m, path, body){
   if (!r.ok) throw new Error('HTTP ' + r.status);
   return r.json();
 }
-function compMsg(t){ aviso(t); }
+function compMsg(t){ aviso(t); const m = $('cMsg'); if (m) { m.textContent = t || ''; m.classList.toggle('hide', !t); } }
 async function compSync(){   // hora del servidor: mejor de 3 mediciones
   let best = null;
   for (let i = 0; i < 3; i++) {
@@ -1916,15 +1921,21 @@ $('cDist').onchange = e => {
 };
 $('cChips').onclick = e => { const d = +e.target.dataset.d; if (!d) return; CC.dist = d; if (CC.split > d) CC.split = SPLITS[CC.modo].slice().reverse().find(x => x <= d) || d; ccRender(); };
 $('cSplit').onchange = e => { CC.split = Math.min(+e.target.value, CC.dist); ccRender(); };
+function compNombre(){   // para remar hace falta un nombre real: sale en las posiciones, el Excel y la imagen
+  const inp = $('cNombre'), v = (inp.value || '').trim().replace(/\s+/g, ' ').slice(0, 30);
+  if (v && v !== CFG.activo) { if (!CFG.perfiles[v]) { const P = prof(); CFG.perfiles[v] = { dist:P.dist, split:P.split, plan:P.plan.slice(), ant:[] }; } CFG.activo = v; save(); cambioDistancia(); }
+  if (!CFG.activo || CFG.activo === DEFAULTS.activo || CFG.activo.length < 2) { tab('comp'); compMsg('Escribí tu nombre y apellido para competir.'); inp.focus(); return false; }
+  return true;
+}
 async function compCrear(arb){
-  arb = arb === true; compMsg(''); $('cDist').blur();
+  arb = arb === true; compMsg(''); if (!arb && !compNombre()) return; $('cDist').blur();
   try {
     await compSync();
     let code = '', libre = false;
     for (let i = 0; i < 8 && !libre; i++) { code = Array.from({ length:4 }, () => ALF[Math.floor(Math.random() * ALF.length)]).join(''); libre = (await fb('GET', code + '/modo')) == null; }
     if (!libre) throw new Error('no se pudo generar un código libre');
     await fb('PUT', code, { modo:CC.modo, dist:CC.dist, split:CC.split, estado:'espera', host:COMP.id, creada:{ '.sv':'timestamp' },
-      ...(arb ? { arb:COMP.id } : { rem:{ [COMP.id]:{ n:CFG.activo, listo:false, pm:pmOn(), ts:{ '.sv':'timestamp' } } } }) });
+      ...(arb ? { arb:COMP.id, cap:+$('cCap').value === 10 ? 10 : 4 } : { rem:{ [COMP.id]:{ n:CFG.activo, listo:false, pm:pmOn(), ts:{ '.sv':'timestamp' }, j:{ '.sv':'timestamp' } } } }) });
     COMP.host = true; COMP.mirar = arb; COMP.esArb = arb; if (!arb) compAplica({ modo:CC.modo, dist:CC.dist, split:CC.split }); compEntrar(code);
   } catch(e){ compMsg(errFb(e)); }
 }
@@ -1936,6 +1947,7 @@ function compAplica(s){   // la prueba de la sala pasa a ser el plan activo (se 
 }
 async function compUnir(code, mirar){
   code = (code || '').trim().toUpperCase(); compMsg('');
+  if (!mirar && !compNombre()) { $('cCod').value = code; return; }
   if (code.length !== 4) { compMsg('El código tiene 4 letras o números.'); return; }
   try {
     await compSync();
@@ -1946,7 +1958,7 @@ async function compUnir(code, mirar){
     if (tarde && !mirar && !COMP.host) compMsg('La carrera ya largó: entrás como espectador.');
     if (!COMP.mirar) {
       if (!(s.rem && s.rem[COMP.id])) compAplica(s);
-      await fb('PATCH', `${code}/rem/${COMP.id}`, { n:CFG.activo, listo:false, pm:pmOn(), ts:{ '.sv':'timestamp' } });
+      await fb('PATCH', `${code}/rem/${COMP.id}`, { n:CFG.activo, listo:false, pm:pmOn(), ts:{ '.sv':'timestamp' }, ...(s.rem && s.rem[COMP.id] && s.rem[COMP.id].j ? {} : { j:{ '.sv':'timestamp' } }) });   // j: hora de ingreso, fija
     }
     compEntrar(code);
     if (s.arb && !COMP.mirar && !CAM.stream) camOn().catch(() => {});   // sala con árbitro: la cámara se enciende al entrar para que el árbitro vea que estás
@@ -1977,6 +1989,7 @@ async function compSalir(silencio, msg){
 const VID = { p:{}, vistos:{}, timer:null, draw:null, busy:false, cv:document.createElement('canvas'), track:null, max:4 };
 const VID_ICE = { iceServers:[{ urls:'stun:stun.l.google.com:19302' }, { urls:'stun:stun1.l.google.com:19302' }] };
 const vidOn = () => CFG.vid !== false;
+const vidMax = () => (COMP.data && COMP.data.arb && COMP.data.cap === 10) ? 10 : 4;
 function vidIniciar(){
   vidDetener(null, true);
   if (COMP.mirar && !COMP.esArb) return;
@@ -2056,13 +2069,13 @@ async function vidTick(){
   try {
     vidPista();
     const rem = (COMP.data && COMP.data.rem) || {};
-    const ids = Object.keys(rem).sort((a, b) => (rem[a].ts || 0) - (rem[b].ts || 0) || (a < b ? -1 : 1)).slice(0, VID.max);
+    const ids = Object.keys(rem).sort((a, b) => (rem[a].j || rem[a].ts || 0) - (rem[b].j || rem[b].ts || 0) || (a < b ? -1 : 1)).slice(0, vidMax());
     if (!COMP.esArb && !ids.includes(COMP.id)) { Object.keys(VID.p).forEach(vidCerrar); vidEstado(true); return; }
     const arb = COMP.data && COMP.data.arb, peers = COMP.esArb ? ids : arb ? [arb] : ids.filter(i => i !== COMP.id);
     Object.keys(VID.p).forEach(i => { if (!peers.includes(i)) vidCerrar(i); });
     if (!peers.length) { vidEstado(); return; }
     const data = (await fb('GET', COMP.sala + '_v')) || {};
-    for (const peer of peers) {
+    await Promise.all(peers.map(async peer => {
       const lo = COMP.id < peer, pair = lo ? `${COMP.id}~${peer}` : `${peer}~${COMP.id}`, node = data[pair] || {}; let e = VID.p[peer];
       const caida = e && (e.pc.connectionState === 'failed' || e.pc.connectionState === 'closed');
       if (lo) {
@@ -2072,7 +2085,7 @@ async function vidTick(){
         }
       } else if (node.o && VID.vistos[peer] !== node.o.k && !(e && e.busy)) { VID.vistos[peer] = node.o.k; await vidResponde(peer, pair, node.o); }
       else if (caida) vidCerrar(peer);
-    }
+    }));
     document.querySelectorAll('.vt').forEach(t => { const r = rem[t.dataset.p], v = t.querySelector('video');
       t.querySelector('span').textContent = vidNombre(t.dataset.p) + (COMP.esArb ? (v.videoWidth ? '' : ' · sin imagen') + (r && r.listo ? ' · LISTO' : '') : ''); });
     vidEstado();
@@ -2081,18 +2094,18 @@ async function vidTick(){
 function vidEstado(fuera){
   $('cVid').textContent = 'Video con los demás: ' + (vidOn() ? 'sí' : 'no');
   const n = Object.values(VID.p).filter(e => e.ok).length, tot = Object.keys(VID.p).length;
-  $('cVidEst').textContent = !vidOn() ? 'No ves ni mostrás video.' : fuera ? `El video es solo para los primeros ${VID.max} remeros de la sala.` : COMP.esArb ? '' : COMP.mirar ? 'Como espectador no ves el video de los remeros.'
+  $('cVidEst').textContent = !vidOn() ? 'No ves ni mostrás video.' : fuera ? `El video es solo para los primeros ${vidMax()} remeros de la sala.` : COMP.esArb ? '' : COMP.mirar ? 'Como espectador no ves el video de los remeros.'
     : `${tot ? `${n} de ${tot} conectados` : 'Esperando a los otros remeros'}${CAM.stream ? '' : ' · tu cámara está apagada, así que no te ven (activala en En vivo)'}.`;
 }
 $('cVid').onclick = () => { CFG.vid = !vidOn(); save(); if (!vidOn()) Object.keys(VID.p).forEach(vidCerrar); vidEstado(); };
 
 /* ================= árbitro: panel, habilitación y registro ================= */
 const ARB = { rec:null, chunks:[], blob:null, hash:null, timer:null, cv:document.createElement('canvas') };
-ARB.cv.width = 640; ARB.cv.height = 384;
 const arbEnLinea = e => e.ts && srvNow() - e.ts < 8000;
 function arbLimpiar(){ arbRecParar(true); ARB.blob = null; ARB.hash = null; ARB.chunks = []; }
 function arbRender(){
   const on = !!COMP.esArb; $('arbPanel').classList.toggle('hide', !on); if (!on) return;
+  $('arbGrid').classList.toggle('g10', vidMax() === 10);
   const s = COMP.data, L = s ? compLista() : [], n = srvNow(), term = compTerminada(s), pre = !!(s && s.tp && n < s.tp), prog = !!(s && s.t1);
   const on_ = L.filter(arbEnLinea).length, listos = L.filter(e => e.listo).length;
   $('arbEst').innerHTML = (L.length ? `${on_} de ${L.length} en línea · ${listos} listos` : 'Esperando a los remeros: mandales la invitación por WhatsApp.') +
@@ -2124,22 +2137,24 @@ function arbControl(s, n){
   if (compTerminada(s) && ARB.rec && !ARB.parando) { ARB.parando = true; setTimeout(() => { ARB.parando = false; arbRecParar(false); }, 4000); }
 }
 function arbDibuja(){
-  const c = ARB.cv, g = c.getContext('2d'), s = COMP.data || {}, n = srvNow();
-  g.fillStyle = '#000'; g.fillRect(0, 0, 640, 384);
-  const tiles = [...$('arbGrid').querySelectorAll('.vt')].sort((a, b) => a.dataset.p < b.dataset.p ? -1 : 1).slice(0, 4);
+  const c = ARB.cv, g = c.getContext('2d'), s = COMP.data || {}, n = srvNow(), cap = vidMax(), cols = cap > 4 ? 4 : 2, rows = Math.ceil(cap / cols), W = cols * 320, H = 24 + rows * 180;
+  if (c.width !== W || c.height !== H) { c.width = W; c.height = H; }
+  g.fillStyle = '#000'; g.fillRect(0, 0, W, H);
+  const tiles = [...$('arbGrid').querySelectorAll('.vt')].sort((a, b) => a.dataset.p < b.dataset.p ? -1 : 1).slice(0, cap);
   tiles.forEach((t, i) => {
-    const v = t.querySelector('video'), x = (i % 2) * 320, y = 24 + Math.floor(i / 2) * 180;
+    const v = t.querySelector('video'), x = (i % cols) * 320, y = 24 + Math.floor(i / cols) * 180;
     if (v.videoWidth) g.drawImage(v, x, y, 320, 180);
     g.fillStyle = 'rgba(0,0,0,.65)'; g.fillRect(x, y + 160, 320, 20); g.fillStyle = '#fff'; g.font = '600 14px system-ui, sans-serif'; g.textBaseline = 'middle'; g.fillText(t.querySelector('span').textContent, x + 6, y + 170);
   });
-  g.fillStyle = '#0b2545'; g.fillRect(0, 0, 640, 24); g.fillStyle = '#fff'; g.font = '600 15px system-ui, sans-serif'; g.textBaseline = 'middle';
+  g.fillStyle = '#0b2545'; g.fillRect(0, 0, W, 24); g.fillStyle = '#fff'; g.font = '600 15px system-ui, sans-serif'; g.textBaseline = 'middle';
   const el = s.t0 ? (n - s.t0) / 1000 : null;
   g.fillText(`Sala ${COMP.sala} · hora oficial ${new Date(n).toLocaleTimeString('es-AR', { hour12:false })}${el != null ? ' · ' + (el >= 0 ? 'cronómetro ' + fmt(el) : 'largada en ' + fmt(-el, 0)) : ''}`, 8, 12);
 }
 function arbRecIniciar(){
   if (ARB.rec || !window.MediaRecorder || !ARB.cv.captureStream) return;
   const mime = ['video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm', 'video/mp4'].find(m => MediaRecorder.isTypeSupported(m)) || '';
-  let rec; try { rec = new MediaRecorder(ARB.cv.captureStream(10), mime ? { mimeType:mime, videoBitsPerSecond:300000 } : undefined); } catch(e){ return; }
+  arbDibuja();   // fija el tamaño del video según la capacidad antes de grabar
+  let rec; try { rec = new MediaRecorder(ARB.cv.captureStream(10), mime ? { mimeType:mime, videoBitsPerSecond:vidMax() === 10 ? 700000 : 300000 } : undefined); } catch(e){ return; }
   ARB.rec = rec; ARB.chunks = []; ARB.blob = null; ARB.hash = null; ARB.keep = true;
   rec.ondataavailable = e => { if (e.data && e.data.size) ARB.chunks.push(e.data); };
   rec.onstop = async () => {
@@ -2368,7 +2383,7 @@ function compRender(){
   $('cSin').classList.toggle('hide', en); $('cEn').classList.toggle('hide', !en);
   const P = prof();
   $('cInfo').textContent = `Competís como ${CFG.activo}. Elegí la prueba, creá la sala y mandales el link a los demás. Para ver una carrera sin remar: ingresá el código y tocá "Solo mirar".`;
-  if (!en) { ccRender(); return; }
+  if (!en) { const ni = $('cNombre'); if (!ni.value && CFG.activo !== DEFAULTS.activo && document.activeElement !== ni) ni.value = CFG.activo; ccRender(); return; }
   const s = COMP.data;
   $('cCode').textContent = COMP.sala;
   $('cCfg').textContent = s ? `${s.modo === 'tiempo' ? 'Por tiempo' : 'Por distancia'}: ${tituloDe({ modo:s.modo, dist:s.dist, split:s.split })}${COMP.mirar ? ' · mirando' : ''}${COMP.err > 2 ? ' · sin conexión, reintentando…' : ''}` : 'Conectando…';
@@ -2438,12 +2453,17 @@ $('cSalir').onclick = () => {
   compSalir(false);
 };
 async function compMarcarListo(v){
-  if (v && !pmOn()) { compMsg('Primero conectá tu PM5 con el botón de arriba.'); return; }
+  if (v && !pmOn()) { compMsg('Primero conectá tu PM5 con el botón de arriba (Conectar PM5).'); return; }
   compMsg(''); beep(1, 1);
-  if (v) { landOff = false; girarPantalla(true).then(ok => { girado = ok; }).catch(() => {}); }   // pone la pantalla horizontal si el celular lo permite
-  if (v && (R.running || R.finished)) resetRun();   // ergo en cero antes de largar
-  if (v && !CAM.stream) { await camOn(); await new Promise(r => setTimeout(r, 900)); }   // cámara lista: foto y video de respaldo + cara para la imagen final
-  try { await fb('PATCH', `${COMP.sala}/rem/${COMP.id}`, { listo:v, pm:pmOn(), n:CFG.activo }); if (v) compSubeFoto(); } catch(e){ compMsg(errFb(e)); }
+  try { await fb('PATCH', `${COMP.sala}/rem/${COMP.id}`, { listo:v, pm:pmOn(), n:CFG.activo }); }   // primero «listo»: no depende de la cámara ni de la pantalla
+  catch(e){ compMsg('No se pudo marcar listo: ' + errFb(e)); return; }
+  if (v) {
+    landOff = false; try { girarPantalla(true).then(ok => { girado = ok; }).catch(() => {}); } catch(e){}   // pantalla horizontal si el celular lo permite
+    if (R.running || R.finished) resetRun();   // ergo en cero antes de largar
+    if (!CAM.stream) { try { await Promise.race([camOn(), new Promise(r => setTimeout(r, 6000))]); } catch(e){} }   // cámara: si tarda o falla, no frena nada
+    if (!CAM.stream) compMsg('La cámara no se abrió: el árbitro no te va a ver. Permití la cámara para esta página en Chrome.');
+    else compSubeFoto();
+  }
   compTick();
 }
 $('cListo').onclick = () => { const yo = COMP.data && COMP.data.rem && COMP.data.rem[COMP.id]; compMarcarListo(!(yo && yo.listo)); };
