@@ -572,7 +572,7 @@ input,select{background:#1a1d21;color:#fff;border-color:var(--line)}
 
 <script>
 'use strict';
-const APP_V = 31;
+const APP_V = 32;
 const KEY = 'ergoVivo.v2', KEYH = 'ergoVivo.hist';
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -711,6 +711,10 @@ function textoDe(rec){
 function waDirecto(txt){
   if (!CFG.wa) { aviso('Cargá el número de WhatsApp en la pestaña Plan.'); tab('plan'); $('wa').focus(); return; }
   window.open(`https://wa.me/${CFG.wa}?text=${encodeURIComponent(txt)}`, '_blank');
+}
+async function compartirTexto(txt){   // menú de compartir del celular: WhatsApp deja marcar varios contactos o un grupo a la vez
+  if (navigator.share) { try { await navigator.share({ text:txt }); return; } catch(e){ if (e.name === 'AbortError') return; } }
+  window.open('https://wa.me/?text=' + encodeURIComponent(txt), '_blank');
 }
 async function compartir(blob, nombre, txt){
   if (blob) {
@@ -2445,10 +2449,10 @@ $('cFinal').onclick = async () => { try { await fb('PATCH', COMP.sala, { estado:
 $('cWa').onclick = () => {
   const url = URL_APP + '?sala=' + COMP.sala, s = COMP.data;
   const txt = `Te invito a competir en IndoorIRT${s ? ' (' + tituloDe({ modo:s.modo, dist:s.dist, split:s.split }) + ')' : ''}${s && s.arb ? ', con árbitro: él va a ver tu cámara durante la prueba' : ''}.\nEntrá con este link desde Chrome, conectá tu PM5 y tocá "Estoy listo":\n${url}\nCódigo de sala: ${COMP.sala}`;
-  window.open('https://wa.me/?text=' + encodeURIComponent(txt), '_blank');
+  compartirTexto(txt);
 };
 $('cCopia').onclick = async () => { const url = URL_APP + '?sala=' + COMP.sala; try { await navigator.clipboard.writeText(url); compMsg('Link copiado: ' + url); } catch(e){ compMsg(url); } };
-$('cWaRes').onclick = () => window.open('https://wa.me/?text=' + encodeURIComponent(compTextoRes()), '_blank');
+$('cWaRes').onclick = () => compartirTexto(compTextoRes());
 $('cImg').onclick = compImagen;
 $('cXls').onclick = () => bajarTexto(compCsv(), `competencia_${COMP.sala}_${new Date().toISOString().slice(0, 10)}.csv`);
 
