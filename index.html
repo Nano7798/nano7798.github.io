@@ -227,6 +227,12 @@ body.enSala #lDots i[data-s="7"]{display:block}
 #vidDock .vt.big{width:min(62vw,340px)}
 #vidDock video{width:100%;height:100%;object-fit:cover;display:block}
 #vidDock .vt span{position:absolute;left:0;right:0;bottom:0;padding:2px 5px;font-size:12px;color:#fff;background:rgba(0,0,0,.6);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#arbAviso{position:fixed;left:0;right:0;top:0;z-index:70;background:#0b2545;color:#fff;text-align:center;padding:10px 8px;font-size:26px;font-weight:800;line-height:1.15}
+#arbAviso small{display:block;font-size:15px;font-weight:500;margin-top:3px}
+#arbGrid{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:6px 0}
+#arbGrid .vt{position:relative;aspect-ratio:4/3;background:#000;overflow:hidden;border:1px solid #3a3f47}
+#arbGrid video{width:100%;height:100%;object-fit:cover;display:block}
+#arbGrid .vt span{position:absolute;left:0;right:0;bottom:0;padding:3px 6px;font-size:13px;color:#fff;background:rgba(0,0,0,.65);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 /* ===== tema oscuro (como ErgData) ===== */
 :root{--navy:#ffffff;--ink:#ffffff;--paper:#000000;--card:#101113;--line:#2a2d31;--muted:#9aa3ad;--acc:#2196f3;--cel:#74acdf;--ok:#3ddc84;--bad:#ff5a4f;color-scheme:dark}
 header{background:#000;color:#fff;border-bottom:2px solid var(--cel);box-shadow:none}
@@ -393,6 +399,7 @@ input,select{background:#1a1d21;color:#fff;border-color:var(--line)}
 
 <!-- ============ PLAN ============ -->
 <div id="vidDock" class="hide"></div>
+<div id="arbAviso" class="hide"></div>
 <section id="vComp" class="hide">
   <div class="card" id="cSin">
     <div class="lbl">Competencia en vivo</div>
@@ -403,7 +410,9 @@ input,select{background:#1a1d21;color:#fff;border-color:var(--line)}
       <div><span class="lbl">Parcial cada</span><select id="cSplit"></select></div>
     </div>
     <div class="chips" id="cChips"></div>
-    <div class="row"><button class="pri" id="cCrear">Crear competencia</button></div>
+    <div class="row"><button class="pri" id="cCrear">Crear competencia (yo también remo)</button></div>
+    <div class="row"><button id="cCrearArb">Crear como árbitro (yo no remo)</button></div>
+    <div class="note">Como árbitro ves las cámaras de los remeros en vivo, habilitás la prueba y recibís el video, las posiciones y los registros.</div>
     <div class="row"><div><span class="lbl">Código de sala</span><input id="cCod" maxlength="4" autocapitalize="characters" autocomplete="off" placeholder="Ej: K7QM"></div></div>
     <div class="row"><button class="pri" id="cUnir">Unirme</button><button id="cMirar">Solo mirar</button></div>
   </div>
@@ -412,6 +421,15 @@ input,select{background:#1a1d21;color:#fff;border-color:var(--line)}
     <div class="cod" id="cCode"></div>
     <div class="note" id="cCfg" style="text-align:center"></div>
     <div class="row"><button class="pri" id="cWa">Invitar por WhatsApp</button><button id="cCopia">Copiar link</button></div>
+    <div id="arbPanel" class="hide">
+      <div class="lbl" style="margin-top:10px">Árbitro · cámaras en vivo</div>
+      <div id="arbGrid"></div>
+      <div class="note" id="arbEst"></div>
+      <div class="row" id="arbMinW"><div><span class="lbl">Largada dentro de</span><select id="arbMin"><option value="1">1 minuto</option><option value="2" selected>2 minutos</option><option value="3">3 minutos</option><option value="5">5 minutos</option></select></div></div>
+      <div class="row"><button class="pri" id="arbHab">Habilitar prueba</button><button class="hide" id="arbCancel">Cancelar habilitación</button></div>
+      <div class="note" id="arbRec"></div>
+      <div class="row"><button class="pri hide" id="arbComp">Compartir video, posiciones y registros</button></div>
+    </div>
     <div class="rk" id="cRank"></div>
     <div class="note" id="cNota"></div>
     <div class="row"><button id="cVid">Video con los demás: sí</button></div>
@@ -554,7 +572,7 @@ input,select{background:#1a1d21;color:#fff;border-color:var(--line)}
 
 <script>
 'use strict';
-const APP_V = 30;
+const APP_V = 31;
 const KEY = 'ergoVivo.v2', KEYH = 'ergoVivo.hist';
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -1894,16 +1912,16 @@ $('cDist').onchange = e => {
 };
 $('cChips').onclick = e => { const d = +e.target.dataset.d; if (!d) return; CC.dist = d; if (CC.split > d) CC.split = SPLITS[CC.modo].slice().reverse().find(x => x <= d) || d; ccRender(); };
 $('cSplit').onchange = e => { CC.split = Math.min(+e.target.value, CC.dist); ccRender(); };
-async function compCrear(){
-  compMsg(''); $('cDist').blur();
+async function compCrear(arb){
+  arb = arb === true; compMsg(''); $('cDist').blur();
   try {
     await compSync();
     let code = '', libre = false;
     for (let i = 0; i < 8 && !libre; i++) { code = Array.from({ length:4 }, () => ALF[Math.floor(Math.random() * ALF.length)]).join(''); libre = (await fb('GET', code + '/modo')) == null; }
     if (!libre) throw new Error('no se pudo generar un código libre');
     await fb('PUT', code, { modo:CC.modo, dist:CC.dist, split:CC.split, estado:'espera', host:COMP.id, creada:{ '.sv':'timestamp' },
-      rem:{ [COMP.id]:{ n:CFG.activo, listo:false, pm:pmOn(), ts:{ '.sv':'timestamp' } } } });
-    COMP.host = true; COMP.mirar = false; compAplica({ modo:CC.modo, dist:CC.dist, split:CC.split }); compEntrar(code);
+      ...(arb ? { arb:COMP.id } : { rem:{ [COMP.id]:{ n:CFG.activo, listo:false, pm:pmOn(), ts:{ '.sv':'timestamp' } } } }) });
+    COMP.host = true; COMP.mirar = arb; COMP.esArb = arb; if (!arb) compAplica({ modo:CC.modo, dist:CC.dist, split:CC.split }); compEntrar(code);
   } catch(e){ compMsg(errFb(e)); }
 }
 function compAplica(s){   // la prueba de la sala pasa a ser el plan activo (se restaura al salir)
@@ -1920,13 +1938,14 @@ async function compUnir(code, mirar){
     const s = await fb('GET', code);
     if (!s || !s.modo) { compMsg('No existe la sala ' + code + '. Revisá el código.'); return; }
     const tarde = s.t1 && srvNow() > s.t1 - 1000;
-    COMP.host = s.host === COMP.id; COMP.mirar = !!mirar || (tarde && !COMP.host);
+    COMP.host = s.host === COMP.id; COMP.esArb = !!s.arb && s.arb === COMP.id; COMP.mirar = !!mirar || COMP.esArb || (tarde && !COMP.host);
     if (tarde && !mirar && !COMP.host) compMsg('La carrera ya largó: entrás como espectador.');
     if (!COMP.mirar) {
       if (!(s.rem && s.rem[COMP.id])) compAplica(s);
       await fb('PATCH', `${code}/rem/${COMP.id}`, { n:CFG.activo, listo:false, pm:pmOn(), ts:{ '.sv':'timestamp' } });
     }
     compEntrar(code);
+    if (s.arb && !COMP.mirar && !CAM.stream) camOn().catch(() => {});   // sala con árbitro: la cámara se enciende al entrar para que el árbitro vea que estás
   } catch(e){ compMsg(errFb(e)); }
 }
 function compEntrar(code){
@@ -1942,6 +1961,7 @@ async function compSalir(silencio, msg){
   if (!COMP.mirar) await liberarPM5();
   if (code && !silencio) { try { if (COMP.host) { await fb('DELETE', code); await fb('DELETE', code + '_f'); await fb('DELETE', code + '_v'); } else if (!COMP.mirar) { await fb('DELETE', `${code}/rem/${COMP.id}`); await fb('DELETE', `${code}_f/${COMP.id}`); } } catch(e){} }
   if (COMP.prev) { const P = CFG.perfiles[COMP.prev.nombre]; if (P) { P.modo = COMP.prev.modo; P.dist = COMP.prev.dist; P.split = COMP.prev.split; normaliza(P); save(); cambioDistancia(); } COMP.prev = null; }
+  arbLimpiar(); COMP.esArb = false;
   COMP.sala = null; COMP.data = null; COMP.host = false; COMP.mirar = false; COMP.go = false; COMP.tStart = null; COMP.finData = null; COMP.dq = false; COMP.finSnap = null; COMP.cerrada = false;
   document.body.classList.remove('enSala'); $('cuenta').classList.add('hide'); $('compVivo').classList.add('hide');
   if (landS >= NLAND) landS = 0;
@@ -1955,6 +1975,7 @@ const VID_ICE = { iceServers:[{ urls:'stun:stun.l.google.com:19302' }, { urls:'s
 const vidOn = () => CFG.vid !== false;
 function vidIniciar(){
   vidDetener(null, true);
+  if (COMP.mirar && !COMP.esArb) return;
   if (typeof RTCPeerConnection === 'undefined') { $('cVidEst').textContent = 'Este navegador no soporta video en vivo.'; return; }
   try { VID.track = VID.cv.captureStream(10).getVideoTracks()[0]; } catch(e){ VID.track = null; }
   VID.timer = setInterval(vidTick, 1500); VID.draw = setInterval(vidDibuja, 100); vidEstado();
@@ -1963,13 +1984,13 @@ function vidDetener(code, silencio){
   clearInterval(VID.timer); clearInterval(VID.draw); VID.timer = VID.draw = null;
   const peers = Object.keys(VID.p); peers.forEach(vidCerrar); VID.vistos = {};
   if (VID.track) { try { VID.track.stop(); } catch(e){} VID.track = null; }
-  $('vidDock').innerHTML = ''; $('vidDock').classList.add('hide');
+  $('vidDock').innerHTML = ''; $('vidDock').classList.add('hide'); $('arbGrid').innerHTML = '';
   if (code && !silencio && !COMP.host) peers.forEach(i => fb('DELETE', `${code}_v/${COMP.id < i ? COMP.id + '~' + i : i + '~' + COMP.id}`).catch(() => {}));
 }
 function vidCerrar(peer){
   const e = VID.p[peer]; delete VID.p[peer];
   if (e) { e.pc.onconnectionstatechange = null; e.pc.ontrack = null; try { e.pc.close(); } catch(x){} }
-  const t = $('vidDock').querySelector(`[data-p="${peer}"]`); if (t) t.remove();
+  const t = document.querySelector(`.vt[data-p="${peer}"]`); if (t) t.remove();
   $('vidDock').classList.toggle('hide', !$('vidDock').children.length);
 }
 function vidDibuja(){
@@ -1979,7 +2000,7 @@ function vidDibuja(){
   g.fillStyle = 'rgba(0,0,0,.55)'; g.fillRect(0, D.h - 20, D.w, 20); g.fillStyle = '#fff'; g.font = '600 13px Roboto, system-ui, sans-serif'; g.textBaseline = 'middle'; g.fillText(CFG.activo, 6, D.h - 10);
 }
 function vidPista(){   // manda o corta mi cámara según esté encendida
-  const quiero = !!(CAM.stream && $('camVideo').videoWidth && vidOn() && VID.track);
+  const quiero = !!(CAM.stream && $('camVideo').videoWidth && vidOn() && VID.track && !COMP.esArb);
   Object.values(VID.p).forEach(e => { const t = quiero ? VID.track : null; if (e.snd && e.snd.track !== t) e.snd.replaceTrack(t).catch(() => {}); });
 }
 function vidIce(pc){
@@ -1998,13 +2019,14 @@ function vidPC(peer, oferta){
   pc.onconnectionstatechange = () => { e.ok = pc.connectionState === 'connected'; vidEstado(); };
   return e;
 }
-function vidEnvia(e){ if (e.snd && CAM.stream && vidOn() && VID.track) e.snd.replaceTrack(VID.track).catch(() => {}); }
+function vidEnvia(e){ if (e.snd && CAM.stream && vidOn() && VID.track && !COMP.esArb) e.snd.replaceTrack(VID.track).catch(() => {}); }
 function vidNombre(peer){ const r = COMP.data && COMP.data.rem && COMP.data.rem[peer]; return r && r.n ? r.n : 'Remero'; }
 function vidTile(peer, stream){
-  const dock = $('vidDock'); let t = dock.querySelector(`[data-p="${peer}"]`);
+  if (COMP.data && COMP.data.arb && !COMP.esArb) return;   // con árbitro, los remeros no ven las cámaras
+  const dock = COMP.esArb ? $('arbGrid') : $('vidDock'); let t = dock.querySelector(`[data-p="${peer}"]`);
   if (!t) { t = document.createElement('div'); t.className = 'vt'; t.dataset.p = peer; t.innerHTML = '<video autoplay playsinline muted></video><span></span>'; t.onclick = () => t.classList.toggle('big'); dock.appendChild(t); }
   const v = t.querySelector('video'); if (v.srcObject !== stream) { v.srcObject = stream; v.play().catch(() => {}); }
-  t.querySelector('span').textContent = vidNombre(peer); dock.classList.remove('hide');
+  t.querySelector('span').textContent = vidNombre(peer); if (!COMP.esArb) dock.classList.remove('hide');
 }
 async function vidOferta(peer, pair){
   vidCerrar(peer); const e = vidPC(peer, true); e.busy = true; e.k = nuevoId();
@@ -2024,15 +2046,15 @@ async function vidResponde(peer, pair, o){
   } catch(x){ vidCerrar(peer); } finally { e.busy = false; }
 }
 async function vidTick(){
-  if (!COMP.sala || COMP.mirar || VID.busy) return;
-  if (!vidOn()) { Object.keys(VID.p).forEach(vidCerrar); vidEstado(); return; }
+  if (!COMP.sala || (COMP.mirar && !COMP.esArb) || VID.busy) return;
+  if (!COMP.esArb && !vidOn()) { Object.keys(VID.p).forEach(vidCerrar); vidEstado(); return; }
   VID.busy = true;
   try {
     vidPista();
     const rem = (COMP.data && COMP.data.rem) || {};
     const ids = Object.keys(rem).sort((a, b) => (rem[a].ts || 0) - (rem[b].ts || 0) || (a < b ? -1 : 1)).slice(0, VID.max);
-    if (!ids.includes(COMP.id)) { Object.keys(VID.p).forEach(vidCerrar); vidEstado(true); return; }
-    const peers = ids.filter(i => i !== COMP.id);
+    if (!COMP.esArb && !ids.includes(COMP.id)) { Object.keys(VID.p).forEach(vidCerrar); vidEstado(true); return; }
+    const arb = COMP.data && COMP.data.arb, peers = COMP.esArb ? ids : arb ? [arb] : ids.filter(i => i !== COMP.id);
     Object.keys(VID.p).forEach(i => { if (!peers.includes(i)) vidCerrar(i); });
     if (!peers.length) { vidEstado(); return; }
     const data = (await fb('GET', COMP.sala + '_v')) || {};
@@ -2047,7 +2069,8 @@ async function vidTick(){
       } else if (node.o && VID.vistos[peer] !== node.o.k && !(e && e.busy)) { VID.vistos[peer] = node.o.k; await vidResponde(peer, pair, node.o); }
       else if (caida) vidCerrar(peer);
     }
-    $('vidDock').querySelectorAll('.vt').forEach(t => { t.querySelector('span').textContent = vidNombre(t.dataset.p); });
+    document.querySelectorAll('.vt').forEach(t => { const r = rem[t.dataset.p], v = t.querySelector('video');
+      t.querySelector('span').textContent = vidNombre(t.dataset.p) + (COMP.esArb ? (v.videoWidth ? '' : ' · sin imagen') + (r && r.listo ? ' · LISTO' : '') : ''); });
     vidEstado();
   } catch(x){} finally { VID.busy = false; }
 }
@@ -2059,6 +2082,85 @@ function vidEstado(fuera){
 }
 $('cVid').onclick = () => { CFG.vid = !vidOn(); save(); if (!vidOn()) Object.keys(VID.p).forEach(vidCerrar); vidEstado(); };
 
+/* ================= árbitro: panel, habilitación y registro ================= */
+const ARB = { rec:null, chunks:[], blob:null, hash:null, timer:null, cv:document.createElement('canvas') };
+ARB.cv.width = 640; ARB.cv.height = 384;
+const arbEnLinea = e => e.ts && srvNow() - e.ts < 8000;
+function arbLimpiar(){ arbRecParar(true); ARB.blob = null; ARB.hash = null; ARB.chunks = []; }
+function arbRender(){
+  const on = !!COMP.esArb; $('arbPanel').classList.toggle('hide', !on); if (!on) return;
+  const s = COMP.data, L = s ? compLista() : [], n = srvNow(), term = compTerminada(s), pre = !!(s && s.tp && n < s.tp), prog = !!(s && s.t1);
+  const on_ = L.filter(arbEnLinea).length, listos = L.filter(e => e.listo).length;
+  $('arbEst').innerHTML = (L.length ? `${on_} de ${L.length} en línea · ${listos} listos` : 'Esperando a los remeros: mandales la invitación por WhatsApp.') +
+    L.map(e => `<br>${escH(e.n)}: ${arbEnLinea(e) ? 'en línea' : '<b>sin señal</b>'} · PM5 ${e.pm ? '✓' : '✗'} · ${e.listo ? 'LISTO' : 'no listo'}${e.dq ? ' · DESCALIFICADO' : ''}`).join('');
+  $('arbHab').classList.toggle('hide', prog || COMP.cerrada); $('arbMinW').classList.toggle('hide', prog || COMP.cerrada); $('arbHab').disabled = !L.length;
+  $('arbCancel').classList.toggle('hide', !pre);
+  $('arbRec').textContent = ARB.rec ? '● Grabando el video de la prueba (las cámaras de los remeros, en una sola imagen).' : ARB.blob ? `Video listo (${(ARB.blob.size / 1048576).toFixed(1)} MB).` : '';
+  $('arbComp').classList.toggle('hide', !term);
+}
+$('arbHab').onclick = async () => {
+  const L = compLista(), conectados = L.filter(arbEnLinea);
+  if (!L.length) { compMsg('Todavía no entró ningún remero.'); return; }
+  if (conectados.length < L.length && !confirm(`Hay ${L.length - conectados.length} remero(s) sin señal. ¿Habilitar igual la prueba?`)) return;
+  beep(1, 1);
+  try {
+    await compSync(); const min = +$('arbMin').value, t1 = Math.round(srvNow() + min * 60000), t2 = t1 + 3000, t0 = t2 + 1500 + Math.round(Math.random() * 1500);
+    await fb('PATCH', COMP.sala, { estado:'cuenta', hab:Math.round(srvNow()), tp:t1 - 10000, t1, t2, t0 });
+  } catch(e){ compMsg(errFb(e)); }
+  compTick();
+};
+$('arbCancel').onclick = async () => {
+  try { await fb('PATCH', COMP.sala, { estado:'espera', hab:null, tp:null, t1:null, t2:null, t0:null }); } catch(e){ compMsg(errFb(e)); }
+  if (ARB.rec) arbRecParar(true); ARB.blob = null; compTick();
+};
+function arbControl(s, n){
+  if (s.tp && n >= s.tp - 20000 && !ARB.rec && !ARB.blob && !compTerminada(s)) arbRecIniciar();
+  if (compTerminada(s) && ARB.rec && !ARB.parando) { ARB.parando = true; setTimeout(() => { ARB.parando = false; arbRecParar(false); }, 4000); }
+}
+function arbDibuja(){
+  const c = ARB.cv, g = c.getContext('2d'), s = COMP.data || {}, n = srvNow();
+  g.fillStyle = '#000'; g.fillRect(0, 0, 640, 384);
+  const tiles = [...$('arbGrid').querySelectorAll('.vt')].sort((a, b) => a.dataset.p < b.dataset.p ? -1 : 1).slice(0, 4);
+  tiles.forEach((t, i) => {
+    const v = t.querySelector('video'), x = (i % 2) * 320, y = 24 + Math.floor(i / 2) * 180;
+    if (v.videoWidth) g.drawImage(v, x, y, 320, 180);
+    g.fillStyle = 'rgba(0,0,0,.65)'; g.fillRect(x, y + 160, 320, 20); g.fillStyle = '#fff'; g.font = '600 14px system-ui, sans-serif'; g.textBaseline = 'middle'; g.fillText(t.querySelector('span').textContent, x + 6, y + 170);
+  });
+  g.fillStyle = '#0b2545'; g.fillRect(0, 0, 640, 24); g.fillStyle = '#fff'; g.font = '600 15px system-ui, sans-serif'; g.textBaseline = 'middle';
+  const el = s.t0 ? (n - s.t0) / 1000 : null;
+  g.fillText(`Sala ${COMP.sala} · hora oficial ${new Date(n).toLocaleTimeString('es-AR', { hour12:false })}${el != null ? ' · ' + (el >= 0 ? 'cronómetro ' + fmt(el) : 'largada en ' + fmt(-el, 0)) : ''}`, 8, 12);
+}
+function arbRecIniciar(){
+  if (ARB.rec || !window.MediaRecorder || !ARB.cv.captureStream) return;
+  const mime = ['video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm', 'video/mp4'].find(m => MediaRecorder.isTypeSupported(m)) || '';
+  let rec; try { rec = new MediaRecorder(ARB.cv.captureStream(10), mime ? { mimeType:mime, videoBitsPerSecond:300000 } : undefined); } catch(e){ return; }
+  ARB.rec = rec; ARB.chunks = []; ARB.blob = null; ARB.hash = null; ARB.keep = true;
+  rec.ondataavailable = e => { if (e.data && e.data.size) ARB.chunks.push(e.data); };
+  rec.onstop = async () => {
+    const type = rec.mimeType || 'video/webm'; ARB.rec = null; clearInterval(ARB.timer);
+    if (ARB.keep && ARB.chunks.length) { ARB.blob = new Blob(ARB.chunks, { type }); ARB.hash = await sha256(ARB.blob); }
+    arbRender();
+  };
+  clearInterval(ARB.timer); ARB.timer = setInterval(arbDibuja, 100); rec.start(2000); arbRender();
+}
+function arbRecParar(descartar){
+  ARB.keep = !descartar; clearInterval(ARB.timer);
+  if (ARB.rec && ARB.rec.state !== 'inactive') { try { ARB.rec.stop(); } catch(e){} } else ARB.rec = null;
+}
+async function compartirVarios(arch, txt){
+  const files = arch.map(a => new File([a.blob], a.name, { type:a.blob.type || 'application/octet-stream' }));
+  if (navigator.canShare && navigator.canShare({ files })) { try { await navigator.share({ files, text:txt }); return; } catch(e){ if (e.name === 'AbortError') return; } }
+  files.forEach(f => { const u = URL.createObjectURL(f), a = document.createElement('a'); a.href = u; a.download = f.name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 4000); });
+  window.open('https://wa.me/?text=' + encodeURIComponent(txt), '_blank');   // en la PC: se bajan los archivos y se abre WhatsApp con el texto; los archivos se adjuntan a mano
+}
+$('arbComp').onclick = async () => {
+  compMsg('Armando el paquete…'); const img = await compImagen(true); compMsg('');
+  const arch = [];
+  if (ARB.blob) arch.push({ blob:ARB.blob, name:`regata_${COMP.sala}.${ARB.blob.type.includes('mp4') ? 'mp4' : 'webm'}` });
+  arch.push({ blob:img, name:`posiciones_${COMP.sala}.jpg` }, { blob:new Blob(['﻿' + compCsv()], { type:'text/csv' }), name:`registros_${COMP.sala}.csv` });
+  compartirVarios(arch, compTextoRes() + (ARB.hash ? `\n\nVideo de la prueba · SHA-256: ${ARB.hash}` : ''));
+};
+
 function compTerminada(s){
   if (!s || !s.rem) return false; if (s.estado === 'fin') return true;
   const L = Object.values(s.rem).filter(e => e.listo);
@@ -2066,7 +2168,7 @@ function compTerminada(s){
 }
 // Pantalla de botes forzada en horizontal: desde la preparación de la largada hasta que termino mi carrera
 function compForzar(){
-  const s = COMP.data; return !!(COMP.sala && !COMP.mirar && s && s.t1 && !R.finished && !compTerminada(s) && !COMP.cerrada);
+  const s = COMP.data; return !!(COMP.sala && !COMP.mirar && s && s.t1 && (!s.tp || srvNow() >= s.tp) && !R.finished && !compTerminada(s) && !COMP.cerrada);
 }
 $('lInv').onclick = () => { document.body.classList.toggle('inv'); };
 // Salida anticipada: descalificado
@@ -2094,6 +2196,7 @@ async function compTick(){
     COMP.data = s; COMP.err = 0;
     const n = srvNow();
     if (s.t0 && n >= s.t0) COMP.go = true;
+    if (COMP.esArb) arbControl(s, n);
     if (COMP.go && COMP.tStart == null && R.running) COMP.tStart = n - R.t * 1000;
     if (!COMP.mirar && !COMP.dq && s.t1 && n >= s.t1 && n < s.t0 - tolMs() && mvAhora()) compDq('salida anticipada');
     if (compTerminada(s) && !COMP.libre && !COMP.mirar) { COMP.libre = true; setTimeout(() => liberarPM5(), 3500); }   // la carrera terminó: el PM5 vuelve a quedar libre
@@ -2129,8 +2232,17 @@ function beep(f, ms){
     o.frequency.value = f; g.gain.value = .3; o.connect(g); g.connect(A.destination); o.start(); o.stop(A.currentTime + ms / 1000); } catch(e){}
 }
 function compCuenta(){
-  const s = COMP.data, el = $('cuenta'); if (!s || !s.t0) { el.classList.add('hide'); return; }
+  const s = COMP.data, el = $('cuenta'), av = $('arbAviso'); if (!s || !s.t0) { el.classList.add('hide'); av.classList.add('hide'); return; }
   const n = srvNow(), t1 = s.t1 || s.t0 - 5000, t2 = s.t2 || s.t0 - 2000;
+  if (s.tp && n < s.tp) {   // el árbitro habilitó la prueba: aviso con la hora de largada antes de la cuenta regresiva
+    const r = Math.max(0, (t1 - n) / 1000);
+    if (COMP.avK !== s.t1) { COMP.avK = s.t1; COMP.av60 = COMP.av30 = false; }
+    if (r <= 60 && !COMP.av60) { COMP.av60 = true; beep(600, 250); setTimeout(() => beep(600, 250), 350); }
+    if (r <= 30 && !COMP.av30) { COMP.av30 = true; beep(800, 250); setTimeout(() => beep(800, 250), 350); }
+    const sub = r > 60 ? 'Ponete en posición, conectá tu PM5 y tocá «Estoy listo».' : r > 30 ? '1 MINUTO PARA LA LARGADA · tenés que estar listo.' : 'PREPARATE · la cuenta regresiva empieza en breve.';
+    av.innerHTML = `Largada en ${fmt(Math.ceil(r), 0)}<small>${sub}</small>`; av.classList.remove('hide'); el.classList.add('hide'); return;
+  }
+  av.classList.add('hide');
   let fase = '', big = '', sub = '', bg = '';
   if (n < t1) { fase = 'prep'; big = Math.max(1, Math.ceil((t1 - n) / 1000)); sub = 'Soltá el mango y no tires. La largada es en cuenta regresiva.'; bg = '#0b2545'; }
   else if (n < t2) { fase = 'sit'; big = 'SIT READY'; sub = 'Agarrá el mango. No tires hasta el GO.'; bg = '#2f6ea8'; }
@@ -2246,11 +2358,15 @@ function compRender(){
   const L = compLista(), listos = L.filter(e => e.listo).length, yo = s && s.rem && s.rem[COMP.id];
   const sinPm = !COMP.mirar && !pmOn(), term = compTerminada(s);
   $('cNota').textContent = !s ? '' : COMP.dq ? 'Quedaste descalificado: saliste antes de la señal.' : COMP.cerrada ? 'Sala cerrada.' : term ? 'Carrera terminada.' : COMP.go ? 'Carrera en curso.' : s.t1 ? 'Largando…' : (sinPm ? 'Conectá tu PM5 (botón de arriba) antes de tocar "Estoy listo".' : COMP.mirar ? 'Estás mirando: no corrés.' : `Listos: ${listos} de ${L.length}. Después de "Estoy listo" no muevas el ergo hasta que largue.${CAM.stream ? '' : ' Cámara apagada: se activa al tocar "Estoy listo".'}`);
-  $('cListo').classList.toggle('hide', COMP.mirar || !!(s && s.t1) || COMP.cerrada);
+  $('cListo').classList.toggle('hide', COMP.mirar || !!(s && s.t1 && (!s.tp || srvNow() >= s.tp)) || COMP.cerrada);
   $('cListo').textContent = yo && yo.listo ? 'Ya no estoy listo' : 'Estoy listo';
-  $('cLargar').classList.toggle('hide', !COMP.host || !!(s && s.t1) || COMP.cerrada);
+  $('cLargar').classList.toggle('hide', !COMP.host || COMP.esArb || !!(s && s.t1) || COMP.cerrada);
   $('cFinal').classList.toggle('hide', !COMP.host || !COMP.go || term || COMP.cerrada);
   $('cWaRes').classList.toggle('hide', !term); $('cImg').classList.toggle('hide', !term); $('cXls').classList.toggle('hide', !term);
+  if (s && s.arb && !COMP.esArb && !COMP.mirar && !COMP.go && !term) $('cNota').textContent = (s.tp ? 'El árbitro habilitó la prueba. ' : 'Esperá la habilitación del árbitro: ya ve tu cámara. ') + $('cNota').textContent;
+  if (COMP.esArb) $('cNota').textContent = '';
+  $('cVid').parentNode.classList.toggle('hide', COMP.esArb); $('cCfg').textContent += COMP.esArb ? ' · árbitro' : '';
+  arbRender();
   $('cSalir').textContent = COMP.salirArm ? 'Tocá de nuevo: se cierra la sala para todos' : 'Salir de la sala';
 }
 function compVivoRender(){
@@ -2262,7 +2378,7 @@ function compTextoRes(){
   return `🏁 Competencia IndoorIRT · ${tituloDe({ modo:s.modo, dist:s.dist, split:s.split })}\n` + L.map((e, i) => `${e.dq ? '✖' : (i + 1) + '.'} ${e.n} — ${e.dq ? 'descalificado (salida anticipada)' : e.fin ? (T ? mfmt(e.of) + ' m' : (e.dnf ? 'no terminó' : fmt(e.of))) : '–'}`).join('\n');
 }
 // Imagen final para compartir: caras, posiciones y tiempos de todos
-async function compImagen(){
+async function compImagen(soloBlob){
   const s = COMP.data; if (!s) return; compMsg('Armando la imagen…');
   if (!COMP.fotos) await compFotos();
   const L = compLista().filter(e => e.listo), T = s.modo === 'tiempo', fot = COMP.fotos || {};
@@ -2291,9 +2407,12 @@ async function compImagen(){
   }
   g.fillStyle = '#74acdf'; g.fillRect(0, H - FT, W, FT); g.fillStyle = '#fff'; g.font = '600 34px system-ui, sans-serif'; g.textBaseline = 'middle'; g.fillText('Competencia en vivo · IndoorIRT', 40, H - FT / 2);
   compMsg('');
-  c.toBlob(b => compartir(b, `resultados_${COMP.sala}.jpg`, compTextoRes()), 'image/jpeg', .9);
+  const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', .9));
+  if (soloBlob !== true) compartir(blob, `resultados_${COMP.sala}.jpg`, compTextoRes());
+  return blob;
 }
-$('cCrear').onclick = compCrear;
+$('cCrear').onclick = () => compCrear(false);
+$('cCrearArb').onclick = () => compCrear(true);
 $('cUnir').onclick = () => compUnir($('cCod').value, false);
 $('cMirar').onclick = () => compUnir($('cCod').value, true);
 $('cSalir').onclick = () => {
@@ -2325,7 +2444,7 @@ $('cLargar').onclick = async () => {
 $('cFinal').onclick = async () => { try { await fb('PATCH', COMP.sala, { estado:'fin' }); } catch(e){ compMsg(errFb(e)); } compTick(); };
 $('cWa').onclick = () => {
   const url = URL_APP + '?sala=' + COMP.sala, s = COMP.data;
-  const txt = `Te invito a competir en IndoorIRT${s ? ' (' + tituloDe({ modo:s.modo, dist:s.dist, split:s.split }) + ')' : ''}.\nEntrá con este link desde Chrome, conectá tu PM5 y tocá "Estoy listo":\n${url}\nCódigo de sala: ${COMP.sala}`;
+  const txt = `Te invito a competir en IndoorIRT${s ? ' (' + tituloDe({ modo:s.modo, dist:s.dist, split:s.split }) + ')' : ''}${s && s.arb ? ', con árbitro: él va a ver tu cámara durante la prueba' : ''}.\nEntrá con este link desde Chrome, conectá tu PM5 y tocá "Estoy listo":\n${url}\nCódigo de sala: ${COMP.sala}`;
   window.open('https://wa.me/?text=' + encodeURIComponent(txt), '_blank');
 };
 $('cCopia').onclick = async () => { const url = URL_APP + '?sala=' + COMP.sala; try { await navigator.clipboard.writeText(url); compMsg('Link copiado: ' + url); } catch(e){ compMsg(url); } };
