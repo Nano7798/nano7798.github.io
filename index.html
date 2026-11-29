@@ -572,7 +572,7 @@ input,select{background:#1a1d21;color:#fff;border-color:var(--line)}
 
 <script>
 'use strict';
-const APP_V = 32;
+const APP_V = 34;
 const KEY = 'ergoVivo.v2', KEYH = 'ergoVivo.hist';
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -1954,7 +1954,7 @@ async function compUnir(code, mirar){
 }
 function compEntrar(code){
   COMP.sala = code; COMP.data = null; COMP.go = false; COMP.tStart = null; COMP.finData = null; COMP.err = 0; COMP.fase = ''; COMP.dq = false;
-  COMP.finSnap = null; COMP.fotos = null; COMP.cerrada = false; COMP.salirArm = false; COMP.libre = false;
+  COMP.finSnap = null; COMP.fotos = null; COMP.cerrada = false; COMP.salirArm = false; COMP.libre = false; COMP.autoK = null;
   document.body.classList.add('enSala');
   clearInterval(COMP.timer); clearInterval(COMP.tc);
   COMP.timer = setInterval(compTick, 1000); COMP.tc = setInterval(compCuenta, 150); vidIniciar();
@@ -2081,7 +2081,7 @@ async function vidTick(){
 function vidEstado(fuera){
   $('cVid').textContent = 'Video con los demás: ' + (vidOn() ? 'sí' : 'no');
   const n = Object.values(VID.p).filter(e => e.ok).length, tot = Object.keys(VID.p).length;
-  $('cVidEst').textContent = !vidOn() ? 'No ves ni mostrás video.' : fuera ? `El video es solo para los primeros ${VID.max} remeros de la sala.` : COMP.mirar ? 'Como espectador no ves el video de los remeros.'
+  $('cVidEst').textContent = !vidOn() ? 'No ves ni mostrás video.' : fuera ? `El video es solo para los primeros ${VID.max} remeros de la sala.` : COMP.esArb ? '' : COMP.mirar ? 'Como espectador no ves el video de los remeros.'
     : `${tot ? `${n} de ${tot} conectados` : 'Esperando a los otros remeros'}${CAM.stream ? '' : ' · tu cámara está apagada, así que no te ven (activala en En vivo)'}.`;
 }
 $('cVid').onclick = () => { CFG.vid = !vidOn(); save(); if (!vidOn()) Object.keys(VID.p).forEach(vidCerrar); vidEstado(); };
@@ -2105,7 +2105,9 @@ function arbRender(){
 $('arbHab').onclick = async () => {
   const L = compLista(), conectados = L.filter(arbEnLinea);
   if (!L.length) { compMsg('Todavía no entró ningún remero.'); return; }
+  const sinPm = conectados.filter(e => !e.pm);
   if (conectados.length < L.length && !confirm(`Hay ${L.length - conectados.length} remero(s) sin señal. ¿Habilitar igual la prueba?`)) return;
+  if (sinPm.length && !confirm(`${sinPm.map(e => e.n).join(', ')} no tiene el PM5 conectado y no va a contar en la carrera. ¿Habilitar igual?`)) return;
   beep(1, 1);
   try {
     await compSync(); const min = +$('arbMin').value, t1 = Math.round(srvNow() + min * 60000), t2 = t1 + 3000, t0 = t2 + 1500 + Math.round(Math.random() * 1500);
@@ -2153,10 +2155,19 @@ function arbRecParar(descartar){
 }
 async function compartirVarios(arch, txt){
   const files = arch.map(a => new File([a.blob], a.name, { type:a.blob.type || 'application/octet-stream' }));
-  if (navigator.canShare && navigator.canShare({ files })) { try { await navigator.share({ files, text:txt }); return; } catch(e){ if (e.name === 'AbortError') return; } }
-  files.forEach(f => { const u = URL.createObjectURL(f), a = document.createElement('a'); a.href = u; a.download = f.name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 4000); });
-  window.open('https://wa.me/?text=' + encodeURIComponent(txt), '_blank');   // en la PC: se bajan los archivos y se abre WhatsApp con el texto; los archivos se adjuntan a mano
+  let motivo = 'este navegador no permite compartir archivos';
+  if (navigator.share && navigator.canShare) {
+    for (const lote of [files, files.filter(f => !f.type.startsWith('video/'))]) {   // si no deja con el video, prueba solo con la imagen y el CSV
+      if (!navigator.canShare({ files:lote })) continue;
+      try { await navigator.share({ files:lote, text:txt }); if (lote.length < files.length) compMsg('El video no se pudo compartir desde acá: se bajó a descargas.'), bajar([files[0]]); return; }
+      catch(e){ if (e.name === 'AbortError') return; motivo = e.name; }
+    }
+  }
+  bajar(files);
+  compMsg(`Se bajaron ${files.length} archivos a la carpeta de descargas (${motivo}). Adjuntalos en WhatsApp.`);
+  window.open('https://wa.me/?text=' + encodeURIComponent(txt), '_blank');
 }
+function bajar(files){ files.forEach(f => { const u = URL.createObjectURL(f), a = document.createElement('a'); a.href = u; a.download = f.name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 4000); }); }
 $('arbComp').onclick = async () => {
   compMsg('Armando el paquete…'); const img = await compImagen(true); compMsg('');
   const arch = [];
@@ -2165,9 +2176,10 @@ $('arbComp').onclick = async () => {
   compartirVarios(arch, compTextoRes() + (ARB.hash ? `\n\nVideo de la prueba · SHA-256: ${ARB.hash}` : ''));
 };
 
+const part = e => !!(e.listo || e.fin || e.dq || (e.d || 0) > 0);   // participa quien está listo o ya remó/terminó, aunque no haya tocado «Estoy listo»
 function compTerminada(s){
   if (!s || !s.rem) return false; if (s.estado === 'fin') return true;
-  const L = Object.values(s.rem).filter(e => e.listo);
+  const L = Object.values(s.rem).filter(part);
   return !!(s.t0 && srvNow() >= s.t0 && L.length && !L.some(e => !e.fin && !e.dq));
 }
 // Pantalla de botes forzada en horizontal: desde la preparación de la largada hasta que termino mi carrera
@@ -2201,10 +2213,12 @@ async function compTick(){
     const n = srvNow();
     if (s.t0 && n >= s.t0) COMP.go = true;
     if (COMP.esArb) arbControl(s, n);
+    const yo0 = s.rem && s.rem[COMP.id];
+    if (s.tp && !COMP.mirar && yo0 && !yo0.listo && COMP.autoK !== s.t1 && n < s.t1 && pmOn()) { COMP.autoK = s.t1; setTimeout(() => compMarcarListo(true), 200); }   // con árbitro, al habilitar la prueba cada remero con PM5 conectado queda listo solo
     if (COMP.go && COMP.tStart == null && R.running) COMP.tStart = n - R.t * 1000;
     if (!COMP.mirar && !COMP.dq && s.t1 && n >= s.t1 && n < s.t0 - tolMs() && mvAhora()) compDq('salida anticipada');
     if (compTerminada(s) && !COMP.libre && !COMP.mirar) { COMP.libre = true; setTimeout(() => liberarPM5(), 3500); }   // la carrera terminó: el PM5 vuelve a quedar libre
-    if (compTerminada(s) && !COMP.finSnap) { COMP.finSnap = JSON.parse(JSON.stringify(s)); await compFotos(); }
+    if (compTerminada(s) && !COMP.finSnap) { COMP.finSnap = JSON.parse(JSON.stringify(s)); await compFotos(); setTimeout(() => { try { cerrarFin(); } catch(e){} tab('comp'); window.scrollTo(0, 0); }, 1500); }   // al terminar, todos van a las posiciones
     const yo = s.rem && s.rem[COMP.id];
     if (!COMP.mirar && yo) {
       const pa = { pm:pmOn(), mv:mvAhora(), ts:{ '.sv':'timestamp' } };
@@ -2248,14 +2262,14 @@ function compCuenta(){
   }
   av.classList.add('hide');
   let fase = '', big = '', sub = '', bg = '';
-  if (n < t1) { fase = 'prep'; big = Math.max(1, Math.ceil((t1 - n) / 1000)); sub = 'Soltá el mango y no tires. La largada es en cuenta regresiva.'; bg = '#0b2545'; }
-  else if (n < t2) { fase = 'sit'; big = 'SIT READY'; sub = 'Agarrá el mango. No tires hasta el GO.'; bg = '#2f6ea8'; }
-  else if (n < s.t0) { fase = 'att'; big = 'ATTENTION'; sub = 'Esperá la señal…'; bg = '#74acdf'; }
+  if (n < t1) { fase = 'prep'; big = Math.max(1, Math.ceil((t1 - n) / 1000)); sub = 'ESPERÁ EL «GO» · NO TIRES ANTES'; bg = '#0b2545'; }
+  else if (n < t2) { fase = 'sit'; big = 'SIT READY'; sub = 'AGARRÁ EL MANGO · NO TIRES HASTA EL «GO»'; bg = '#2f6ea8'; }
+  else if (n < s.t0) { fase = 'att'; big = 'ATTENTION'; sub = 'ESPERÁ EL «GO» · NO TIRES'; bg = '#74acdf'; }
   else if (n < s.t0 + 1800) { fase = 'go'; big = 'GO!'; sub = ''; bg = '#2e9e5b'; }
   if (!fase) { el.classList.add('hide'); return; }
   if (COMP.dq && fase !== 'go') sub = 'DESCALIFICADO · salida anticipada';
   el.classList.remove('hide'); el.style.background = bg; el.style.fontSize = typeof big === 'number' ? '42vmin' : (fase === 'go' ? '34vmin' : '15vmin');
-  el.innerHTML = `<div style="text-align:center;line-height:1.05">${big}<div style="font-size:3.4vmin;font-weight:600;margin-top:2vmin;padding:0 6vmin">${escH(sub)}</div></div>`;
+  el.innerHTML = `<div style="text-align:center;line-height:1.05">${big}<div style="font-size:${fase === 'go' ? 3.4 : 6}vmin;font-weight:800;margin-top:2vmin;padding:0 6vmin;line-height:1.15">${escH(sub)}</div></div>`;
   if (fase !== COMP.fase) {
     COMP.fase = fase;
     if (fase === 'prep') { landS = 7; landOff = false; if (!COMP.mirar) tab('vivo'); landVis(); schedule(); }
@@ -2283,7 +2297,7 @@ const BOTE = '<svg viewBox="0 0 46 14" width="100%" height="100%" preserveAspect
 function compBoatsHtml(){
   const s = COMP.data, T = s.modo === 'tiempo', now = srvNow();
   const L = compLista(), pos = {}; L.forEach((e, i) => pos[e.id] = i + 1);
-  const lane = L.filter(e => e.listo || e.id === COMP.id).sort((a, b) => String(a.n).localeCompare(b.n) || (a.id < b.id ? -1 : 1));
+  const lane = L.filter(e => part(e) || e.id === COMP.id).sort((a, b) => String(a.n).localeCompare(b.n) || (a.id < b.id ? -1 : 1));
   const dv = e => e.fin ? (T ? e.of : (e.dnf ? e.d || 0 : s.dist)) : e.d || 0;
   const lead = Math.max(0, ...lane.filter(e => !e.dq).map(dv));
   const el = s.t0 ? Math.max(0, (now - s.t0) / 1000) : 0;
@@ -2300,7 +2314,7 @@ function compBoatsHtml(){
   }).join('') + '</div>';
 }
 function compListaHtml(){   // resultados finales / sala de espera
-  const s = COMP.data, L = compLista().filter(e => e.listo || !COMP.go), T = s.modo === 'tiempo';
+  const s = COMP.data, L = compLista().filter(e => part(e) || !COMP.go), T = s.modo === 'tiempo';
   if (!L.length) return '<div class="note">Todavía no hay nadie.</div>';
   const fin = L.filter(e => e.fin && !e.dnf && !e.dq);
   return L.map((e, i) => {
@@ -2316,13 +2330,13 @@ function compListaHtml(){   // resultados finales / sala de espera
 function compTramos(){ const s = COMP.data; return tramosDe(s.dist, s.split, s.modo); }
 function compSegs(e, tr, T){ return tr.map((x, k) => { const c = e.cx || [], a = c[k], b = k ? c[k - 1] : 0; return a == null || b == null ? null : a - b; }); }
 function compPodioHtml(){
-  const s = COMP.data, T = s.modo === 'tiempo', L = compLista().filter(e => e.listo && e.fin && !e.dnf && !e.dq).slice(0, 3);
+  const s = COMP.data, T = s.modo === 'tiempo', L = compLista().filter(e => e.fin && !e.dnf && !e.dq).slice(0, 3);
   if (!L.length) return '';
   const pace = e => T ? (e.of ? fmt(s.dist / e.of * 500) : '–') : fmt(e.of / s.dist * 500);
   return `<div class="pod" style="grid-template-columns:repeat(${L.length},1fr)">` + L.map((e, i) => `<div class="p${i + 1}"><div class="pn">${i + 1}</div><div class="pm">${escH(e.n)}</div><div class="pl">${T ? 'Metros' : 'Tiempo'}</div><div class="pt">${T ? mfmt(e.of) : fmt(e.of)}</div><div class="pl">/500 m</div><div class="pr">${pace(e)}</div></div>`).join('') + '</div>';
 }
 function compTablaHtml(){
-  const s = COMP.data, T = s.modo === 'tiempo', tr = compTramos(), L = compLista().filter(e => e.listo);
+  const s = COMP.data, T = s.modo === 'tiempo', tr = compTramos(), L = compLista().filter(part);
   const pace = e => !e.fin || e.dnf || e.dq || !e.of ? '' : (T ? fmt(s.dist / e.of * 500) : fmt(e.of / s.dist * 500));
   const th = tr.map(x => `<th>${eje(tr, x.b)}</th>`).join('');
   const rows = L.map((e, i) => {
@@ -2333,7 +2347,7 @@ function compTablaHtml(){
   return `<div class="lbl" style="margin-top:12px">Resultados completos</div><div class="tw"><table class="rs"><thead><tr><th>Pos.</th><th>Nombre</th><th>${T ? 'Metros' : 'Tiempo'}</th><th>/500 m</th>${th}</tr></thead><tbody>${rows}</tbody></table></div>`;
 }
 function compCsv(){
-  const s = COMP.data, T = s.modo === 'tiempo', tr = compTramos(), L = compLista().filter(e => e.listo), f = v => v == null ? '' : String(Math.round(v * 10) / 10).replace('.', ',');
+  const s = COMP.data, T = s.modo === 'tiempo', tr = compTramos(), L = compLista().filter(part), f = v => v == null ? '' : String(Math.round(v * 10) / 10).replace('.', ',');
   let c = `Competencia IndoorIRT;${tituloDe({ modo:s.modo, dist:s.dist, split:s.split })}\nSala;${COMP.sala}\nFecha;${new Date().toLocaleString('es-AR')}\n\n`;
   c += `Posición;Nombre;Estado;${T ? 'Metros' : 'Tiempo'};${T ? 'Metros (num)' : 'Tiempo (s)'};Ritmo /500 m;Salida tardía (s)` + tr.map(x => ';' + eje(tr, x.b) + (T ? '' : ' (tiempo)')).join('') + '\n';
   L.forEach((e, i) => {
@@ -2378,14 +2392,14 @@ function compVivoRender(){
   c.classList.remove('hide'); $('cvT').textContent = 'Competencia · sala ' + COMP.sala; $('cvRank').innerHTML = compRankHtml();
 }
 function compTextoRes(){
-  const s = COMP.data, L = compLista().filter(e => e.listo), T = s.modo === 'tiempo';
+  const s = COMP.data, L = compLista().filter(part), T = s.modo === 'tiempo';
   return `🏁 Competencia IndoorIRT · ${tituloDe({ modo:s.modo, dist:s.dist, split:s.split })}\n` + L.map((e, i) => `${e.dq ? '✖' : (i + 1) + '.'} ${e.n} — ${e.dq ? 'descalificado (salida anticipada)' : e.fin ? (T ? mfmt(e.of) + ' m' : (e.dnf ? 'no terminó' : fmt(e.of))) : '–'}`).join('\n');
 }
 // Imagen final para compartir: caras, posiciones y tiempos de todos
 async function compImagen(soloBlob){
   const s = COMP.data; if (!s) return; compMsg('Armando la imagen…');
   if (!COMP.fotos) await compFotos();
-  const L = compLista().filter(e => e.listo), T = s.modo === 'tiempo', fot = COMP.fotos || {};
+  const L = compLista().filter(part), T = s.modo === 'tiempo', fot = COMP.fotos || {};
   const W = 1080, RH = 190, HD = 250, FT = 100, H = HD + RH * L.length + FT;
   const c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d');
   const img = u => new Promise(r => { if (!u) return r(null); const im = new Image(); im.onload = () => r(im); im.onerror = () => r(null); im.src = u; });
@@ -2423,8 +2437,7 @@ $('cSalir').onclick = () => {
   if (COMP.host && !COMP.cerrada && !COMP.salirArm) { COMP.salirArm = true; compRender(); setTimeout(() => { COMP.salirArm = false; compRender(); }, 4000); return; }
   compSalir(false);
 };
-$('cListo').onclick = async () => {
-  const yo = COMP.data && COMP.data.rem && COMP.data.rem[COMP.id], v = !(yo && yo.listo);
+async function compMarcarListo(v){
   if (v && !pmOn()) { compMsg('Primero conectá tu PM5 con el botón de arriba.'); return; }
   compMsg(''); beep(1, 1);
   if (v) { landOff = false; girarPantalla(true).then(ok => { girado = ok; }).catch(() => {}); }   // pone la pantalla horizontal si el celular lo permite
@@ -2432,7 +2445,8 @@ $('cListo').onclick = async () => {
   if (v && !CAM.stream) { await camOn(); await new Promise(r => setTimeout(r, 900)); }   // cámara lista: foto y video de respaldo + cara para la imagen final
   try { await fb('PATCH', `${COMP.sala}/rem/${COMP.id}`, { listo:v, pm:pmOn(), n:CFG.activo }); if (v) compSubeFoto(); } catch(e){ compMsg(errFb(e)); }
   compTick();
-};
+}
+$('cListo').onclick = () => { const yo = COMP.data && COMP.data.rem && COMP.data.rem[COMP.id]; compMarcarListo(!(yo && yo.listo)); };
 $('cLargar').onclick = async () => {
   const L = compLista().filter(e => e.listo);
   if (!L.length) { compMsg('Nadie está listo todavía.'); return; }
