@@ -269,6 +269,11 @@ input,select{background:#1a1d21;color:#fff;border-color:var(--line)}
   <button class="sec hide" id="btnInst">Instalar</button>
   <button class="sec" id="btnCon">Conectar PM5</button>
 </header>
+<details id="pmDiag" style="margin:6px 12px"><summary class="lbl" style="cursor:pointer">Diagnóstico del PM5 (solo lectura)</summary>
+  <div class="note">Con el PM5 conectado. Solo lee datos del monitor; no le manda ninguna orden.</div>
+  <div class="row"><button id="diagLee">Leer datos del PM5</button><button id="diagCopia">Copiar</button></div>
+  <pre id="diagOut" style="white-space:pre-wrap;font-size:12px;margin:6px 0 0"></pre>
+</details>
 <input type="file" id="logoFile" accept="image/*" class="hide">
 <div id="finDlg" class="hide"><div class="fd">
   <div class="fdT"><span class="lbl" id="fdLbl">Guardado</span><b id="fdRes"></b><span id="fdTxt"></span></div>
@@ -579,7 +584,7 @@ input,select{background:#1a1d21;color:#fff;border-color:var(--line)}
 
 <script>
 'use strict';
-const APP_V = 45;
+const APP_V = 46;
 const KEY = 'ergoVivo.v2', KEYH = 'ergoVivo.hist';
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -1147,6 +1152,7 @@ function finalizar(t, d){
   terminar(); if (typeof compFin === 'function') compFin(); schedule();
 }
 function ingestGeneral(t, d, wstate, drag){
+  window.LASTRX = Date.now();
   if (typeof IV !== 'undefined' && IV.activo) { ivTick(t, d, wstate, drag); schedule(); return; }
   if (typeof compMov === 'function') compMov(d, R.lastD);
   if (drag) R.drag = drag;
@@ -1756,6 +1762,27 @@ $('btnProg').onclick = programarPM5;
 /* ===== laboratorio PM5: prueba de largada sincronizada (experimental) ===== */
 
 
+/* diagnóstico del PM5: solo lectura (servicio de información del dispositivo y datos en vivo) */
+$('diagLee').onclick = async () => {
+  const out = $('diagOut'), L = [];
+  L.push('App v' + APP_V + ' · ' + new Date().toLocaleString('es-AR'));
+  if (!dev || !dev.gatt.connected) { out.textContent = L.concat('PM5 no conectado: tocá «Conectar PM5» y reintentá.').join('\n'); return; }
+  L.push('Bluetooth: conectado (' + (dev.name || 'PM5') + ')');
+  try {
+    const sv = await dev.gatt.getPrimaryService(U('0010')), td = new TextDecoder();
+    for (const [id, n] of [['0011', 'Modelo'], ['0012', 'Número de serie'], ['0013', 'Revisión de hardware'], ['0014', 'Firmware']]) {
+      try { const v = await (await sv.getCharacteristic(U(id))).readValue(); L.push(n + ': ' + td.decode(v).replace(/\0/g, '').trim()); }
+      catch(e) { L.push(n + ': no disponible'); }
+    }
+  } catch(e) { L.push('Información del equipo: no disponible (' + (e.name || 'error') + ')'); }
+  const ago = window.LASTRX ? Math.round((Date.now() - window.LASTRX) / 1000) : null;
+  L.push('Últimos datos recibidos: ' + (ago === null ? 'ninguno' : 'hace ' + ago + ' s'));
+  L.push('Drag factor: ' + (R.drag ?? '–') + (R.drag ? '' : ' (sin lectura: remá unas paladas suaves y volvé a leer)'));
+  L.push('Paladas por minuto: ' + (R.spm ?? '–') + ' · Metros: ' + (R.d != null ? Math.round(R.d) : '–'));
+  if (R.drag) L.push(R.drag >= 90 && R.drag <= 140 ? 'El drag factor está en el rango normal.' : 'El drag factor está fuera del rango habitual (90 a 140): revisá el regulador y el volante.');
+  out.textContent = L.join('\n');
+};
+$('diagCopia').onclick = async () => { try { await navigator.clipboard.writeText($('diagOut').textContent); aviso('Copiado'); } catch(e){} };
 async function suscribir(svc, id, fn){
   const ch = await svc.getCharacteristic(U(id));
   ch.addEventListener('characteristicvaluechanged', e => fn(e.target.value));
@@ -1785,7 +1812,7 @@ async function conectar(){
   }
   pararDemo();
   try {
-    dev = await navigator.bluetooth.requestDevice({ filters:[{ namePrefix:'PM5' }], optionalServices:[SVC_ROW, SVC_CTRL] });
+    dev = await navigator.bluetooth.requestDevice({ filters:[{ namePrefix:'PM5' }], optionalServices:[SVC_ROW, SVC_CTRL, U('0010')] });
     manual = false;
     dev.addEventListener('gattserverdisconnected', alDesconectar);
     await abrirGatt();
