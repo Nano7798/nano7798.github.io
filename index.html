@@ -272,6 +272,8 @@ input,select{background:#1a1d21;color:#fff;border-color:var(--line)}
 <details id="pmDiag" style="margin:6px 12px"><summary class="lbl" style="cursor:pointer">Diagnóstico del PM5 (solo lectura)</summary>
   <div class="note">Con el PM5 conectado. Solo lee datos del monitor; no le manda ninguna orden.</div>
   <div class="row"><button id="diagLee">Leer datos del PM5</button><button id="diagCopia">Copiar</button></div>
+  <div class="note" style="margin-top:8px"><b>Prueba de reinicio a cero</b> (manda la orden «terminar entrenamiento», la misma de siempre). Con el PM5 conectado, empezá a remar y tocá el botón.</div>
+  <div class="row"><button id="rstUno">A. Reiniciar una vez</button><button id="rstVar">B. Reiniciar 10 veces (1 por s)</button></div>
   <pre id="diagOut" style="white-space:pre-wrap;font-size:12px;margin:6px 0 0"></pre>
 </details>
 <input type="file" id="logoFile" accept="image/*" class="hide">
@@ -584,7 +586,7 @@ input,select{background:#1a1d21;color:#fff;border-color:var(--line)}
 
 <script>
 'use strict';
-const APP_V = 46;
+const APP_V = 47;
 const KEY = 'ergoVivo.v2', KEYH = 'ergoVivo.hist';
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -1782,6 +1784,10 @@ $('diagLee').onclick = async () => {
   if (R.drag) L.push(R.drag >= 90 && R.drag <= 140 ? 'El drag factor está en el rango normal.' : 'El drag factor está fuera del rango habitual (90 a 140): revisá el regulador y el volante.');
   out.textContent = L.join('\n');
 };
+const rstTrama = () => csafeFrame([0x76, 0x04, 0x13, 0x02, 0x01, 0x02]);
+async function rstEnv(){ if (!dev || !dev.gatt.connected || !ctrlCh) { $('diagOut').textContent = 'Conectá primero el PM5.'; return false; } try { await escribirPM5(rstTrama()); return true; } catch(e){ $('diagOut').textContent = 'No se pudo enviar: ' + e.name; return false; } }
+$('rstUno').onclick = async () => { const m0 = Math.round(R.d || 0); if (await rstEnv()) $('diagOut').textContent = 'Reinicio enviado a las ' + new Date().toLocaleTimeString('es-AR') + ' (metros en la app: ' + m0 + '). Mirá el PM5: ¿los metros volvieron a 0? ¿Sigue contando si seguís remando?'; };
+$('rstVar').onclick = async () => { const out = $('diagOut'); out.textContent = 'Remá ya: 10 reinicios, uno por segundo…'; let ok = 0; for (let i = 0; i < 10; i++) { if (await rstEnv()) ok++; await new Promise(r => setTimeout(r, 1000)); } out.textContent = 'Listo: ' + ok + '/10 reinicios enviados. ¿Los metros quedaron en 0 mientras remabas? ¿Volvió a contar al terminar?'; };
 $('diagCopia').onclick = async () => { try { await navigator.clipboard.writeText($('diagOut').textContent); aviso('Copiado'); } catch(e){} };
 async function suscribir(svc, id, fn){
   const ch = await svc.getCharacteristic(U(id));
