@@ -556,7 +556,8 @@ input,select{background:#1a1d21;color:#fff;border-color:var(--line)}
     <div class="card">
       <div class="lbl">Antes de empezar</div>
       <div class="sub" id="ivPm"></div>
-      <div class="row"><button id="ivProg">Programar PM5 (2 h por tiempo)</button></div>
+      <div class="row"><button class="pri" id="ivProgSer">Pasar las series al PM5</button><button id="ivProg">Programar PM5 (2 h por tiempo)</button></div>
+      <div class="note" id="ivProgNota">«Pasar las series al PM5» carga cada serie con su descanso y su ritmo objetivo en el monitor (hasta 50 series, de 100 m o 0:20 como mínimo). Revisá en el PM5 que estén todas antes de empezar.</div>
       <div class="note">El PM5 tiene que seguir corriendo durante los descansos: programalo con este botón (o a mano, un entrenamiento largo por tiempo) y después tocá Empezar. La app lleva la cuenta de las series: la primera arranca con la primera palada, y las siguientes con el aviso "Ya" al terminar cada descanso.</div>
       <div class="row"><button class="pri" id="ivIni">Empezar series</button><button id="ivDemo">Probar sin ergo (demo ×10)</button></div>
     </div>
@@ -579,7 +580,7 @@ input,select{background:#1a1d21;color:#fff;border-color:var(--line)}
 
 <script>
 'use strict';
-const APP_V = 40;
+const APP_V = 49;
 const KEY = 'ergoVivo.v2', KEYH = 'ergoVivo.hist';
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -2925,6 +2926,47 @@ async function ivProgramarPM5(){
   catch(e){ aviso('El PM5 no aceptó la programación: programá a mano un entrenamiento largo por tiempo.'); }
 }
 $('ivProg').onclick = ivProgramarPM5;
+// Series programadas en el PM5 como intervalos variables (formato del ejemplo oficial de Concept2)
+function ivFramesPM5(rows, maxLen = 100){
+  const u16 = v => [(v >> 8) & 255, v & 255], partes = [];
+  rows.forEach((r, i) => {
+    const b = [0x18, 0x01, i];
+    if (i === 0) b.push(0x01, 0x01, 0x08);                                   // tipo: intervalos variables
+    b.push(0x17, 0x01, r.m === 'd' ? 1 : 0);                                 // serie por metros o por tiempo
+    b.push(0x03, 0x05, r.m === 'd' ? 0x80 : 0x00, ...u32be(r.m === 'd' ? Math.round(r.v) : Math.round(r.v * 100)));
+    b.push(0x04, 0x02, ...u16(Math.round(r.r || 0)));                         // descanso en segundos
+    if (r.o) b.push(0x06, 0x04, ...u32be(Math.round(r.o * 100)));             // ritmo objetivo /500
+    b.push(0x14, 0x01, 0x01);
+    partes.push(b);
+  });
+  const fin = [0x13, 0x02, 0x01, 0x01], frames = []; let cur = [];
+  partes.forEach(b => { if (cur.length && cur.length + b.length > maxLen) { frames.push(cur); cur = []; } cur = cur.concat(b); });
+  if (cur.length + fin.length > maxLen + 10) { frames.push(cur); cur = []; }
+  frames.push(cur.concat(fin));
+  return frames.map(c => csafeFrame([0x76, c.length, ...c]));
+}
+function ivSeriesOk(rows){
+  if (!rows.length) return 'No hay series.';
+  if (rows.length > 50) return 'El PM5 acepta hasta 50 series.';
+  for (const [i, r] of rows.entries()) {
+    if (r.m === 'd' ? r.v < 100 : r.v < 20) return `La serie ${i + 1} es muy corta para el PM5 (mínimo 100 m o 0:20).`;
+    if ((r.r || 0) > 595) return `El descanso de la serie ${i + 1} supera el máximo del PM5 (9:55).`;
+  }
+  return null;
+}
+async function ivProgSeries(){
+  if (!dev || !dev.gatt.connected) { aviso('Conectá el PM5 primero (pestaña En vivo).'); return; }
+  if (!ctrlCh) { aviso('Este PM5 no aceptó control remoto: cargá las series a mano en el monitor.'); return; }
+  if (R.running || IV.activo) { aviso('Terminá la remada o las series en curso antes de programar.'); return; }
+  const err = ivSeriesOk(IVC.rows); if (err) { aviso(err); return; }
+  try {
+    await liberarPM5();
+    for (const f of ivFramesPM5(IVC.rows)) { await escribirPM5(f); await new Promise(r => setTimeout(r, 200)); }
+    aviso(`Series cargadas en el PM5 (${IVC.rows.length}). Revisá en el monitor que estén todas y después tocá «Empezar series».`);
+  } catch(e){ aviso('El PM5 no aceptó las series: probá de nuevo o cargalas a mano.'); }
+}
+$('ivProgSer').onclick = ivProgSeries;
+
 
 // ---- demo ----
 function pararIvDemo(){ if (IV.demo) { clearInterval(IV.demo); IV.demo = null; IV.vel = 1; $('ivDemo').textContent = 'Probar sin ergo (demo ×10)'; } }
