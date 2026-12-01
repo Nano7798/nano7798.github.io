@@ -90,6 +90,8 @@ details.h img{width:100%;display:block;margin-top:8px}
 body.forzado #land{inset:auto;top:0;left:0;width:100vh;height:100vw;transform-origin:0 0;transform:translateX(100vw) rotate(90deg)}
 body.forzado.inv #land{transform:translateY(100vh) rotate(-90deg)}
 body.forzado #cuenta>div{transform:rotate(90deg)}
+body.forzado #arbAviso{top:0;left:0;right:auto;width:100vh;transform-origin:0 0;transform:translateX(100vw) rotate(90deg)}
+body.forzado.inv #arbAviso{transform:translateY(100vh) rotate(-90deg)}
 body.forzado.inv #cuenta>div{transform:rotate(-90deg)}
 #lInv{display:none}body.forzado #lInv{display:block}
 .lb2{flex:1;min-height:0;position:relative}
@@ -417,6 +419,13 @@ input,select{background:#1a1d21;color:#fff;border-color:var(--line)}
     <div class="row"><div><span class="lbl">Si sos árbitro: remeros con cámara</span><select id="cCap"><option value="4">Hasta 4 remeros</option><option value="10">Hasta 10 remeros (mejor desde una PC)</option></select></div></div>
     <div class="row"><button id="cCrearArb">Crear como árbitro (yo no remo)</button></div>
     <div class="note">Como árbitro ves las cámaras de los remeros en vivo, habilitás la prueba y recibís el video, las posiciones y los registros.</div>
+    <details id="pmLab" style="margin-top:12px"><summary class="lbl" style="cursor:pointer">Avanzado · prueba de largada en el PM5 (experimental)</summary>
+      <div class="note">Con el PM5 conectado y quieto. Tocá los botones en orden y mandame el registro. Si el monitor queda raro, tocá «4. Salir» o apagalo y prendelo.</div>
+      <div class="row"><button id="lab1">1. Leer estado</button><button id="lab2">2. Preparar largada</button></div>
+      <div class="row"><button id="lab3">3. Probar modo carrera</button><button id="lab4">4. Salir / liberar</button></div>
+      <textarea id="labLog" readonly rows="9" style="width:100%;font-size:11px;margin-top:6px" placeholder="Acá aparece lo que contesta el PM5"></textarea>
+      <div class="row"><button id="labCopia">Copiar registro</button><button id="labWa">Mandar por WhatsApp</button></div>
+    </details>
     <div class="row"><div><span class="lbl">Código de sala</span><input id="cCod" maxlength="4" autocapitalize="characters" autocomplete="off" placeholder="Ej: K7QM"></div></div>
     <div class="row"><button class="pri" id="cUnir">Unirme</button><button id="cMirar">Solo mirar</button></div>
   </div>
@@ -577,7 +586,7 @@ input,select{background:#1a1d21;color:#fff;border-color:var(--line)}
 
 <script>
 'use strict';
-const APP_V = 37;
+const APP_V = 41;
 const KEY = 'ergoVivo.v2', KEYH = 'ergoVivo.hist';
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -1751,6 +1760,65 @@ function onFin(v){   // resumen de fin de entrenamiento: trae el drag factor med
 }
 $('btnProg').onclick = programarPM5;
 
+/* ===== laboratorio PM5: prueba de largada sincronizada (experimental) ===== */
+const LAB = { rx:null, buf:[], on:false };
+const hx = a => [...a].map(b => b.toString(16).padStart(2, '0')).join(' ');
+function labLog(t){ const el = $('labLog'); el.value += (el.value ? '\n' : '') + t; el.scrollTop = el.scrollHeight; }
+function csafeExt(dest, src, content){   // trama extendida: F0 destino origen datos checksum F2
+  let chk = 0; for (const b of content) chk ^= b;
+  const out = [0xF0]; for (const b of [dest, src, ...content, chk]) { if (b >= 0xF0 && b <= 0xF3) out.push(0xF3, b - 0xF0); else out.push(b); }
+  out.push(0xF2); return new Uint8Array(out);
+}
+async function labRx(){
+  if (LAB.on) return true;
+  try { const cs = await dev.gatt.getPrimaryService(SVC_CTRL); LAB.rx = await cs.getCharacteristic(U('0022')); await LAB.rx.startNotifications();
+    LAB.rx.addEventListener('characteristicvaluechanged', e => { const v = new Uint8Array(e.target.value.buffer.slice(e.target.value.byteOffset, e.target.value.byteOffset + e.target.value.byteLength)); labLog('   ← ' + hx(v)); });
+    LAB.on = true; return true; }
+  catch(e){ labLog('No se pudo escuchar al PM5: ' + e.name + ' ' + (e.message || '')); return false; }
+}
+async function labEnv(nombre, trama){
+  labLog(`→ ${nombre}: ${hx(trama)}`);
+  try { await escribirPM5(trama); } catch(e){ labLog('   ✗ no se pudo enviar: ' + e.name); }
+  await new Promise(r => setTimeout(r, 700));
+}
+async function labPaso(fn){
+  if (!dev || !dev.gatt.connected || !ctrlCh) { labLog('Conectá primero el PM5.'); return; }
+  if (R.running) { labLog('El PM5 está en una remada: esperá a que termine.'); return; }
+  if (!(await labRx())) return;
+  labLog('--- ' + new Date().toLocaleTimeString('es-AR', { hour12:false }) + ' ---'); await fn(); labLog('(fin)');
+}
+const LAB_G = (id, ext) => ext ? csafeExt(0xFD, 0x00, [0x7F, 0x01, id]) : csafeFrame([0x7F, 0x01, id]);
+$('lab1').onclick = () => labPaso(async () => {
+  labLog('Versión: ' + (navigator.userAgent.match(/Chrome\/[\d.]+/) || [''])[0] + ' · app v' + APP_V);
+  await labEnv('versión (estándar)', csafeFrame([0x91]));
+  await labEnv('pantalla actual (estándar)', LAB_G(0x86, false));
+  await labEnv('estado modo carrera (estándar)', LAB_G(0x98, false));
+  await labEnv('pantalla actual (extendido)', LAB_G(0x86, true));
+  await labEnv('estado modo carrera (extendido)', LAB_G(0x98, true));
+});
+$('lab2').onclick = () => labPaso(async () => {
+  await labEnv('pantalla «preparar largada»', csafeFrame([0x76, 0x04, 0x13, 0x02, 0x01, 0x05]));
+  await labEnv('leer pantalla', LAB_G(0x86, false));
+  labLog('Mirá el PM5 y anotá qué muestra.');
+});
+$('lab3').onclick = () => labPaso(async () => {
+  await labEnv('modo carrera: calentamiento (extendido)', csafeExt(0xFD, 0x00, [0x76, 0x03, 0x1E, 0x01, 0x05]));
+  await labEnv('leer estado modo carrera (extendido)', LAB_G(0x98, true));
+  await labEnv('modo carrera: calentamiento (estándar)', csafeFrame([0x76, 0x03, 0x1E, 0x01, 0x05]));
+  await labEnv('leer estado modo carrera (estándar)', LAB_G(0x98, false));
+  labLog('Mirá el PM5 y anotá qué muestra.');
+});
+$('lab4').onclick = () => labPaso(async () => {
+  await labEnv('modo carrera: apagar (extendido)', csafeExt(0xFD, 0x00, [0x76, 0x03, 0x1E, 0x01, 0x00]));
+  await labEnv('modo carrera: apagar (estándar)', csafeFrame([0x76, 0x03, 0x1E, 0x01, 0x00]));
+  await labEnv('terminar entrenamiento', csafeFrame([0x76, 0x04, 0x13, 0x02, 0x01, 0x02]));
+  await labEnv('ir a pantalla principal', csafeFrame([0x76, 0x04, 0x13, 0x02, 0x02, 0x15]));
+  labLog('Si el PM5 sigue raro, apagalo y prendelo.');
+});
+$('labCopia').onclick = async () => { try { await navigator.clipboard.writeText($('labLog').value); aviso('Registro copiado'); } catch(e){ $('labLog').select(); } };
+$('labWa').onclick = () => compartirTexto('Registro prueba PM5 · IndoorIRT v' + APP_V + '\n' + $('labLog').value);
+
+
 async function suscribir(svc, id, fn){
   const ch = await svc.getCharacteristic(U(id));
   ch.addEventListener('characteristicvaluechanged', e => fn(e.target.value));
@@ -1965,7 +2033,7 @@ async function compUnir(code, mirar){
   } catch(e){ compMsg(errFb(e)); }
 }
 function compEntrar(code){
-  COMP.sala = code; COMP.data = null; COMP.go = false; COMP.tStart = null; COMP.finData = null; COMP.err = 0; COMP.fase = ''; COMP.dq = false;
+  COMP.sala = code; COMP.data = null; COMP.go = false; COMP.tStart = null; COMP.finData = null; COMP.err = 0; COMP.fase = ''; COMP.dq = false; COMP.sa = null;
   COMP.finSnap = null; COMP.fotos = null; COMP.cerrada = false; COMP.salirArm = false; COMP.libre = false; COMP.autoK = null;
   document.body.classList.add('enSala');
   clearInterval(COMP.timer); clearInterval(COMP.tc);
@@ -1978,7 +2046,7 @@ async function compSalir(silencio, msg){
   if (code && !silencio) { try { if (COMP.host) { await fb('DELETE', code); await fb('DELETE', code + '_f'); await fb('DELETE', code + '_v'); } else if (!COMP.mirar) { await fb('DELETE', `${code}/rem/${COMP.id}`); await fb('DELETE', `${code}_f/${COMP.id}`); } } catch(e){} }
   if (COMP.prev) { const P = CFG.perfiles[COMP.prev.nombre]; if (P) { P.modo = COMP.prev.modo; P.dist = COMP.prev.dist; P.split = COMP.prev.split; normaliza(P); save(); cambioDistancia(); } COMP.prev = null; }
   arbLimpiar(); COMP.esArb = false;
-  COMP.sala = null; COMP.data = null; COMP.host = false; COMP.mirar = false; COMP.go = false; COMP.tStart = null; COMP.finData = null; COMP.dq = false; COMP.finSnap = null; COMP.cerrada = false;
+  COMP.sala = null; COMP.data = null; COMP.host = false; COMP.mirar = false; COMP.go = false; COMP.tStart = null; COMP.finData = null; COMP.dq = false; COMP.sa = null; COMP.finSnap = null; COMP.cerrada = false;
   document.body.classList.remove('enSala'); $('cuenta').classList.add('hide'); $('compVivo').classList.add('hide');
   if (landS >= NLAND) landS = 0;
   compRender(); schedule(); if (msg) compMsg(msg);
@@ -1989,13 +2057,15 @@ async function compSalir(silencio, msg){
 const VID = { p:{}, vistos:{}, timer:null, draw:null, busy:false, cv:document.createElement('canvas'), track:null, max:4 };
 const VID_ICE = { iceServers:[{ urls:'stun:stun.l.google.com:19302' }, { urls:'stun:stun1.l.google.com:19302' }] };
 const vidOn = () => CFG.vid !== false;
+// calidad del video que manda cada remero: con árbitro y hasta 4 remeros sube para poder reconocer la cara
+const vidCal = () => { const d = COMP.data; if (d && d.arb) return d.cap === 10 ? { px:320, fps:10, bps:260000 } : { px:480, fps:12, bps:500000 }; return { px:240, fps:10, bps:180000 }; };
 const vidMax = () => (COMP.data && COMP.data.arb && COMP.data.cap === 10) ? 10 : 4;
 function vidIniciar(){
   vidDetener(null, true);
   if (COMP.mirar && !COMP.esArb) return;
   if (typeof RTCPeerConnection === 'undefined') { $('cVidEst').textContent = 'Este navegador no soporta video en vivo.'; return; }
-  try { VID.track = VID.cv.captureStream(10).getVideoTracks()[0]; } catch(e){ VID.track = null; }
-  VID.timer = setInterval(vidTick, 1500); VID.draw = setInterval(vidDibuja, 100); vidEstado();
+  try { VID.track = VID.cv.captureStream(15).getVideoTracks()[0]; } catch(e){ VID.track = null; }
+  VID.timer = setInterval(vidTick, 1500); VID.draw = setInterval(vidDibuja, 80); vidEstado();
 }
 function vidDetener(code, silencio){
   clearInterval(VID.timer); clearInterval(VID.draw); VID.timer = VID.draw = null;
@@ -2012,9 +2082,9 @@ function vidCerrar(peer){
 }
 function vidDibuja(){
   const v = $('camVideo'); if (!CAM.stream || !v.videoWidth || !vidOn()) return;
-  const D = dimsCam(v, 240), c = VID.cv; if (c.width !== D.w || c.height !== D.h) { c.width = D.w; c.height = D.h; }
+  const D = dimsCam(v, vidCal().px), c = VID.cv; if (c.width !== D.w || c.height !== D.h) { c.width = D.w; c.height = D.h; }
   const g = c.getContext('2d'); pintaVideo(g, v, D);
-  g.fillStyle = 'rgba(0,0,0,.55)'; g.fillRect(0, D.h - 20, D.w, 20); g.fillStyle = '#fff'; g.font = '600 13px Roboto, system-ui, sans-serif'; g.textBaseline = 'middle'; g.fillText(CFG.activo, 6, D.h - 10);
+  g.fillStyle = 'rgba(0,0,0,.55)'; g.fillRect(0, D.h - 20, D.w, 20); g.fillStyle = '#fff'; g.font = '600 13px Roboto, system-ui, sans-serif'; g.textBaseline = 'middle'; g.fillText(CFG.activo + (COMP.data && COMP.data.arb ? ' · ' + new Date(srvNow()).toLocaleTimeString('es-AR', { hour12:false }) : ''), 6, D.h - 10);
 }
 function vidPista(){   // manda o corta mi cámara según esté encendida
   const quiero = !!(CAM.stream && $('camVideo').videoWidth && vidOn() && VID.track && !COMP.esArb);
@@ -2027,7 +2097,7 @@ function vidIce(pc){
 }
 function vidParams(e){
   try { const q = e.snd.getParameters(); if (!q.encodings || !q.encodings.length) q.encodings = [{}];
-    q.encodings[0].maxBitrate = 180000; q.encodings[0].maxFramerate = 10; e.snd.setParameters(q).catch(() => {}); } catch(x){}
+    const C = vidCal(); q.encodings[0].maxBitrate = C.bps; q.encodings[0].maxFramerate = C.fps; e.snd.setParameters(q).catch(() => {}); } catch(x){}
 }
 function vidPC(peer, oferta){
   const pc = new RTCPeerConnection(VID_ICE), e = VID.p[peer] = { pc, k:null, t0:Date.now(), busy:false, ok:false, ans:false, snd:null };
@@ -2109,7 +2179,7 @@ function arbRender(){
   const s = COMP.data, L = s ? compLista() : [], n = srvNow(), term = compTerminada(s), pre = !!(s && s.tp && n < s.tp), prog = !!(s && s.t1);
   const on_ = L.filter(arbEnLinea).length, listos = L.filter(e => e.listo).length;
   $('arbEst').innerHTML = (L.length ? `${on_} de ${L.length} en línea · ${listos} listos` : 'Esperando a los remeros: mandales la invitación por WhatsApp.') +
-    L.map(e => `<br>${escH(e.n)}: ${arbEnLinea(e) ? 'en línea' : '<b>sin señal</b>'} · PM5 ${e.pm ? '✓' : '✗'} · ${e.listo ? 'LISTO' : 'no listo'}${e.dq ? ' · DESCALIFICADO' : ''}`).join('');
+    L.map(e => `<div style="margin-top:4px">${escH(e.n)}: ${arbEnLinea(e) ? 'en línea' : '<b>sin señal</b>'} · PM5 ${e.pm ? '✓' : '✗'} · ${e.listo ? 'LISTO' : 'no listo'}${e.sa != null ? ' · <b>⚑ ' + saTxt(e) + '</b>' : ''}${e.dq ? ' · <b>DESCALIFICADO</b>' : ''} <button data-dq="${e.id}" style="padding:2px 8px;font-size:13px;margin-left:6px">${e.dq ? 'Quitar descalificación' : 'Descalificar'}</button></div>`).join('');
   $('arbHab').classList.toggle('hide', prog || COMP.cerrada); $('arbMinW').classList.toggle('hide', prog || COMP.cerrada); $('arbHab').disabled = !L.length;
   $('arbCancel').classList.toggle('hide', !pre);
   $('arbRec').textContent = ARB.rec ? '● Grabando el video de la prueba (las cámaras de los remeros, en una sola imagen).' : ARB.blob ? `Video listo (${(ARB.blob.size / 1048576).toFixed(1)} MB).` : '';
@@ -2128,6 +2198,13 @@ $('arbHab').onclick = async () => {
   } catch(e){ compMsg(errFb(e)); }
   compTick();
 };
+$('arbEst').onclick = async ev => {   // el árbitro descalifica o repone a un remero
+  const b = ev.target.closest('[data-dq]'); if (!b) return;
+  const id = b.dataset.dq, e = ((COMP.data || {}).rem || {})[id]; if (!e) return; const quitar = !!e.dq;
+  if (!confirm(quitar ? `¿Quitar la descalificación de ${e.n}?` : `¿Descalificar a ${e.n}?`)) return;
+  try { await fb('PATCH', `${COMP.sala}/rem/${id}`, quitar ? { dq:null, dqm:null } : { dq:true, dqm:'decisión del árbitro' }); } catch(x){ compMsg(errFb(x)); }
+  compTick();
+};
 $('arbCancel').onclick = async () => {
   try { await fb('PATCH', COMP.sala, { estado:'espera', hab:null, tp:null, t1:null, t2:null, t0:null }); } catch(e){ compMsg(errFb(e)); }
   if (ARB.rec) arbRecParar(true); ARB.blob = null; compTick();
@@ -2136,25 +2213,31 @@ function arbControl(s, n){
   if (s.tp && n >= s.tp - 20000 && !ARB.rec && !ARB.blob && !compTerminada(s)) arbRecIniciar();
   if (compTerminada(s) && ARB.rec && !ARB.parando) { ARB.parando = true; setTimeout(() => { ARB.parando = false; arbRecParar(false); }, 4000); }
 }
+function dibujaCover(g, v, x, y, w, h){   // llena el recuadro sin deformar la imagen (recorta lo que sobra)
+  const k = Math.max(w / v.videoWidth, h / v.videoHeight), sw = w / k, sh = h / k;
+  g.drawImage(v, (v.videoWidth - sw) / 2, (v.videoHeight - sh) / 2, sw, sh, x, y, w, h);
+}
 function arbDibuja(){
-  const c = ARB.cv, g = c.getContext('2d'), s = COMP.data || {}, n = srvNow(), cap = vidMax(), cols = cap > 4 ? 4 : 2, rows = Math.ceil(cap / cols), W = cols * 320, H = 24 + rows * 180;
+  const c = ARB.cv, g = c.getContext('2d'), s = COMP.data || {}, n = srvNow(), cap = vidMax(), cols = cap > 4 ? 4 : 2, rows = Math.ceil(cap / cols);
+  const TW = cap > 4 ? 320 : 480, TH = cap > 4 ? 180 : 270, W = cols * TW, H = 28 + rows * TH;
   if (c.width !== W || c.height !== H) { c.width = W; c.height = H; }
   g.fillStyle = '#000'; g.fillRect(0, 0, W, H);
   const tiles = [...$('arbGrid').querySelectorAll('.vt')].sort((a, b) => a.dataset.p < b.dataset.p ? -1 : 1).slice(0, cap);
   tiles.forEach((t, i) => {
-    const v = t.querySelector('video'), x = (i % cols) * 320, y = 24 + Math.floor(i / cols) * 180;
-    if (v.videoWidth) g.drawImage(v, x, y, 320, 180);
-    g.fillStyle = 'rgba(0,0,0,.65)'; g.fillRect(x, y + 160, 320, 20); g.fillStyle = '#fff'; g.font = '600 14px system-ui, sans-serif'; g.textBaseline = 'middle'; g.fillText(t.querySelector('span').textContent, x + 6, y + 170);
+    const v = t.querySelector('video'), x = (i % cols) * TW, y = 28 + Math.floor(i / cols) * TH;
+    if (v.videoWidth) dibujaCover(g, v, x, y, TW, TH);
+    g.strokeStyle = '#0b2545'; g.lineWidth = 2; g.strokeRect(x + 1, y + 1, TW - 2, TH - 2);
+    g.fillStyle = 'rgba(0,0,0,.65)'; g.fillRect(x, y + TH - 24, TW, 24); g.fillStyle = '#fff'; g.font = '600 15px system-ui, sans-serif'; g.textBaseline = 'middle'; g.fillText(t.querySelector('span').textContent, x + 8, y + TH - 12);
   });
-  g.fillStyle = '#0b2545'; g.fillRect(0, 0, W, 24); g.fillStyle = '#fff'; g.font = '600 15px system-ui, sans-serif'; g.textBaseline = 'middle';
+  g.fillStyle = '#0b2545'; g.fillRect(0, 0, W, 28); g.fillStyle = '#fff'; g.font = '600 16px system-ui, sans-serif'; g.textBaseline = 'middle';
   const el = s.t0 ? (n - s.t0) / 1000 : null;
-  g.fillText(`Sala ${COMP.sala} · hora oficial ${new Date(n).toLocaleTimeString('es-AR', { hour12:false })}${el != null ? ' · ' + (el >= 0 ? 'cronómetro ' + fmt(el) : 'largada en ' + fmt(-el, 0)) : ''}`, 8, 12);
+  g.fillText(`Sala ${COMP.sala} · hora oficial ${new Date(n).toLocaleTimeString('es-AR', { hour12:false })}${el != null ? ' · ' + (el >= 0 ? 'cronómetro ' + fmt(el) : 'largada en ' + fmt(-el, 0)) : ''}`, 8, 14);
 }
 function arbRecIniciar(){
   if (ARB.rec || !window.MediaRecorder || !ARB.cv.captureStream) return;
   const mime = ['video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm', 'video/mp4'].find(m => MediaRecorder.isTypeSupported(m)) || '';
   arbDibuja();   // fija el tamaño del video según la capacidad antes de grabar
-  let rec; try { rec = new MediaRecorder(ARB.cv.captureStream(10), mime ? { mimeType:mime, videoBitsPerSecond:vidMax() === 10 ? 700000 : 300000 } : undefined); } catch(e){ return; }
+  let rec; try { rec = new MediaRecorder(ARB.cv.captureStream(10), mime ? { mimeType:mime, videoBitsPerSecond:vidMax() === 10 ? 700000 : 800000 } : undefined); } catch(e){ return; }
   ARB.rec = rec; ARB.chunks = []; ARB.blob = null; ARB.hash = null; ARB.keep = true;
   rec.ondataavailable = e => { if (e.data && e.data.size) ARB.chunks.push(e.data); };
   rec.onstop = async () => {
@@ -2199,21 +2282,23 @@ function compTerminada(s){
 }
 // Pantalla de botes forzada en horizontal: desde la preparación de la largada hasta que termino mi carrera
 function compForzar(){
-  const s = COMP.data; return !!(COMP.sala && !COMP.mirar && s && s.t1 && (!s.tp || srvNow() >= s.tp) && !R.finished && !compTerminada(s) && !COMP.cerrada);
+  const s = COMP.data; return !!(COMP.sala && !COMP.mirar && s && s.t1 && !R.finished && !compTerminada(s) && !COMP.cerrada);
 }
 $('lInv').onclick = () => { document.body.classList.toggle('inv'); };
-// Salida anticipada: descalificado
-function compDq(motivo){
-  if (COMP.dq) return; COMP.dq = true;
-  try { navigator.vibrate && navigator.vibrate([300, 100, 300]); } catch(e){} beep(180, 700);
-  compMsg('DESCALIFICADO: ' + motivo + '. Podés seguir remando, pero no cuenta en el ranking.');
-  if (COMP.sala) fb('PATCH', `${COMP.sala}/rem/${COMP.id}`, { dq:true, dqm:motivo }).catch(() => {});
+// Salida anticipada: solo se anota (decide el árbitro); la app no descalifica sola
+function compMarca(seg){
+  if (COMP.sa != null) return; const s = COMP.data; if (!s || !s.t0) return;
+  COMP.sa = seg != null ? Math.max(0.1, Math.round(seg * 10) / 10) : Math.max(0.1, Math.round((s.t0 - srvNow()) / 100) / 10);
+  try { navigator.vibrate && navigator.vibrate([200, 100, 200]); } catch(e){} beep(180, 400);
+  compMsg(`Te moviste ${String(COMP.sa).replace('.', ',')} s antes del GO. Queda anotado para el árbitro: seguí remando.`);
+  if (COMP.sala) fb('PATCH', `${COMP.sala}/rem/${COMP.id}`, { sa:COMP.sa }).catch(() => {});
   compRender(); schedule();
 }
+const saTxt = e => e.sa != null ? `salió ${String(e.sa).replace('.', ',')} s antes del GO` : '';
 function compMov(d, ld){   // lo llama ingestGeneral con cada dato del PM5
   if (d > ld + 0.3) COMP.lastMove = Date.now();
-  const s = COMP.data; if (!COMP.sala || COMP.mirar || COMP.dq || !s || !s.t1) return;
-  const n = srvNow(); if (n >= s.t1 && n < s.t0 - tolMs() && d > ld + 0.3) compDq('salida anticipada');
+  const s = COMP.data; if (!COMP.sala || COMP.mirar || COMP.sa != null || !s || !s.t1) return;
+  const n = srvNow(); if (n >= s.t1 && n < s.t0 - tolMs() && d > ld + 0.3) compMarca();
 }
 async function compTick(){
   if (!COMP.sala || COMP.busy || COMP.cerrada) return; COMP.busy = true;
@@ -2231,15 +2316,16 @@ async function compTick(){
     const yo0 = s.rem && s.rem[COMP.id];
     if (s.tp && !COMP.mirar && yo0 && !yo0.listo && COMP.autoK !== s.t1 && n < s.t1 && pmOn()) { COMP.autoK = s.t1; setTimeout(() => compMarcarListo(true), 200); }   // con árbitro, al habilitar la prueba cada remero con PM5 conectado queda listo solo
     if (COMP.go && COMP.tStart == null && R.running) COMP.tStart = n - R.t * 1000;
-    if (!COMP.mirar && !COMP.dq && s.t1 && n >= s.t1 && n < s.t0 - tolMs() && mvAhora()) compDq('salida anticipada');
+    if (!COMP.mirar && COMP.sa == null && s.t1 && n >= s.t1 && n < s.t0 - tolMs() && mvAhora()) compMarca();
     if (compTerminada(s) && !COMP.libre && !COMP.mirar) { COMP.libre = true; setTimeout(() => liberarPM5(), 3500); }   // la carrera terminó: el PM5 vuelve a quedar libre
     if (compTerminada(s) && !COMP.finSnap) { COMP.finSnap = JSON.parse(JSON.stringify(s)); await compFotos(); setTimeout(() => { try { cerrarFin(); } catch(e){} tab('comp'); window.scrollTo(0, 0); }, 1500); }   // al terminar, todos van a las posiciones
     const yo = s.rem && s.rem[COMP.id];
+    COMP.dq = !!(yo && yo.dq);   // la descalificación la decide el árbitro
     if (!COMP.mirar && yo) {
       const pa = { pm:pmOn(), mv:mvAhora(), ts:{ '.sv':'timestamp' } };
       if (COMP.go && (R.running || R.finished)) Object.assign(pa, { d:Math.round(R.d), t:Math.round(R.t * 10) / 10, p:R.pace ? Math.round(R.pace * 10) / 10 : null, spm:R.spm || null, hr:R.hr || null });
       if (COMP.finData && !yo.fin) Object.assign(pa, COMP.finData);
-      if (COMP.dq && !yo.dq) Object.assign(pa, { dq:true, dqm:'salida anticipada' });
+      if (COMP.sa != null && yo.sa == null) pa.sa = COMP.sa;
       await fb('PATCH', `${COMP.sala}/rem/${COMP.id}`, pa);
     }
   } catch(e){ COMP.err++; }
@@ -2250,13 +2336,13 @@ async function compFin(){
   if (!COMP.sala || COMP.mirar || !COMP.go || COMP.finData) return;
   const s = COMP.data || {}, T = s.modo === 'tiempo', t0 = s.t0 || 0;
   const tStart = COMP.tStart != null ? COMP.tStart : srvNow() - R.t * 1000;
-  if (tStart < t0 - tolMs() - 300) compDq('salida anticipada');
-  const pen = Math.max(0, (tStart - t0) / 1000);   // el reloj oficial arranca en GO, no con la primera palada
-  let of, dnf = false;
-  if (T) { const lim = (s.dist || 0) - pen; let d = 0; for (const q of R.samples) { if (q.t <= lim) d = q.d; else break; } of = Math.round(d); }
-  else { dnf = R.d < (s.dist || 0) - 5; of = Math.round((R.t + pen) * 10) / 10; }
-  const cx = (R.cross || []).map(x => Math.round((x + (T ? 0 : pen)) * 10) / 10);   // parciales de cada tramo (desde el GO)
-  COMP.finData = { fin:true, of, dnf, pen:Math.round(pen * 10) / 10, dq:COMP.dq, d:Math.round(R.d), t:Math.round(R.t * 10) / 10, cx };
+  if (COMP.sa == null && tStart < t0 - tolMs() - 300) compMarca((t0 - tStart) / 1000);
+  const pen = Math.max(0, (tStart - t0) / 1000);   // salida tardía respecto de la señal: solo informativa
+  let of, dnf = false;   // resultado oficial = el del PM5 (el mismo que ve el remero en el monitor)
+  if (T) { const lim = s.dist || 0; let d = 0; for (const q of R.samples) { if (q.t <= lim) d = q.d; else break; } of = Math.round(d); }
+  else { dnf = R.d < (s.dist || 0) - 5; of = Math.round(R.t * 10) / 10; }
+  const cx = (R.cross || []).map(x => Math.round(x * 10) / 10);   // parciales de cada tramo, del PM5
+  COMP.finData = { fin:true, of, dnf, pen:Math.round(pen * 10) / 10, d:Math.round(R.d), t:Math.round(R.t * 10) / 10, cx };
   setTimeout(() => liberarPM5(), 4000);   // termina el entrenamiento en el monitor para que no quede trabado
   await compSubeFoto(); compTick();
 }
@@ -2269,7 +2355,7 @@ function compCuenta(){
   const n = srvNow(), t1 = s.t1 || s.t0 - 5000, t2 = s.t2 || s.t0 - 2000;
   if (s.tp && n < s.tp) {   // el árbitro habilitó la prueba: aviso con la hora de largada antes de la cuenta regresiva
     const r = Math.max(0, (t1 - n) / 1000);
-    if (COMP.avK !== s.t1) { COMP.avK = s.t1; COMP.av60 = COMP.av30 = false; }
+    if (COMP.avK !== s.t1) { COMP.avK = s.t1; COMP.av60 = COMP.av30 = false; if (!COMP.mirar) { landS = 7; landOff = false; tab('vivo'); landVis(); schedule(); } }   // al habilitar la prueba la pantalla pasa sola a horizontal
     if (r <= 60 && !COMP.av60) { COMP.av60 = true; beep(600, 250); setTimeout(() => beep(600, 250), 350); }
     if (r <= 30 && !COMP.av30) { COMP.av30 = true; beep(800, 250); setTimeout(() => beep(800, 250), 350); }
     const sub = r > 60 ? 'Ponete en posición, conectá tu PM5 y tocá «Estoy listo».' : r > 30 ? '1 MINUTO PARA LA LARGADA · tenés que estar listo.' : 'PREPARATE · la cuenta regresiva empieza en breve.';
@@ -2282,7 +2368,7 @@ function compCuenta(){
   else if (n < s.t0) { fase = 'att'; big = 'ATTENTION'; sub = 'ESPERÁ EL «GO» · NO TIRES'; bg = '#74acdf'; }
   else if (n < s.t0 + 1800) { fase = 'go'; big = 'GO!'; sub = ''; bg = '#2e9e5b'; }
   if (!fase) { el.classList.add('hide'); return; }
-  if (COMP.dq && fase !== 'go') sub = 'DESCALIFICADO · salida anticipada';
+  if (COMP.dq && fase !== 'go') sub = 'DESCALIFICADO POR EL ÁRBITRO';
   el.classList.remove('hide'); el.style.background = bg; el.style.fontSize = typeof big === 'number' ? '42vmin' : (fase === 'go' ? '34vmin' : '15vmin');
   el.innerHTML = `<div style="text-align:center;line-height:1.05">${big}<div style="font-size:${fase === 'go' ? 3.4 : 6}vmin;font-weight:800;margin-top:2vmin;padding:0 6vmin;line-height:1.15">${escH(sub)}</div></div>`;
   if (fase !== COMP.fase) {
@@ -2338,7 +2424,7 @@ function compListaHtml(){   // resultados finales / sala de espera
     else if (e.dq) der = 'DESCALIFICADO';
     else if (e.fin) { const v = T ? mfmt(e.of) + ' m' : (e.dnf ? 'no terminó' : fmt(e.of)); const dif = !T && !e.dnf && fin.length && e !== fin[0] ? ' <small>+' + (e.of - fin[0].of).toFixed(1).replace('.', ',') + '</small>' : ''; der = v + dif; }
     else der = (e.d || 0) + ' m';
-    return `<div class="r${yo ? ' yo' : ''}${e.dq ? ' off' : ''}"><i style="width:${e.fin && !e.dq ? 100 : 0}%"></i><span>${COMP.go && !e.dq ? (i + 1) + '. ' : ''}${escH(e.n)}</span><span>${der}</span></div>`;
+    return `<div class="r${yo ? ' yo' : ''}${e.dq ? ' off' : ''}"><i style="width:${e.fin && !e.dq ? 100 : 0}%"></i><span>${COMP.go && !e.dq ? (i + 1) + '. ' : ''}${escH(e.n)}${e.sa != null ? ' ⚑' : ''}</span><span>${der}</span></div>`;
   }).join('');
 }
 // Resultados finales como ErgRace: podio + tabla completa con parciales
@@ -2357,19 +2443,19 @@ function compTablaHtml(){
   const rows = L.map((e, i) => {
     const seg = compSegs(e, tr, T).map(v => `<td>${v == null || e.dq ? '' : (T ? mfmt(v) : fmt(v))}</td>`).join('');
     const res = e.dq ? 'DESCALIF.' : e.fin ? (T ? mfmt(e.of) : (e.dnf ? 'no terminó' : fmt(e.of))) : '–';
-    return `<tr class="${e.id === COMP.id ? 'yo' : ''}${e.dq ? ' off' : ''}"><td>${e.dq ? '✖' : i + 1}</td><td>${escH(e.n)}</td><td><b>${res}</b></td><td>${pace(e)}</td>${seg}</tr>`;
+    return `<tr class="${e.id === COMP.id ? 'yo' : ''}${e.dq ? ' off' : ''}"><td>${e.dq ? '✖' : i + 1}</td><td>${escH(e.n)}${e.sa != null ? `<br><small>⚑ ${saTxt(e)}</small>` : ''}${e.dq ? `<br><small>${escH(e.dqm || 'descalificado')}</small>` : ''}</td><td><b>${res}</b></td><td>${pace(e)}</td>${seg}</tr>`;
   }).join('');
   return `<div class="lbl" style="margin-top:12px">Resultados completos</div><div class="tw"><table class="rs"><thead><tr><th>Pos.</th><th>Nombre</th><th>${T ? 'Metros' : 'Tiempo'}</th><th>/500 m</th>${th}</tr></thead><tbody>${rows}</tbody></table></div>`;
 }
 function compCsv(){
   const s = COMP.data, T = s.modo === 'tiempo', tr = compTramos(), L = compLista().filter(part), f = v => v == null ? '' : String(Math.round(v * 10) / 10).replace('.', ',');
   let c = `Competencia IndoorIRT;${tituloDe({ modo:s.modo, dist:s.dist, split:s.split })}\nSala;${COMP.sala}\nFecha;${new Date().toLocaleString('es-AR')}\n\n`;
-  c += `Posición;Nombre;Estado;${T ? 'Metros' : 'Tiempo'};${T ? 'Metros (num)' : 'Tiempo (s)'};Ritmo /500 m;Salida tardía (s)` + tr.map(x => ';' + eje(tr, x.b) + (T ? '' : ' (tiempo)')).join('') + '\n';
+  c += `Posición;Nombre;Estado;${T ? 'Metros' : 'Tiempo'};${T ? 'Metros (num)' : 'Tiempo (s)'};Ritmo /500 m;Salida tardía (s);Desde la señal (s);Salida anticipada (s)` + tr.map(x => ';' + eje(tr, x.b) + (T ? '' : ' (tiempo)')).join('') + '\n';
   L.forEach((e, i) => {
-    const est = e.dq ? 'Descalificado (salida anticipada)' : e.fin ? (e.dnf ? 'No terminó' : 'Terminó') : 'Sin terminar';
+    const est = e.dq ? 'Descalificado' + (e.dqm ? ' (' + e.dqm + ')' : '') : e.fin ? (e.dnf ? 'No terminó' : 'Terminó') : 'Sin terminar';
     const val = e.fin && !e.dq ? (T ? mfmt(e.of) : fmt(e.of)) : '', num = e.fin && !e.dq ? f(e.of) : '';
     const pr = e.fin && !e.dnf && !e.dq && e.of ? (T ? fmt(s.dist / e.of * 500) : fmt(e.of / s.dist * 500)) : '';
-    c += `${e.dq ? '' : i + 1};${e.n};${est};${val};${num};${pr};${f(e.pen)}` + compSegs(e, tr, T).map(v => ';' + (v == null || e.dq ? '' : (T ? f(v) : fmt(v)))).join('') + '\n';
+    c += `${e.dq ? '' : i + 1};${e.n};${est};${val};${num};${pr};${f(e.pen)};${!T && e.fin && !e.dnf && !e.dq && e.of ? f(e.of + (e.pen || 0)) : ''};${f(e.sa)}` + compSegs(e, tr, T).map(v => ';' + (v == null || e.dq ? '' : (T ? f(v) : fmt(v)))).join('') + '\n';
   });
   return c;
 }
@@ -2390,7 +2476,7 @@ function compRender(){
   $('cRank').innerHTML = compTerminada(s) ? compPodioHtml() + compTablaHtml() : compRankHtml();
   const L = compLista(), listos = L.filter(e => e.listo).length, yo = s && s.rem && s.rem[COMP.id];
   const sinPm = !COMP.mirar && !pmOn(), term = compTerminada(s);
-  $('cNota').textContent = !s ? '' : COMP.dq ? 'Quedaste descalificado: saliste antes de la señal.' : COMP.cerrada ? 'Sala cerrada.' : term ? 'Carrera terminada.' : COMP.go ? 'Carrera en curso.' : s.t1 ? 'Largando…' : (sinPm ? 'Conectá tu PM5 (botón de arriba) antes de tocar "Estoy listo".' : COMP.mirar ? 'Estás mirando: no corrés.' : `Listos: ${listos} de ${L.length}. Después de "Estoy listo" no muevas el ergo hasta que largue.${CAM.stream ? '' : ' Cámara apagada: se activa al tocar "Estoy listo".'}`);
+  $('cNota').textContent = !s ? '' : COMP.dq ? 'Quedaste descalificado por decisión del árbitro.' : COMP.cerrada ? 'Sala cerrada.' : term ? 'Carrera terminada.' : COMP.go ? 'Carrera en curso.' : s.t1 ? 'Largando…' : (sinPm ? 'Conectá tu PM5 (botón de arriba) antes de tocar "Estoy listo".' : COMP.mirar ? 'Estás mirando: no corrés.' : `Listos: ${listos} de ${L.length}. Después de "Estoy listo" no muevas el ergo hasta que largue.${CAM.stream ? '' : ' Cámara apagada: se activa al tocar "Estoy listo".'}`);
   $('cListo').classList.toggle('hide', COMP.mirar || !!(s && s.t1 && (!s.tp || srvNow() >= s.tp)) || COMP.cerrada);
   $('cListo').textContent = yo && yo.listo ? 'Ya no estoy listo' : 'Estoy listo';
   $('cLargar').classList.toggle('hide', !COMP.host || COMP.esArb || !!(s && s.t1) || COMP.cerrada);
@@ -2408,7 +2494,7 @@ function compVivoRender(){
 }
 function compTextoRes(){
   const s = COMP.data, L = compLista().filter(part), T = s.modo === 'tiempo';
-  return `🏁 Competencia IndoorIRT · ${tituloDe({ modo:s.modo, dist:s.dist, split:s.split })}\n` + L.map((e, i) => `${e.dq ? '✖' : (i + 1) + '.'} ${e.n} — ${e.dq ? 'descalificado (salida anticipada)' : e.fin ? (T ? mfmt(e.of) + ' m' : (e.dnf ? 'no terminó' : fmt(e.of))) : '–'}`).join('\n');
+  return `🏁 Competencia IndoorIRT · ${tituloDe({ modo:s.modo, dist:s.dist, split:s.split })}\n` + L.map((e, i) => `${e.dq ? '✖' : (i + 1) + '.'} ${e.n} — ${e.dq ? 'descalificado' + (e.dqm ? ' (' + e.dqm + ')' : '') : e.fin ? (T ? mfmt(e.of) + ' m' : (e.dnf ? 'no terminó' : fmt(e.of))) : '–'}${e.sa != null ? ' ⚑ ' + saTxt(e) : ''}`).join('\n');
 }
 // Imagen final para compartir: caras, posiciones y tiempos de todos
 async function compImagen(soloBlob){
@@ -2433,8 +2519,9 @@ async function compImagen(soloBlob){
     else { g.fillStyle = '#d6e6f4'; g.fillRect(fx, fy, fw, fh); g.fillStyle = '#2f6ea8'; g.font = '800 80px system-ui, sans-serif'; g.textAlign = 'center'; g.fillText(String(e.n).slice(0, 1).toUpperCase(), fx + fw / 2, fy + fh / 2); g.textAlign = 'left'; }
     g.fillStyle = '#0b2545'; g.font = '700 50px system-ui, sans-serif'; g.fillText(String(e.n).slice(0, 18), 360, y + RH / 2 - 26);
     let t1 = '', t2 = '';
-    if (e.dq) { t1 = 'DESCALIFICADO'; t2 = 'salida anticipada'; }
+    if (e.dq) { t1 = 'DESCALIFICADO'; t2 = e.dqm || ''; }
     else if (e.fin) { t1 = T ? mfmt(e.of) + ' m' : (e.dnf ? 'no terminó' : fmt(e.of)); t2 = !T && !e.dnf && e.of ? fmt(e.of / s.dist * 500) + ' /500 m' : (T && e.of ? fmt(s.dist / e.of * 500) + ' /500 m' : ''); if (!T && !e.dnf && fin.length && e !== fin[0]) t2 += '  ·  +' + (e.of - fin[0].of).toFixed(1).replace('.', ',') + ' s'; }
+    if (e.sa != null && !e.dq) t2 += (t2 ? '  ·  ' : '') + '⚑ salió ' + String(e.sa).replace('.', ',') + ' s antes';
     g.fillStyle = e.dq ? '#b23a3a' : '#0b2545'; g.font = '800 64px system-ui, sans-serif'; g.textAlign = 'right'; g.fillText(t1, W - 40, y + RH / 2 - 22);
     g.fillStyle = '#5b7288'; g.font = '500 36px system-ui, sans-serif'; g.fillText(t2, W - 40, y + RH / 2 + 38); g.textAlign = 'left';
   }
