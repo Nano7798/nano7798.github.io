@@ -586,7 +586,7 @@ input,select{background:#1a1d21;color:#fff;border-color:var(--line)}
 
 <script>
 'use strict';
-const APP_V = 47;
+const APP_V = 48;
 const KEY = 'ergoVivo.v2', KEYH = 'ergoVivo.hist';
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -2316,6 +2316,32 @@ async function compFin(){
   setTimeout(() => liberarPM5(), 4000);   // termina el entrenamiento en el monitor para que no quede trabado
   await compSubeFoto(); compTick();
 }
+/* bloqueo del PM5 antes del GO: lo reinicia cada segundo y lo programa justo antes de la señal */
+const BLQ = { k:null, ult:0, arm:null, busy:false };
+async function blqTick(){
+  const s = COMP.data;
+  if (BLQ.busy || !COMP.sala || COMP.mirar || !s || !s.t0 || !s.t1 || !CFG.autoProg || !dev || !dev.gatt.connected || !ctrlCh) return;
+  const n = srvNow(), ini = s.t1 - 10000, arma = s.t0 - 1200;
+  if (n < ini || n >= s.t0 || R.finished) return;
+  if (BLQ.k !== s.t0) { BLQ.k = s.t0; BLQ.ult = 0; BLQ.arm = null; compMsg('PM5 bloqueado hasta el GO: si remás antes, vuelve a cero.'); }
+  BLQ.busy = true;
+  try {
+    if (n < arma) {
+      if (n - BLQ.ult >= 1000) { BLQ.ult = n; await escribirPM5(csafeFrame([0x76, 0x04, 0x13, 0x02, 0x01, 0x02])); }
+    } else if (BLQ.arm !== s.t0) {
+      BLQ.arm = s.t0;
+      await escribirPM5(csafeFrame([0x76, 0x04, 0x13, 0x02, 0x01, 0x02]));
+      await new Promise(r => setTimeout(r, 250));
+      const P = prof(), T = esT(P); let sp = P.split;
+      if (T) { if (P.dist / sp > 30) sp = Math.ceil(P.dist / 30 / 10) * 10; sp = Math.max(20, Math.min(sp, P.dist)); }
+      else { if (P.dist / sp > 30) sp = Math.ceil(P.dist / 30 / 100) * 100; sp = Math.max(100, Math.min(sp, P.dist)); }
+      await escribirPM5(T ? frameTiempo(P.dist, sp) : frameDistancia(P.dist, sp));
+      compMsg('PM5 listo para el GO.');
+    }
+  } catch(e){ /* si el PM5 no acepta la orden, la carrera sigue como siempre */ }
+  finally { BLQ.busy = false; }
+}
+setInterval(blqTick, 200);
 function beep(f, ms){
   try { const A = COMP.ac || (COMP.ac = new (window.AudioContext || window.webkitAudioContext)()); const o = A.createOscillator(), g = A.createGain();
     o.frequency.value = f; g.gain.value = .3; o.connect(g); g.connect(A.destination); o.start(); o.stop(A.currentTime + ms / 1000); } catch(e){}
