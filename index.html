@@ -556,9 +556,9 @@ input,select{background:#1a1d21;color:#fff;border-color:var(--line)}
     <div class="card">
       <div class="lbl">Antes de empezar</div>
       <div class="sub" id="ivPm"></div>
-      <div class="row"><button class="pri" id="ivProgSer">Pasar las series al PM5</button><button id="ivProg">Programar PM5 (2 h por tiempo)</button></div>
-      <div class="note" id="ivProgNota">«Pasar las series al PM5» carga cada serie con su descanso y su ritmo objetivo en el monitor (hasta 50 series, de 100 m o 0:20 como mínimo). Revisá en el PM5 que estén todas antes de empezar.</div>
-      <div class="note">El PM5 tiene que seguir corriendo durante los descansos: programalo con este botón (o a mano, un entrenamiento largo por tiempo) y después tocá Empezar. La app lleva la cuenta de las series: la primera arranca con la primera palada, y las siguientes con el aviso "Ya" al terminar cada descanso.</div>
+      <div class="row"><button class="pri" id="ivProgSer">Pasar las series al PM5</button><button id="ivProg">Plan B: PM5 corriendo 2 h seguidas</button></div>
+      <div class="note" id="ivProgNota">«Pasar las series al PM5» carga cada serie con su descanso y su ritmo objetivo en el monitor (hasta 50 series, de 100 m o 0:20 como mínimo). Revisá en el PM5 que estén todas antes de empezar.<br><b>Plan B</b>, solo si el PM5 no acepta las series: el monitor corre un reloj largo sin cortes y la app cuenta cada serie y cada descanso.</div>
+      <div class="note">Después de cargar las series tocá Empezar. La primera serie arranca con la primera palada, y las siguientes con el aviso «Ya» al terminar cada descanso.</div>
       <div class="row"><button class="pri" id="ivIni">Empezar series</button><button id="ivDemo">Probar sin ergo (demo ×10)</button></div>
     </div>
     <div id="ivHistCard" class="hide"><div class="lbl" style="margin-top:14px">Sesiones anteriores</div><div id="ivHist"></div></div>
@@ -580,7 +580,7 @@ input,select{background:#1a1d21;color:#fff;border-color:var(--line)}
 
 <script>
 'use strict';
-const APP_V = 49;
+const APP_V = 50;
 const KEY = 'ergoVivo.v2', KEYH = 'ergoVivo.hist';
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -2683,7 +2683,8 @@ function ivTerminar(parcial){
   if (IV.res.length) { const H = ivLoadH(); H.push(IV.ses); ivSaveH(H); }
   ivCamFinal(IV.ses);
   ivSonido(600, 700);
-  setTimeout(() => { try { liberarPM5(); } catch(e){} }, 3000);   // termina el entrenamiento en el monitor para que no quede trabado
+  if (!IVC.enPM5) setTimeout(() => { try { liberarPM5(); } catch(e){} }, 3000);   // con el PM5 en 2 h seguidas: termina ese entrenamiento; con las series en el PM5 se deja su resultado
+  IVC.enPM5 = false;
   ivRender(); ivRenderSetup();
 }
 function ivCancelar(){
@@ -2920,6 +2921,7 @@ $('ivFin').onclick = () => ivTerminar(true);
 $('ivCerrar').onclick = () => { if (IV.activo) { if (!confirm('¿Cancelar las series? No se guarda nada.')) return; } ivCancelar(); };
 $('ivWa').onclick = () => { if (!IV.res.length) return; compartir(null, null, ivTexto({ fecha:new Date(IV.id).toISOString(), rows:IV.rows, res:IV.res })); };
 async function ivProgramarPM5(){
+  IVC.enPM5 = false;
   if (!dev || !dev.gatt.connected) { aviso('Conectá el PM5 primero (pestaña En vivo).'); return; }
   if (!ctrlCh) { aviso('Este PM5 no aceptó control remoto: programá a mano un entrenamiento largo por tiempo.'); return; }
   try { await escribirPM5(frameTiempo(7200, 600)); aviso('PM5 programado: 2 horas por tiempo, para que el reloj siga corriendo durante los descansos.'); }
@@ -2960,9 +2962,8 @@ async function ivProgSeries(){
   if (R.running || IV.activo) { aviso('Terminá la remada o las series en curso antes de programar.'); return; }
   const err = ivSeriesOk(IVC.rows); if (err) { aviso(err); return; }
   try {
-    await liberarPM5();
     for (const f of ivFramesPM5(IVC.rows)) { await escribirPM5(f); await new Promise(r => setTimeout(r, 200)); }
-    aviso(`Series cargadas en el PM5 (${IVC.rows.length}). Revisá en el monitor que estén todas y después tocá «Empezar series».`);
+    IVC.enPM5 = true; aviso(`Series cargadas en el PM5 (${IVC.rows.length}). Revisá en el monitor que estén todas y después tocá «Empezar series».`);
   } catch(e){ aviso('El PM5 no aceptó las series: probá de nuevo o cargalas a mano.'); }
 }
 $('ivProgSer').onclick = ivProgSeries;
