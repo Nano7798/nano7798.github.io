@@ -269,13 +269,6 @@ input,select{background:#1a1d21;color:#fff;border-color:var(--line)}
   <button class="sec hide" id="btnInst">Instalar</button>
   <button class="sec" id="btnCon">Conectar PM5</button>
 </header>
-<details id="pmDiag" style="margin:6px 12px"><summary class="lbl" style="cursor:pointer">Diagnóstico del PM5 (solo lectura)</summary>
-  <div class="note">Con el PM5 conectado. Solo lee datos del monitor; no le manda ninguna orden.</div>
-  <div class="row"><button id="diagLee">Leer datos del PM5</button><button id="diagCopia">Copiar</button></div>
-  <div class="note" style="margin-top:8px"><b>Prueba de reinicio a cero</b> (manda la orden «terminar entrenamiento», la misma de siempre). Con el PM5 conectado, empezá a remar y tocá el botón.</div>
-  <div class="row"><button id="rstUno">A. Reiniciar una vez</button><button id="rstVar">B. Reiniciar 10 veces (1 por s)</button></div>
-  <pre id="diagOut" style="white-space:pre-wrap;font-size:12px;margin:6px 0 0"></pre>
-</details>
 <input type="file" id="logoFile" accept="image/*" class="hide">
 <div id="finDlg" class="hide"><div class="fd">
   <div class="fdT"><span class="lbl" id="fdLbl">Guardado</span><b id="fdRes"></b><span id="fdTxt"></span></div>
@@ -426,7 +419,7 @@ input,select{background:#1a1d21;color:#fff;border-color:var(--line)}
     <div class="row"><div><span class="lbl">Si sos árbitro: remeros con cámara</span><select id="cCap"><option value="4">Hasta 4 remeros</option><option value="10">Hasta 10 remeros (mejor desde una PC)</option></select></div></div>
     <div class="row"><button id="cCrearArb">Crear como árbitro (yo no remo)</button></div>
     <div class="note">Como árbitro ves las cámaras de los remeros en vivo, habilitás la prueba y recibís el video, las posiciones y los registros.</div>
-        <div class="row"><div><span class="lbl">Código de sala</span><input id="cCod" maxlength="4" autocapitalize="characters" autocomplete="off" placeholder="Ej: K7QM"></div></div>
+    <div class="row"><div><span class="lbl">Código de sala</span><input id="cCod" maxlength="4" autocapitalize="characters" autocomplete="off" placeholder="Ej: K7QM"></div></div>
     <div class="row"><button class="pri" id="cUnir">Unirme</button><button id="cMirar">Solo mirar</button></div>
   </div>
   <div class="card hide" id="cEn">
@@ -586,7 +579,7 @@ input,select{background:#1a1d21;color:#fff;border-color:var(--line)}
 
 <script>
 'use strict';
-const APP_V = 48;
+const APP_V = 40;
 const KEY = 'ergoVivo.v2', KEYH = 'ergoVivo.hist';
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -1154,7 +1147,6 @@ function finalizar(t, d){
   terminar(); if (typeof compFin === 'function') compFin(); schedule();
 }
 function ingestGeneral(t, d, wstate, drag){
-  window.LASTRX = Date.now();
   if (typeof IV !== 'undefined' && IV.activo) { ivTick(t, d, wstate, drag); schedule(); return; }
   if (typeof compMov === 'function') compMov(d, R.lastD);
   if (drag) R.drag = drag;
@@ -1761,34 +1753,6 @@ function onFin(v){   // resumen de fin de entrenamiento: trae el drag factor med
 }
 $('btnProg').onclick = programarPM5;
 
-/* ===== laboratorio PM5: prueba de largada sincronizada (experimental) ===== */
-
-
-/* diagnóstico del PM5: solo lectura (servicio de información del dispositivo y datos en vivo) */
-$('diagLee').onclick = async () => {
-  const out = $('diagOut'), L = [];
-  L.push('App v' + APP_V + ' · ' + new Date().toLocaleString('es-AR'));
-  if (!dev || !dev.gatt.connected) { out.textContent = L.concat('PM5 no conectado: tocá «Conectar PM5» y reintentá.').join('\n'); return; }
-  L.push('Bluetooth: conectado (' + (dev.name || 'PM5') + ')');
-  try {
-    const sv = await dev.gatt.getPrimaryService(U('0010')), td = new TextDecoder();
-    for (const [id, n] of [['0011', 'Modelo'], ['0012', 'Número de serie'], ['0013', 'Revisión de hardware'], ['0014', 'Firmware']]) {
-      try { const v = await (await sv.getCharacteristic(U(id))).readValue(); L.push(n + ': ' + td.decode(v).replace(/\0/g, '').trim()); }
-      catch(e) { L.push(n + ': no disponible'); }
-    }
-  } catch(e) { L.push('Información del equipo: no disponible (' + (e.name || 'error') + ')'); }
-  const ago = window.LASTRX ? Math.round((Date.now() - window.LASTRX) / 1000) : null;
-  L.push('Últimos datos recibidos: ' + (ago === null ? 'ninguno' : 'hace ' + ago + ' s'));
-  L.push('Drag factor: ' + (R.drag ?? '–') + (R.drag ? '' : ' (sin lectura: remá unas paladas suaves y volvé a leer)'));
-  L.push('Paladas por minuto: ' + (R.spm ?? '–') + ' · Metros: ' + (R.d != null ? Math.round(R.d) : '–'));
-  if (R.drag) L.push(R.drag >= 90 && R.drag <= 140 ? 'El drag factor está en el rango normal.' : 'El drag factor está fuera del rango habitual (90 a 140): revisá el regulador y el volante.');
-  out.textContent = L.join('\n');
-};
-const rstTrama = () => csafeFrame([0x76, 0x04, 0x13, 0x02, 0x01, 0x02]);
-async function rstEnv(){ if (!dev || !dev.gatt.connected || !ctrlCh) { $('diagOut').textContent = 'Conectá primero el PM5.'; return false; } try { await escribirPM5(rstTrama()); return true; } catch(e){ $('diagOut').textContent = 'No se pudo enviar: ' + e.name; return false; } }
-$('rstUno').onclick = async () => { const m0 = Math.round(R.d || 0); if (await rstEnv()) $('diagOut').textContent = 'Reinicio enviado a las ' + new Date().toLocaleTimeString('es-AR') + ' (metros en la app: ' + m0 + '). Mirá el PM5: ¿los metros volvieron a 0? ¿Sigue contando si seguís remando?'; };
-$('rstVar').onclick = async () => { const out = $('diagOut'); out.textContent = 'Remá ya: 10 reinicios, uno por segundo…'; let ok = 0; for (let i = 0; i < 10; i++) { if (await rstEnv()) ok++; await new Promise(r => setTimeout(r, 1000)); } out.textContent = 'Listo: ' + ok + '/10 reinicios enviados. ¿Los metros quedaron en 0 mientras remabas? ¿Volvió a contar al terminar?'; };
-$('diagCopia').onclick = async () => { try { await navigator.clipboard.writeText($('diagOut').textContent); aviso('Copiado'); } catch(e){} };
 async function suscribir(svc, id, fn){
   const ch = await svc.getCharacteristic(U(id));
   ch.addEventListener('characteristicvaluechanged', e => fn(e.target.value));
@@ -1818,7 +1782,7 @@ async function conectar(){
   }
   pararDemo();
   try {
-    dev = await navigator.bluetooth.requestDevice({ filters:[{ namePrefix:'PM5' }], optionalServices:[SVC_ROW, SVC_CTRL, U('0010')] });
+    dev = await navigator.bluetooth.requestDevice({ filters:[{ namePrefix:'PM5' }], optionalServices:[SVC_ROW, SVC_CTRL] });
     manual = false;
     dev.addEventListener('gattserverdisconnected', alDesconectar);
     await abrirGatt();
@@ -2316,32 +2280,6 @@ async function compFin(){
   setTimeout(() => liberarPM5(), 4000);   // termina el entrenamiento en el monitor para que no quede trabado
   await compSubeFoto(); compTick();
 }
-/* bloqueo del PM5 antes del GO: lo reinicia cada segundo y lo programa justo antes de la señal */
-const BLQ = { k:null, ult:0, arm:null, busy:false };
-async function blqTick(){
-  const s = COMP.data;
-  if (BLQ.busy || !COMP.sala || COMP.mirar || !s || !s.t0 || !s.t1 || !CFG.autoProg || !dev || !dev.gatt.connected || !ctrlCh) return;
-  const n = srvNow(), ini = s.t1 - 10000, arma = s.t0 - 1200;
-  if (n < ini || n >= s.t0 || R.finished) return;
-  if (BLQ.k !== s.t0) { BLQ.k = s.t0; BLQ.ult = 0; BLQ.arm = null; compMsg('PM5 bloqueado hasta el GO: si remás antes, vuelve a cero.'); }
-  BLQ.busy = true;
-  try {
-    if (n < arma) {
-      if (n - BLQ.ult >= 1000) { BLQ.ult = n; await escribirPM5(csafeFrame([0x76, 0x04, 0x13, 0x02, 0x01, 0x02])); }
-    } else if (BLQ.arm !== s.t0) {
-      BLQ.arm = s.t0;
-      await escribirPM5(csafeFrame([0x76, 0x04, 0x13, 0x02, 0x01, 0x02]));
-      await new Promise(r => setTimeout(r, 250));
-      const P = prof(), T = esT(P); let sp = P.split;
-      if (T) { if (P.dist / sp > 30) sp = Math.ceil(P.dist / 30 / 10) * 10; sp = Math.max(20, Math.min(sp, P.dist)); }
-      else { if (P.dist / sp > 30) sp = Math.ceil(P.dist / 30 / 100) * 100; sp = Math.max(100, Math.min(sp, P.dist)); }
-      await escribirPM5(T ? frameTiempo(P.dist, sp) : frameDistancia(P.dist, sp));
-      compMsg('PM5 listo para el GO.');
-    }
-  } catch(e){ /* si el PM5 no acepta la orden, la carrera sigue como siempre */ }
-  finally { BLQ.busy = false; }
-}
-setInterval(blqTick, 200);
 function beep(f, ms){
   try { const A = COMP.ac || (COMP.ac = new (window.AudioContext || window.webkitAudioContext)()); const o = A.createOscillator(), g = A.createGain();
     o.frequency.value = f; g.gain.value = .3; o.connect(g); g.connect(A.destination); o.start(); o.stop(A.currentTime + ms / 1000); } catch(e){}
