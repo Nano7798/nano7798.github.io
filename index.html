@@ -424,6 +424,7 @@ input,select{background:#1a1d21;color:#fff;border-color:var(--line)}
       <div class="row"><button id="lab1">1. Leer estado</button><button id="lab2">2. Preparar largada</button></div>
       <div class="row"><button id="lab3">3. Probar modo carrera</button><button id="lab4">4. Salir / liberar</button></div>
       <div class="row"><button id="lab5">5. Preparar carrera de 100 m (sin largar)</button></div>
+      <div class="row"><button id="lab7">7. Reiniciar a cero (una vez)</button><button id="lab8">8. Reiniciar cada 1 s durante 10 s</button></div>
       <div class="row"><button id="lab6">6. Largada de prueba (tras el 5): Sit ready, Attention, Row</button></div>
       <textarea id="labLog" readonly rows="9" style="width:100%;font-size:11px;margin-top:6px" placeholder="Acá aparece lo que contesta el PM5"></textarea>
       <div class="row"><button id="labCopia">Copiar registro</button><button id="labWa">Mandar por WhatsApp</button></div>
@@ -588,7 +589,7 @@ input,select{background:#1a1d21;color:#fff;border-color:var(--line)}
 
 <script>
 'use strict';
-const APP_V = 43;
+const APP_V = 44;
 const KEY = 'ergoVivo.v2', KEYH = 'ergoVivo.hist';
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -1786,9 +1787,9 @@ async function labEnv(nombre, trama){
   try { await escribirPM5(trama); } catch(e){ labLog('   ✗ no se pudo enviar: ' + e.name); }
   await new Promise(r => setTimeout(r, 700));
 }
-async function labPaso(fn){
+async function labPaso(fn, remando){
   if (!dev || !dev.gatt.connected || !ctrlCh) { labLog('Conectá primero el PM5.'); return; }
-  if (R.running) { labLog('El PM5 está en una remada: esperá a que termine.'); return; }
+  if (R.running && !remando) { labLog('El PM5 está en una remada: esperá a que termine.'); return; }
   if (!(await labRx())) return;
   labLog('--- ' + new Date().toLocaleTimeString('es-AR', { hour12:false }) + ' ---'); await fn(); labLog('(fin)');
 }
@@ -1845,6 +1846,16 @@ $('lab6').onclick = () => labPaso(async () => {
   for (let i = 0; i < 6; i++) { await new Promise(r => setTimeout(r, 1500)); await st(); }
   labLog('Anotá qué mostró el PM5 y cuándo contaron los metros. Después tocá «4. Salir».');
 });
+$('lab7').onclick = () => labPaso(async () => {
+  labLog('Remá unos metros y tocá este botón ya mismo, o tocalo y remá después.');
+  await labEnv('terminar entrenamiento', csafeFrame([0x76, 0x04, 0x13, 0x02, 0x01, 0x02]));
+  labLog('Mirá el PM5: ¿los metros volvieron a 0? ¿La app sigue recibiendo datos?');
+}, true);
+$('lab8').onclick = () => labPaso(async () => {
+  labLog('Empezá a remar ya. Durante 10 s el PM5 se reinicia cada segundo.');
+  for (let i = 0; i < 10; i++) { await labEnv('reinicio ' + (i + 1) + '/10', csafeFrame([0x76, 0x04, 0x13, 0x02, 0x01, 0x02])); await new Promise(r => setTimeout(r, 300)); }
+  labLog('Fin. ¿Los metros quedaron en 0 mientras remabas? ¿Volvió a contar después?');
+}, true);
 $('labCopia').onclick = async () => { try { await navigator.clipboard.writeText($('labLog').value); aviso('Registro copiado'); } catch(e){ $('labLog').select(); } };
 $('labWa').onclick = () => compartirTexto('Registro prueba PM5 · IndoorIRT v' + APP_V + '\n' + $('labLog').value);
 
