@@ -423,6 +423,7 @@ input,select{background:#1a1d21;color:#fff;border-color:var(--line)}
       <div class="note">Con el PM5 conectado y quieto. Tocá los botones en orden y mandame el registro. Si el monitor queda raro, tocá «4. Salir» o apagalo y prendelo.</div>
       <div class="row"><button id="lab1">1. Leer estado</button><button id="lab2">2. Preparar largada</button></div>
       <div class="row"><button id="lab3">3. Probar modo carrera</button><button id="lab4">4. Salir / liberar</button></div>
+      <div class="row"><button id="lab5">5. Preparar carrera de 100 m (sin largar)</button></div>
       <textarea id="labLog" readonly rows="9" style="width:100%;font-size:11px;margin-top:6px" placeholder="Acá aparece lo que contesta el PM5"></textarea>
       <div class="row"><button id="labCopia">Copiar registro</button><button id="labWa">Mandar por WhatsApp</button></div>
     </details>
@@ -586,7 +587,7 @@ input,select{background:#1a1d21;color:#fff;border-color:var(--line)}
 
 <script>
 'use strict';
-const APP_V = 41;
+const APP_V = 42;
 const KEY = 'ergoVivo.v2', KEYH = 'ergoVivo.hist';
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -1762,6 +1763,9 @@ $('btnProg').onclick = programarPM5;
 
 /* ===== laboratorio PM5: prueba de largada sincronizada (experimental) ===== */
 const LAB = { rx:null, buf:[], on:false };
+const LAB_OP = ['desactivado','pedido de participación','dormido','init erg','init dirección','calentamiento','init carrera','sincronizar hora','esperando largada','START','salida falsa','terminar','reposo','tach sim on','tach sim off'];
+const LAB_ST = ['reposo','cuenta regresiva','remando','descanso','fin intervalo','fin carrera','carrera terminada','salida falsa','inactivo'];
+const LAB_SS = ['init','preparar','esperar listo','esperar atención','esperar row','cuenta regresiva','row','salida falsa'];
 const hx = a => [...a].map(b => b.toString(16).padStart(2, '0')).join(' ');
 function labLog(t){ const el = $('labLog'); el.value += (el.value ? '\n' : '') + t; el.scrollTop = el.scrollHeight; }
 function csafeExt(dest, src, content){   // trama extendida: F0 destino origen datos checksum F2
@@ -1772,7 +1776,7 @@ function csafeExt(dest, src, content){   // trama extendida: F0 destino origen d
 async function labRx(){
   if (LAB.on) return true;
   try { const cs = await dev.gatt.getPrimaryService(SVC_CTRL); LAB.rx = await cs.getCharacteristic(U('0022')); await LAB.rx.startNotifications();
-    LAB.rx.addEventListener('characteristicvaluechanged', e => { const v = new Uint8Array(e.target.value.buffer.slice(e.target.value.byteOffset, e.target.value.byteOffset + e.target.value.byteLength)); labLog('   ← ' + hx(v)); });
+    LAB.rx.addEventListener('characteristicvaluechanged', e => { const v = new Uint8Array(e.target.value.buffer.slice(e.target.value.byteOffset, e.target.value.byteOffset + e.target.value.byteLength)); labLog('   ← ' + hx(v)); const i = v.findIndex((b, k) => b === 0x98 && v[k + 1] === 0x0f && k + 17 <= v.length); if (i >= 0) labLog(`   = modo carrera: operación ${LAB_OP[v[i + 6]] ?? v[i + 6]} · estado ${LAB_ST[v[i + 7]] ?? v[i + 7]} · largada ${LAB_SS[v[i + 8]] ?? v[i + 8]}`); });
     LAB.on = true; return true; }
   catch(e){ labLog('No se pudo escuchar al PM5: ' + e.name + ' ' + (e.message || '')); return false; }
 }
@@ -1814,6 +1818,15 @@ $('lab4').onclick = () => labPaso(async () => {
   await labEnv('terminar entrenamiento', csafeFrame([0x76, 0x04, 0x13, 0x02, 0x01, 0x02]));
   await labEnv('ir a pantalla principal', csafeFrame([0x76, 0x04, 0x13, 0x02, 0x02, 0x15]));
   labLog('Si el PM5 sigue raro, apagalo y prendelo.');
+});
+$('lab5').onclick = () => labPaso(async () => {
+  const E = c => csafeExt(0xFD, 0x00, c), st = () => labEnv('leer estado de carrera', LAB_G(0x98, true));
+  await labEnv('leer base de tiempo (ticks)', LAB_G(0x83, true));
+  await labEnv('1) calentamiento', E([0x76, 0x03, 0x1E, 0x01, 0x05])); await st();
+  await labEnv('2) tipo de carrera: distancia fija individual', E([0x76, 0x03, 0x09, 0x01, 0x00])); await st();
+  await labEnv('3) participante local: 100 m, 1 participante, carril 1', E([0x76, 0x0A, 0x37, 0x08, 0x00, ...u32be(100), 0x01, 0x00, 0x01])); await st();
+  await labEnv('4) init de carrera', E([0x76, 0x03, 0x1E, 0x01, 0x06])); await st();
+  labLog('Mirá el PM5: anotá qué muestra y si el manillar cuenta metros. Después tocá «4. Salir».');
 });
 $('labCopia').onclick = async () => { try { await navigator.clipboard.writeText($('labLog').value); aviso('Registro copiado'); } catch(e){ $('labLog').select(); } };
 $('labWa').onclick = () => compartirTexto('Registro prueba PM5 · IndoorIRT v' + APP_V + '\n' + $('labLog').value);
