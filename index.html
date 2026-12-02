@@ -335,6 +335,43 @@ header{gap:10px}
 td{border-bottom-color:#1d3350}
 .msg{border-radius:12px}
 .cod{color:#fff}
+
+/* ===== v54: identidad propia de IndoorIRT (grafito + celeste) ===== */
+:root{--paper:#111417;--card:#1b2026;--line:#2c333b;--muted:#98a2ad;--acc:#74acdf;--lima:#74acdf;--cel:#74acdf}
+body{background:var(--paper)}
+header{background:var(--paper);border-bottom:0}
+button,button.sec{background:#232a32;border-color:#2c333b;border-radius:8px}
+button.pri{background:var(--cel);border-color:var(--cel);color:#0c1a28}
+.card,.stats div,.pmbar,details.h,#band,.rk .r,.pod>div,.ivc,.opc,.ergCon{border-radius:8px}
+input,select{background:#14181d;border-color:#2c333b;border-radius:6px}
+nav{background:#161a1e;border-top:1px solid #23292f}
+nav button{color:#7d8792}
+nav button.on{color:#fff}
+nav button.on svg{background:rgba(116,172,223,.22);border-radius:14px;padding:3px 14px;width:54px;box-sizing:content-box;margin:-3px -14px}
+nav button.on svg{stroke:var(--cel)}
+.hTit{font-size:30px;margin:14px 2px 12px}
+.avatar{border-radius:10px;width:44px;height:44px;font-size:17px;background:#232a32;border:1px solid var(--cel);color:var(--cel)}
+.ergCon{background:var(--cel);border:0;color:#0c1a28;padding:14px 16px}
+.ergCon b{font-size:19px}.ergCon small{color:#16314d}
+.ergCon .ic{background:#0c1a28;border-radius:8px;width:46px;height:46px}
+.ergCon > svg{display:none}
+.hTabs{display:inline-flex;gap:0;border:1px solid #2c333b;border-radius:10px;padding:3px;margin:18px 0 12px;background:#161a1e}
+.hTabs button{font-size:16px;padding:8px 22px;border:0;border-radius:8px;color:var(--muted)}
+.hTabs button.on{background:#2c333b;color:#fff;border:0}
+#hListaCrear{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+#hListaCrear .opc{margin:0;flex-direction:column;align-items:flex-start;gap:14px;padding:16px;font-size:17px;min-height:132px;border-left:3px solid var(--cel)}
+#hListaCrear .opc i{display:none}
+#hListaCrear .opc .ic{width:42px;height:42px;background:#232a32}
+.opc .ic svg{stroke:var(--cel)}
+#hListaRec .opc{border-left:3px solid #2c333b}
+.secTit{font-size:28px}
+.ergCon{border:0}
+.guia{border:1px solid var(--cel)}.guia li::before{background:var(--cel);color:#0c1a28}
+.fin{border:2px solid var(--cel)}
+.rk .r.yo{border:2px solid var(--cel)}
+.pod .p1{border-top-color:var(--cel)}
+.ivc .n{background:var(--cel);color:#0c1a28;border-radius:8px}
+.ivc{background:#161a1e;border-color:#2c333b}
 </style>
 </head>
 <body>
@@ -362,20 +399,20 @@ td{border-bottom-color:#1d3350}
   <div class="lb2" id="lScreens"></div>
   <div class="ln"><span id="lDots" style="display:flex;gap:1.3cqw;align-items:center"></span><em id="lRec"></em></div>
 </div>
-<nav><button id="tabInicio" class="on"><svg viewBox="0 0 24 24"><path d="M4 11l8-6 8 6v8a1 1 0 0 1-1 1h-4v-6h-6v6H5a1 1 0 0 1-1-1z"/></svg>Entrenamiento</button><button id="tabVivo"><svg viewBox="0 0 24 24"><path d="M3 12h4l3-7 4 14 3-7h4"/></svg>En vivo</button><button id="tabHist"><svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4M8 14h6M8 17h4"/></svg>Registro</button><button id="tabComp"><svg viewBox="0 0 24 24"><path d="M8 4h8v5a4 4 0 0 1-8 0zM8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4M12 13v4M8 20h8"/></svg>Compe</button><button id="tabAju"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>Ajustes</button><button id="tabPlan"></button><button id="tabIv"></button></nav>
+<nav><button id="tabInicio" class="on"><svg viewBox="0 0 24 24"><path d="M4 11l8-6 8 6v8a1 1 0 0 1-1 1h-4v-6h-6v6H5a1 1 0 0 1-1-1z"/></svg>Inicio</button><button id="tabVivo"><svg viewBox="0 0 24 24"><path d="M3 12h4l3-7 4 14 3-7h4"/></svg>En vivo</button><button id="tabHist"><svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4M8 14h6M8 17h4"/></svg>Registro</button><button id="tabComp"><svg viewBox="0 0 24 24"><path d="M8 4h8v5a4 4 0 0 1-8 0zM8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4M12 13v4M8 20h8"/></svg>Compe</button><button id="tabAju"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>Ajustes</button><button id="tabPlan"></button><button id="tabIv"></button></nav>
 <main>
 <div class="msg" id="msg"></div>
 <div id="cuenta" class="hide"></div>
 
 <section id="vInicio">
-  <div class="hTit"><span>Entrenamiento</span><div class="avatar" id="hAv" title="Ajustes"></div></div>
-  <div class="ergCon" id="hCon"><div class="ic"><svg viewBox="0 0 24 24"><path d="M3 17h10M5 17l3-3 4 1 3-5"/><circle cx="17" cy="7" r="2"/><path d="M15 10l-2 7h8"/></svg></div><b id="hConT">Conectarse a Erg<small id="hConS">Encendé el PM5 y tocá acá</small></b><svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 21s-7-4.5-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 11c0 5.5-7 10-7 10z"/></svg></div>
-  <div class="hTabs"><button id="hCrear" class="on">Crear</button><button id="hRec">Reciente</button></div>
+  <div class="hTit"><span>¿Qué remamos hoy?</span><div class="avatar" id="hAv" title="Ajustes"></div></div>
+  <div class="ergCon" id="hCon"><div class="ic"><svg viewBox="0 0 24 24"><path d="M3 17h10M5 17l3-3 4 1 3-5"/><circle cx="17" cy="7" r="2"/><path d="M15 10l-2 7h8"/></svg></div><b id="hConT">Conectar el PM5<small id="hConS">Encendé el PM5 y tocá acá</small></b><svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 21s-7-4.5-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 11c0 5.5-7 10-7 10z"/></svg></div>
+  <div class="hTabs"><button id="hCrear" class="on">Nuevo</button><button id="hRec">Últimos</button></div>
   <div id="hListaCrear">
-    <div class="opc" data-go="d"><div class="ic"><svg viewBox="0 0 24 24"><path d="M3 5v14M21 5v14M6 12h12M14 8l4 4-4 4"/></svg></div><span>Distancia única</span><i>›</i></div>
-    <div class="opc" data-go="t"><div class="ic"><svg viewBox="0 0 24 24"><circle cx="12" cy="13" r="7"/><path d="M12 13l3-3M10 3h4M12 3v3"/></svg></div><span>Tiempo único</span><i>›</i></div>
-    <div class="opc" data-go="c"><div class="ic"><svg viewBox="0 0 24 24"><path d="M4 4v16h16M8 16V9M11 16V9M14 16V9M17 16V9"/></svg></div><span>Intervalos constantes</span><i>›</i></div>
-    <div class="opc" data-go="v"><div class="ic"><svg viewBox="0 0 24 24"><path d="M4 4v16h16M8 16V8M11 16v-4M14 16V6M17 16v-6"/></svg></div><span>Intervalos variables</span><i>›</i></div>
+    <div class="opc" data-go="d"><div class="ic"><svg viewBox="0 0 24 24"><path d="M3 5v14M21 5v14M6 12h12M14 8l4 4-4 4"/></svg></div><span>Distancia<small>Un tramo por metros</small></span><i>›</i></div>
+    <div class="opc" data-go="t"><div class="ic"><svg viewBox="0 0 24 24"><circle cx="12" cy="13" r="7"/><path d="M12 13l3-3M10 3h4M12 3v3"/></svg></div><span>Tiempo<small>Un tramo por minutos</small></span><i>›</i></div>
+    <div class="opc" data-go="c"><div class="ic"><svg viewBox="0 0 24 24"><path d="M4 4v16h16M8 16V9M11 16V9M14 16V9M17 16V9"/></svg></div><span>Series iguales<small>Mismo tramo y descanso</small></span><i>›</i></div>
+    <div class="opc" data-go="v"><div class="ic"><svg viewBox="0 0 24 24"><path d="M4 4v16h16M8 16V8M11 16v-4M14 16V6M17 16v-6"/></svg></div><span>Series a medida<small>Cada serie distinta</small></span><i>›</i></div>
   </div>
   <div id="hListaRec" class="hide"></div>
 </section>
@@ -508,6 +545,8 @@ td{border-bottom-color:#1d3350}
     <div class="row"><button class="pri" id="cCrear">Crear competencia (yo también remo)</button></div>
     <div class="row"><div><span class="lbl">Si sos árbitro: remeros con cámara</span><select id="cCap"><option value="4">Hasta 4 remeros</option><option value="10">Hasta 10 remeros (mejor desde una PC)</option></select></div></div>
     <div class="row"><button id="cCrearArb">Crear como árbitro (yo no remo)</button></div>
+    <div class="row"><button id="cCrearPrueba">Prueba de cámaras (sin PM5)</button></div>
+    <div class="note">Prueba de cámaras: creás la sala como árbitro y los remeros entran con el código y tocan «Estoy listo» sin conectar el PM5. Sirve para ver las cámaras y ensayar la largada; no da resultados.</div>
     <div class="note">Como árbitro ves las cámaras de los remeros en vivo, habilitás la prueba y recibís el video, las posiciones y los registros.</div>
     <div class="row"><div><span class="lbl">Código de sala</span><input id="cCod" maxlength="4" autocapitalize="characters" autocomplete="off" placeholder="Ej: K7QM"></div></div>
     <div class="row"><button class="pri" id="cUnir">Unirme</button><button id="cMirar">Solo mirar</button></div>
@@ -539,7 +578,7 @@ td{border-bottom-color:#1d3350}
 </section>
 
 <section id="vPlan" class="hide">
-  <div class="atras" data-atras="1">‹ Atrás</div><div class="secTit" id="planTit">Distancia única</div>
+  <div class="atras" data-atras="1">‹ Atrás</div><div class="secTit" id="planTit">Distancia</div>
   <div class="card">
     <div class="row" style="margin-top:0">
       <div><span class="lbl">Remero/a</span><select id="perfil"></select></div>
@@ -600,7 +639,7 @@ td{border-bottom-color:#1d3350}
 </section>
 
 <section id="vIv" class="hide">
-  <div class="atras" data-atras="1">‹ Atrás</div><div class="secTit">Intervalos</div>
+  <div class="atras" data-atras="1">‹ Atrás</div><div class="secTit">Series</div>
   <div id="ivLive" class="hide">
     <div class="band"><span id="ivBand">Series</span><small id="ivBandObj"></small></div>
     <div class="big">
@@ -670,7 +709,7 @@ td{border-bottom-color:#1d3350}
 
 <script>
 'use strict';
-const APP_V = 53;
+const APP_V = 55;
 const KEY = 'ergoVivo.v2', KEYH = 'ergoVivo.hist';
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -1012,7 +1051,9 @@ const alGirar = () => setTimeout(camReabrir, 450);
 if (screen.orientation && screen.orientation.addEventListener) screen.orientation.addEventListener('change', alGirar); else window.addEventListener('orientationchange', alGirar);
 
 function loopCam(){
-  const v = $('camVideo'), c = $('camCanvas');
+  const v = $('camVideo'), c = $('camCanvas'), tn = performance.now();
+  if (typeof COMP !== 'undefined' && COMP.sala && tn - (CAM.lt || 0) < 66) { CAM.raf = requestAnimationFrame(loopCam); return; }
+  CAM.lt = tn;
   if (v.videoWidth) {
     const D = dimsCam(v, 960), w = D.w, h = D.h;
     if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
@@ -1050,6 +1091,7 @@ $('btnRot').onclick = rotarCam;
 $('btnFlip').onclick = async () => { CAM.facing = CAM.facing === 'user' ? 'environment' : 'user'; if (CAM.stream) { camOff(); await camOn(); } };
 
 function armarRec(){
+  if (typeof COMP !== 'undefined' && COMP.sala && COMP.data && COMP.data.arb && !COMP.esArb) return;   // con árbitro graba el árbitro: el celular del remero queda libre para el video en vivo
   if (!CAM.stream || CAM.rec || R.finished || (R.running && R.t > 20) || !window.MediaRecorder) return;
   const c = $('camCanvas'); if (!c.captureStream) return;
   const mime = ['video/webm;codecs=vp9','video/webm;codecs=vp8','video/webm','video/mp4'].find(m => MediaRecorder.isTypeSupported(m)) || '';
@@ -2022,15 +2064,15 @@ function compNombre(){   // para remar hace falta un nombre real: sale en las po
   if (!CFG.activo || CFG.activo === DEFAULTS.activo || CFG.activo.length < 2) { tab('comp'); compMsg('Escribí tu nombre y apellido para competir.'); inp.focus(); return false; }
   return true;
 }
-async function compCrear(arb){
-  arb = arb === true; compMsg(''); if (!arb && !compNombre()) return; $('cDist').blur();
+async function compCrear(arb, prueba){
+  arb = arb === true; prueba = prueba === true && arb; compMsg(''); if (!arb && !compNombre()) return; $('cDist').blur();
   try {
     await compSync();
     let code = '', libre = false;
     for (let i = 0; i < 8 && !libre; i++) { code = Array.from({ length:4 }, () => ALF[Math.floor(Math.random() * ALF.length)]).join(''); libre = (await fb('GET', code + '/modo')) == null; }
     if (!libre) throw new Error('no se pudo generar un código libre');
     await fb('PUT', code, { modo:CC.modo, dist:CC.dist, split:CC.split, estado:'espera', host:COMP.id, creada:{ '.sv':'timestamp' },
-      ...(arb ? { arb:COMP.id, cap:+$('cCap').value === 10 ? 10 : 4 } : { rem:{ [COMP.id]:{ n:CFG.activo, listo:false, pm:pmOn(), ts:{ '.sv':'timestamp' }, j:{ '.sv':'timestamp' } } } }) });
+      ...(prueba ? { prueba:true } : {}), ...(arb ? { arb:COMP.id, cap:+$('cCap').value === 10 ? 10 : 4 } : { rem:{ [COMP.id]:{ n:CFG.activo, listo:false, pm:pmOn(), ts:{ '.sv':'timestamp' }, j:{ '.sv':'timestamp' } } } }) });
     COMP.host = true; COMP.mirar = arb; COMP.esArb = arb; if (!arb) compAplica({ modo:CC.modo, dist:CC.dist, split:CC.split }); compEntrar(code);
   } catch(e){ compMsg(errFb(e)); }
 }
@@ -2139,7 +2181,13 @@ function vidTile(peer, stream){
   if (COMP.data && COMP.data.arb && !COMP.esArb) return;   // con árbitro, los remeros no ven las cámaras
   const dock = COMP.esArb ? $('arbGrid') : $('vidDock'); let t = dock.querySelector(`[data-p="${peer}"]`);
   if (!t) { t = document.createElement('div'); t.className = 'vt'; t.dataset.p = peer; t.innerHTML = '<video autoplay playsinline muted></video><span></span>'; t.onclick = () => t.classList.toggle('big'); dock.appendChild(t); }
-  const v = t.querySelector('video'); if (v.srcObject !== stream) { v.srcObject = stream; v.play().catch(() => {}); }
+  const v = t.querySelector('video');
+  if (v.srcObject !== stream) {
+    v.srcObject = stream; v.play().catch(() => {}); t.dataset.lf = Date.now();
+    v.onpause = () => v.play().catch(() => {});   // Chrome pausa videos que no se ven: se reanudan solos
+    if (v.requestVideoFrameCallback) { const f = () => { t.dataset.lf = Date.now(); if (v.srcObject === stream) v.requestVideoFrameCallback(f); }; v.requestVideoFrameCallback(f); }
+    else { v.ontimeupdate = () => { t.dataset.lf = Date.now(); }; }
+  }
   t.querySelector('span').textContent = vidNombre(peer); if (!COMP.esArb) dock.classList.remove('hide');
 }
 async function vidOferta(peer, pair){
@@ -2175,6 +2223,7 @@ async function vidTick(){
     await Promise.all(peers.map(async peer => {
       const lo = COMP.id < peer, pair = lo ? `${COMP.id}~${peer}` : `${peer}~${COMP.id}`, node = data[pair] || {}; let e = VID.p[peer];
       const caida = e && (e.pc.connectionState === 'failed' || e.pc.connectionState === 'closed');
+      if (lo && e && !e.busy && node.r && node.r > (e.rk || 0) && node.r > e.t0) { e.rk = node.r; await vidOferta(peer, pair); return; }   // el árbitro vio la imagen congelada
       if (lo) {
         if (!e || caida || (!e.ok && !e.busy && Date.now() - e.t0 > 25000)) await vidOferta(peer, pair);
         else if (!e.busy && node.a && node.a.k === e.k && !e.ans && e.pc.signalingState === 'have-local-offer') {
@@ -2183,8 +2232,19 @@ async function vidTick(){
       } else if (node.o && VID.vistos[peer] !== node.o.k && !(e && e.busy)) { VID.vistos[peer] = node.o.k; await vidResponde(peer, pair, node.o); }
       else if (caida) vidCerrar(peer);
     }));
-    document.querySelectorAll('.vt').forEach(t => { const r = rem[t.dataset.p], v = t.querySelector('video');
-      t.querySelector('span').textContent = vidNombre(t.dataset.p) + (COMP.esArb ? (v.videoWidth ? '' : ' · sin imagen') + (r && r.listo ? ' · LISTO' : '') : ''); });
+    const ahora = Date.now();
+    for (const t of document.querySelectorAll('.vt')) {
+      const pe = t.dataset.p, r = rem[pe], v = t.querySelector('video'), e = VID.p[pe], quieto = ahora - (+t.dataset.lf || ahora);
+      let est = '';
+      if (COMP.esArb && v.videoWidth && quieto > 5000) {
+        est = ' · congelado'; v.play().catch(() => {});
+        if (e && quieto > 10000 && ahora - (e.pide || 0) > 15000 && ahora - e.t0 > 10000) {   // pedir una conexión nueva
+          e.pide = ahora; const lo = COMP.id < pe, pair = lo ? `${COMP.id}~${pe}` : `${pe}~${COMP.id}`;
+          if (lo) vidOferta(pe, pair); else fb('PUT', `${COMP.sala}_v/${pair}/r`, ahora).catch(() => {});
+        }
+      }
+      t.querySelector('span').textContent = vidNombre(pe) + (COMP.esArb ? (v.videoWidth ? est : ' · sin imagen') + (r && r.listo ? ' · LISTO' : '') : '');
+    }
     vidEstado();
   } catch(x){} finally { VID.busy = false; }
 }
@@ -2217,7 +2277,7 @@ $('arbHab').onclick = async () => {
   if (!L.length) { compMsg('Todavía no entró ningún remero.'); return; }
   const sinPm = conectados.filter(e => !e.pm);
   if (conectados.length < L.length && !confirm(`Hay ${L.length - conectados.length} remero(s) sin señal. ¿Habilitar igual la prueba?`)) return;
-  if (sinPm.length && !confirm(`${sinPm.map(e => e.n).join(', ')} no tiene el PM5 conectado y no va a contar en la carrera. ¿Habilitar igual?`)) return;
+  if (sinPm.length && !(COMP.data && COMP.data.prueba) && !confirm(`${sinPm.map(e => e.n).join(', ')} no tiene el PM5 conectado y no va a contar en la carrera. ¿Habilitar igual?`)) return;
   beep(1, 1);
   try {
     await compSync(); const min = +$('arbMin').value, t1 = Math.round(srvNow() + min * 60000), t2 = t1 + 3000, t0 = t2 + 1500 + Math.round(Math.random() * 1500);
@@ -2380,17 +2440,17 @@ function beep(f, ms){
 function compCuenta(){
   const s = COMP.data, el = $('cuenta'), av = $('arbAviso'); if (!s || !s.t0) { el.classList.add('hide'); av.classList.add('hide'); return; }
   const n = srvNow(), t1 = s.t1 || s.t0 - 5000, t2 = s.t2 || s.t0 - 2000;
-  if (s.tp && n < s.tp) {   // el árbitro habilitó la prueba: aviso con la hora de largada antes de la cuenta regresiva
+  if (n < t1) {   // aviso con la hora de largada hasta «Sit ready» (sin la cuenta de 10 s, que confundía): aviso con la hora de largada antes de la cuenta regresiva
     const r = Math.max(0, (t1 - n) / 1000);
     if (COMP.avK !== s.t1) { COMP.avK = s.t1; COMP.av60 = COMP.av30 = false; if (!COMP.mirar) { landS = 7; landOff = false; tab('vivo'); landVis(); schedule(); } }   // al habilitar la prueba la pantalla pasa sola a horizontal
     if (r <= 60 && !COMP.av60) { COMP.av60 = true; beep(600, 250); setTimeout(() => beep(600, 250), 350); }
     if (r <= 30 && !COMP.av30) { COMP.av30 = true; beep(800, 250); setTimeout(() => beep(800, 250), 350); }
-    const sub = r > 60 ? 'Ponete en posición, conectá tu PM5 y tocá «Estoy listo».' : r > 30 ? '1 MINUTO PARA LA LARGADA · tenés que estar listo.' : 'PREPARATE · la cuenta regresiva empieza en breve.';
-    av.innerHTML = `Largada en ${fmt(Math.ceil(r), 0)}<small>${sub}</small>`; av.classList.remove('hide'); el.classList.add('hide'); return;
+    const sub = r > 60 ? 'Ponete en posición, conectá tu PM5 y tocá «Estoy listo».' : r > 30 ? '1 MINUTO PARA LA LARGADA · tenés que estar listo.' : 'PREPARATE · después: «Sit ready», «Attention» y «GO».';
+    av.innerHTML = r <= 10 ? 'PREPARATE<small>Ya viene «Sit ready». Esperá el «GO» para tirar.</small>' : `Largada en ${fmt(Math.ceil((s.t0 - n) / 1000), 0)}<small>${sub}</small>`; av.classList.remove('hide'); el.classList.add('hide'); return;
   }
   av.classList.add('hide');
   let fase = '', big = '', sub = '', bg = '';
-  if (n < t1) { fase = 'prep'; big = Math.max(1, Math.ceil((t1 - n) / 1000)); sub = 'ESPERÁ EL «GO» · NO TIRES ANTES'; bg = '#0b2545'; }
+  if (n < t1) { fase = ''; }
   else if (n < t2) { fase = 'sit'; big = 'SIT READY'; sub = 'AGARRÁ EL MANGO · NO TIRES HASTA EL «GO»'; bg = '#2f6ea8'; }
   else if (n < s.t0) { fase = 'att'; big = 'ATTENTION'; sub = 'ESPERÁ EL «GO» · NO TIRES'; bg = '#74acdf'; }
   else if (n < s.t0 + 1800) { fase = 'go'; big = 'GO!'; sub = ''; bg = '#2e9e5b'; }
@@ -2401,7 +2461,7 @@ function compCuenta(){
   if (fase !== COMP.fase) {
     COMP.fase = fase;
     if (fase === 'prep') { landS = 7; landOff = false; if (!COMP.mirar) tab('vivo'); landVis(); schedule(); }
-    if (fase === 'sit') beep(440, 220); if (fase === 'att') beep(660, 220); if (fase === 'go') beep(1000, 900);
+    if (fase === 'sit') { landS = 7; landOff = false; if (!COMP.mirar) tab('vivo'); landVis(); schedule(); beep(440, 220); } if (fase === 'att') beep(660, 220); if (fase === 'go') beep(1000, 900);
   }
 }
 // Orden de llegada: primero los que terminaron, después por avance; los descalificados al final
@@ -2502,7 +2562,7 @@ function compRender(){
   $('cCfg').textContent = s ? `${s.modo === 'tiempo' ? 'Por tiempo' : 'Por distancia'}: ${tituloDe({ modo:s.modo, dist:s.dist, split:s.split })}${COMP.mirar ? ' · mirando' : ''}${COMP.err > 2 ? ' · sin conexión, reintentando…' : ''}` : 'Conectando…';
   $('cRank').innerHTML = compTerminada(s) ? compPodioHtml() + compTablaHtml() : compRankHtml();
   const L = compLista(), listos = L.filter(e => e.listo).length, yo = s && s.rem && s.rem[COMP.id];
-  const sinPm = !COMP.mirar && !pmOn(), term = compTerminada(s);
+  const sinPm = !COMP.mirar && !pmOn() && !(s && s.prueba), term = compTerminada(s);
   $('cNota').textContent = !s ? '' : COMP.dq ? 'Quedaste descalificado por decisión del árbitro.' : COMP.cerrada ? 'Sala cerrada.' : term ? 'Carrera terminada.' : COMP.go ? 'Carrera en curso.' : s.t1 ? 'Largando…' : (sinPm ? 'Conectá tu PM5 (botón de arriba) antes de tocar "Estoy listo".' : COMP.mirar ? 'Estás mirando: no corrés.' : `Listos: ${listos} de ${L.length}. Después de "Estoy listo" no muevas el ergo hasta que largue.${CAM.stream ? '' : ' Cámara apagada: se activa al tocar "Estoy listo".'}`);
   $('cListo').classList.toggle('hide', COMP.mirar || !!(s && s.t1 && (!s.tp || srvNow() >= s.tp)) || COMP.cerrada);
   $('cListo').textContent = yo && yo.listo ? 'Ya no estoy listo' : 'Estoy listo';
@@ -2511,6 +2571,7 @@ function compRender(){
   $('cWaRes').classList.toggle('hide', !term); $('cImg').classList.toggle('hide', !term); $('cXls').classList.toggle('hide', !term);
   if (s && s.arb && !COMP.esArb && !COMP.mirar && !COMP.go && !term) $('cNota').textContent = (s.tp ? 'El árbitro habilitó la prueba. ' : 'Esperá la habilitación del árbitro: ya ve tu cámara. ') + $('cNota').textContent;
   if (COMP.esArb) $('cNota').textContent = '';
+  if (s && s.prueba) { $('cCfg').textContent += ' · PRUEBA DE CÁMARAS (sin PM5, sin resultados)'; if (!COMP.esArb && !COMP.go) $('cNota').textContent = 'Sala de prueba: tocá «Estoy listo» aunque no tengas el PM5 conectado. Se prende tu cámara y el árbitro te ve.'; }
   $('cVid').parentNode.classList.toggle('hide', COMP.esArb); $('cCfg').textContent += COMP.esArb ? ' · árbitro' : '';
   arbRender();
   $('cSalir').textContent = COMP.salirArm ? 'Tocá de nuevo: se cierra la sala para todos' : 'Salir de la sala';
@@ -2560,6 +2621,7 @@ async function compImagen(soloBlob){
 }
 $('cCrear').onclick = () => compCrear(false);
 $('cCrearArb').onclick = () => compCrear(true);
+$('cCrearPrueba').onclick = () => compCrear(true, true);
 $('cUnir').onclick = () => compUnir($('cCod').value, false);
 $('cMirar').onclick = () => compUnir($('cCod').value, true);
 $('cSalir').onclick = () => {
@@ -2567,7 +2629,7 @@ $('cSalir').onclick = () => {
   compSalir(false);
 };
 async function compMarcarListo(v){
-  if (v && !pmOn()) { compMsg('Primero conectá tu PM5 con el botón de arriba (Conectar PM5).'); return; }
+  if (v && !pmOn() && !(COMP.data && COMP.data.prueba)) { compMsg('Primero conectá tu PM5 con el botón de arriba (Conectar PM5).'); return; }
   compMsg(''); beep(1, 1);
   try { await fb('PATCH', `${COMP.sala}/rem/${COMP.id}`, { listo:v, pm:pmOn(), n:CFG.activo }); }   // primero «listo»: no depende de la cámara ni de la pantalla
   catch(e){ compMsg('No se pudo marcar listo: ' + errFb(e)); return; }
@@ -3126,7 +3188,7 @@ function renderInicio(){
   const n = CFG.activo || '';
   $('hAv').textContent = n.split(/\s+/).filter(Boolean).slice(0, 2).map(x => x[0].toUpperCase()).join('') || '?';
   const on = dev && dev.gatt && dev.gatt.connected, id = on ? ((dev.name || '').match(/\d{5,}/) || [''])[0] : '';
-  $('hConT').firstChild.textContent = on ? 'Erg conectado' : 'Conectarse a Erg';
+  $('hConT').firstChild.textContent = on ? 'PM5 conectado' : 'Conectar el PM5';
   $('hConS').textContent = on ? (id ? 'ID ' + id + ' · tocá para desconectar' : 'Tocá para desconectar') : 'Encendé el PM5, tocá Conectar en el monitor y después acá';
   const H = loadHist().slice(0, 10);
   $('hListaRec').innerHTML = H.length ? H.map(r => `<div class="opc" data-hist="1"><span>${esc(tituloDe(r))}<small>${esc(r.nombre)} · ${new Date(r.fecha).toLocaleDateString('es-AR')}</small></span><b>${res(tramosDe(r.dist, r.split, r.modo), resultado(r))}</b></div>`).join('') : '<div class="note">Todavía no hay entrenamientos guardados.</div>';
@@ -3143,7 +3205,7 @@ $('hListaCrear').onclick = e => {
   if (g === 'd' || g === 't') {
     const quiere = g === 't' ? 'tiempo' : 'dist';
     if ((esT(prof()) ? 'tiempo' : 'dist') !== quiere) { $('modo').value = quiere; $('modo').onchange({ target:$('modo') }); }
-    $('planTit').textContent = g === 't' ? 'Tiempo único' : 'Distancia única'; tab('plan');
+    $('planTit').textContent = g === 't' ? 'Tiempo' : 'Distancia'; tab('plan');
   } else { tab('iv'); setTimeout(() => { const c = g === 'c' ? $('ivGen') : $('ivTb'); c.scrollIntoView({ block:'center' }); }, 50); }
 };
 document.addEventListener('click', e => { if (e.target.closest('[data-atras]')) tab('inicio'); });
