@@ -300,6 +300,41 @@ nav button.on{color:var(--lima);border:0}
 .ivc input,.ivc select{padding:6px;font-size:16px;width:100%}
 .ivc .bt{display:flex;flex-direction:column;gap:6px}
 .ivc .bt button{padding:6px 9px;font-size:15px}
+
+/* ===== v53: un solo estilo en toda la app, acentos blancos ===== */
+:root{--acc:#ffffff;--lima:#ffffff}
+button.pri{background:#fff;border-color:#fff;color:#0a1726}
+nav button{color:var(--muted)} nav button.on{color:#fff}
+.ergCon{border-color:#fff}
+.hTabs button.on{border-bottom-color:#fff}
+.lbl{text-transform:none;letter-spacing:0;font-size:14px;font-weight:500;color:var(--muted)}
+th,.rs th,#land th{text-transform:none;letter-spacing:0}
+th{font-size:13px}
+.card{border:0;padding:14px 16px;margin-top:12px}
+.stats{border:0;gap:8px;background:none}
+.stats div{background:var(--card);border-radius:14px;padding:10px 12px}
+.big{gap:12px}
+#band{background:var(--card)!important;color:#fff;border-radius:14px;padding:12px 16px}
+.pmbar{border:0;border-radius:14px;margin-top:10px;background:var(--card);padding:10px 14px;color:var(--muted)}
+details.h{border:0;background:var(--card);border-radius:14px}
+.fin{border:2px solid #fff}
+.lb{border:2px solid var(--line);border-radius:14px}
+.guia{border:2px solid #fff}
+.guia li::before{background:#fff;color:#0a1726;border-radius:50%}
+.rk .r{border-radius:12px;border:0;background:var(--card)}
+.rk .r.yo{border:2px solid #fff}
+.rk .r i{background:#3a5373;opacity:.6}
+.pod>div{border:0;border-radius:14px;border-top:5px solid #3a5373;background:var(--card)}
+.pod .p1{border-top-color:#fff}
+.lane.yo .bote,.lane.yo .nm{color:#fff}
+.legend i{border-color:#fff}
+input[type=checkbox]{accent-color:#fff}
+.chips button.chip{border-radius:20px}
+header{gap:10px}
+#logoBox{border-radius:10px}
+td{border-bottom-color:#1d3350}
+.msg{border-radius:12px}
+.cod{color:#fff}
 </style>
 </head>
 <body>
@@ -347,6 +382,7 @@ nav button.on{color:var(--lima);border:0}
 <section id="vAju" class="hide"><div class="secTit">Ajustes</div></section>
 <!-- ============ EN VIVO ============ -->
 <section id="vVivo">
+  <div class="secTit">En vivo</div>
   <div class="card hide" id="compVivo"><div class="lbl" id="cvT">Competencia</div><div class="rk" id="cvRank"></div></div>
   <div class="card guia hide" id="guia">
     <div class="lbl">Primeros pasos · solo la primera vez</div>
@@ -458,6 +494,7 @@ nav button.on{color:var(--lima);border:0}
 <div id="vidDock" class="hide"></div>
 <div id="arbAviso" class="hide"></div>
 <section id="vComp" class="hide">
+  <div class="secTit">Competencia</div>
   <div class="card" id="cSin">
     <div class="lbl">Competencia en vivo</div>
     <div class="note" id="cInfo"></div>
@@ -619,6 +656,7 @@ nav button.on{color:var(--lima);border:0}
 
 <!-- ============ CARRERAS ============ -->
 <section id="vHist" class="hide">
+  <div class="secTit">Registro</div>
   <div class="card">
     <div class="row" style="margin-top:0">
       <div><span class="lbl">Ver</span><select id="hFiltro"></select></div>
@@ -632,7 +670,7 @@ nav button.on{color:var(--lima);border:0}
 
 <script>
 'use strict';
-const APP_V = 51;
+const APP_V = 53;
 const KEY = 'ergoVivo.v2', KEYH = 'ergoVivo.hist';
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -2738,11 +2776,13 @@ function ivTerminar(parcial){
   if (IV.res.length) { const H = ivLoadH(); H.push(IV.ses); ivSaveH(H); }
   ivCamFinal(IV.ses);
   ivSonido(600, 700);
-  if (!IVC.enPM5) setTimeout(() => { try { liberarPM5(); } catch(e){} }, 3000);   // con el PM5 en 2 h seguidas: termina ese entrenamiento; con las series en el PM5 se deja su resultado
+  if (parcial) { try { liberarPM5(); } catch(e){} }   // «Terminar ahora»: el PM5 corta el entrenamiento en el momento
+  else if (!IVC.enPM5) setTimeout(() => { try { liberarPM5(); } catch(e){} }, 3000);   // con el PM5 en 2 h seguidas: termina ese entrenamiento; con las series en el PM5 se deja su resultado
   IVC.enPM5 = false;
   ivRender(); ivRenderSetup();
 }
 function ivCancelar(){
+  if (IV.activo) { try { liberarPM5(); } catch(e){} }   // cancelar también corta el entrenamiento en el PM5
   IV.activo = false; IV.cam = false; IV.ses = null; resetEv(); IV.estado = null; IV.res = []; clearInterval(IV.tm); IV.tm = null; soltarWakeLock(); pararIvDemo(); ivRender();
 }
 
