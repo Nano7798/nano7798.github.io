@@ -416,7 +416,16 @@ nav button.on svg{stroke:var(--cel)}
   </div>
   <div id="hListaRec" class="hide"></div>
 </section>
-<section id="vAju" class="hide"><div class="secTit">Ajustes</div></section>
+<section id="vAju" class="hide"><div class="secTit">Ajustes</div>
+  <div class="card" id="c2Card">
+    <div class="lbl">Logbook de Concept2</div>
+    <div class="sub" id="c2Est">Sin conectar</div>
+    <div class="row"><div><span class="lbl">Dirección del servidor intermedio</span><input id="c2Srv" placeholder="https://indoorirt-logbook.xxxx.workers.dev" autocomplete="off"></div></div>
+    <div class="row"><div><span class="lbl">Categoría de peso</span><select id="c2Peso"><option value="H">Pesado</option><option value="L">Liviano</option></select></div></div>
+    <div class="row"><button class="pri" id="c2Con">Conectar con el Logbook</button><button class="hide" id="c2Des">Desconectar</button></div>
+    <div class="note">Al conectar se abre la página de Concept2: entrás con tu usuario y autorizás a IndoorIRT. Después, cada resultado se sube con un toque desde «Logbook». Los resultados entran como no verificados.</div>
+  </div>
+</section>
 <!-- ============ EN VIVO ============ -->
 <section id="vVivo">
   <div class="secTit">En vivo</div>
@@ -709,7 +718,7 @@ nav button.on svg{stroke:var(--cel)}
 
 <script>
 'use strict';
-const APP_V = 55;
+const APP_V = 57;
 const KEY = 'ergoVivo.v2', KEYH = 'ergoVivo.hist';
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -1660,8 +1669,8 @@ function panelLb(rec){
     </dl>
     <div class="lbl" style="margin-top:10px">Comentario (se copia solo)</div>
     <pre>${esc(comentarioLb(rec))}</pre>
-    <div class="row"><button class="pri" data-lbopen="${rec.id}">Copiar comentario y abrir Logbook</button></div>
-    <div class="note">En el Logbook entrá con tu usuario, completá fecha, distancia y tiempo con estos datos y pegá el comentario. Queda sin verificar.</div>
+    <div class="row"><button class="pri" data-lbup="${rec.id}">${rec.c2 ? 'Ya está en el Logbook ✓' : 'Subir directo al Logbook'}</button><button data-lbopen="${rec.id}">Copiar comentario y abrir Logbook</button></div>
+    <div class="note">«Subir directo» necesita el Logbook conectado en Ajustes. La otra opción es cargarlo a mano: entrá con tu usuario, completá fecha, distancia y tiempo con estos datos y pegá el comentario. En los dos casos queda sin verificar.</div>
   </div>`;
 }
 async function abrirLb(rec){
@@ -3213,9 +3222,96 @@ $('ivSetup').after($('ivCamSlot'));   // en Series, la cámara va debajo de las 
 (() => {   // Ajustes: remero, WhatsApp, programar el PM5, nuevo remero y guía
   const A = $('vAju');
   const c = document.createElement('div'); c.className = 'card'; c.appendChild($('perfil').closest('.row')); A.appendChild(c);
-  A.appendChild($('wa').closest('.card')); A.appendChild($('nuevoNombre').closest('.card'));
+  A.appendChild($('wa').closest('.card')); A.appendChild($('nuevoNombre').closest('.card')); A.appendChild($('c2Card'));
   const g = $('btnGuia').closest('.row'), nt = g.nextElementSibling; A.appendChild(g); if (nt && nt.classList.contains('note')) A.appendChild(nt);
 })();
+
+
+/* ================= subida directa al Logbook (vía servidor intermedio) ================= */
+const C2_VUELTA = 'https://nano7798.github.io/';
+const C2_SRV = 'https://indoorirt-logbook.hernansantiagoutn.workers.dev';
+const c2Srv = () => ((CFG.c2srv || '').trim() || C2_SRV).replace(/\/$/, '');
+function c2Render(){
+  $('c2Srv').value = CFG.c2srv || C2_SRV; $('c2Peso').value = CFG.c2peso || 'H';
+  const on = !!(CFG.c2 && CFG.c2.rt);
+  $('c2Est').textContent = on ? 'Conectado' + (CFG.c2.user ? ' como ' + CFG.c2.user : '') : 'Sin conectar';
+  $('c2Con').classList.toggle('hide', on); $('c2Des').classList.toggle('hide', !on);
+}
+$('c2Srv').onchange = e => { CFG.c2srv = e.target.value.trim(); save(); };
+$('c2Peso').onchange = e => { CFG.c2peso = e.target.value; save(); };
+$('c2Des').onclick = () => { CFG.c2 = null; save(); c2Render(); };
+$('c2Con').onclick = async () => {
+  if (!c2Srv()) { aviso('Primero cargá la dirección del servidor intermedio.'); return; }
+  try {
+    const c = await (await fetch(c2Srv() + '/config')).json();
+    CFG.c2base = c.base; save();
+    location.href = `${c.base}/oauth/authorize?client_id=${encodeURIComponent(c.client_id)}&scope=${encodeURIComponent(c.scope)}&response_type=code&redirect_uri=${encodeURIComponent(C2_VUELTA)}`;
+  } catch(e){ aviso('No se pudo hablar con el servidor intermedio. Revisá la dirección.'); }
+};
+async function c2Tokens(j){
+  if (!j || !j.access_token) throw new Error(j && (j.message || j.error_description || j.error) || 'sin permiso');
+  CFG.c2 = { ...(CFG.c2 || {}), at:j.access_token, rt:j.refresh_token, exp:Date.now() + ((j.expires_in || 3600) - 60) * 1000 }; save();
+}
+async function c2Token(forzar){
+  if (!CFG.c2 || !CFG.c2.rt) throw new Error('Conectá el Logbook en Ajustes.');
+  if (!forzar && CFG.c2.at && Date.now() < CFG.c2.exp) return CFG.c2.at;
+  const r = await fetch(c2Srv() + '/token', { method:'POST', headers:{ 'Content-Type':'application/json' }, body:JSON.stringify({ refresh_token:CFG.c2.rt }) });
+  await c2Tokens(await r.json()); return CFG.c2.at;
+}
+(async () => {   // vuelta desde Concept2 con ?code=
+  const q = new URLSearchParams(location.search), code = q.get('code'); if (!code) return;
+  history.replaceState(null, '', location.pathname);
+  try {
+    const r = await fetch(c2Srv() + '/token', { method:'POST', headers:{ 'Content-Type':'application/json' }, body:JSON.stringify({ code, redirect_uri:C2_VUELTA }) });
+    await c2Tokens(await r.json());
+    try { const me = await (await fetch(c2Srv() + '/me', { headers:{ Authorization:'Bearer ' + CFG.c2.at } })).json(); const u = me && me.data; if (u) { CFG.c2.user = u.username || [u.first_name, u.last_name].filter(Boolean).join(' '); save(); } } catch(e){}
+    aviso('Logbook conectado: ya podés subir tus resultados.');
+  } catch(e){ aviso('No se pudo conectar el Logbook: ' + e.message); }
+  c2Render(); tab('aju');
+})();
+function c2Cuerpo(rec){
+  const z = n => String(n).padStart(2, '0'), d = new Date(rec.fecha), tr = tramosDe(rec.dist, rec.split, rec.modo), T = esT(rec), inc = incompleta(rec);
+  const tiempo = Math.round(rec.tiempo * 10), dist = Math.round(T || inc ? rec.distReal : rec.dist);
+  const b = { type:'rower', date:`${d.getFullYear()}-${z(d.getMonth()+1)}-${z(d.getDate())} ${z(d.getHours())}:${z(d.getMinutes())}:${z(d.getSeconds())}`,
+    timezone:Intl.DateTimeFormat().resolvedOptions().timeZone, distance:dist, time:tiempo, weight_class:CFG.c2peso === 'L' ? 'L' : 'H',
+    workout_type:inc ? 'JustRow' : T ? 'FixedTimeSplits' : 'FixedDistanceSplits', comments:comentarioLb(rec) };
+  if (rec.spm) b.stroke_rate = Math.round(rec.spm);
+  if (rec.strokes) b.stroke_count = Math.round(rec.strokes);
+  if (rec.drag) b.drag_factor = Math.round(rec.drag);
+  if (rec.cal) b.calories_total = Math.round(rec.cal);
+  if (rec.hrAvg) { b.heart_rate = { average:Math.round(rec.hrAvg) }; if (rec.hrMax) b.heart_rate.max = Math.round(rec.hrMax); }
+  if (!inc && rec.cross && rec.cross.length === tr.length) {   // parciales: la suma tiene que dar exacto el total
+    const sp = tr.map((x, k) => { const c0 = k ? rec.cross[k-1] : 0;
+      return T ? { distance:Math.round(rec.cross[k] - c0), time:Math.round((x.b - x.a) * 10) } : { distance:Math.round(x.b - x.a), time:Math.round((rec.cross[k] - c0) * 10) }; });
+    const last = sp[sp.length - 1];
+    last.distance += dist - sp.reduce((a, x) => a + x.distance, 0); last.time += tiempo - sp.reduce((a, x) => a + x.time, 0);
+    if (sp.every(x => x.distance > 0 && x.time > 0)) b.workout = { splits:sp };
+  }
+  return b;
+}
+async function c2Subir(rec, btn){
+  if (rec.c2) { aviso('Ese resultado ya está en el Logbook.'); return; }
+  if (!c2Srv() || !CFG.c2) { aviso('Conectá el Logbook en Ajustes (abajo de todo).'); tab('aju'); return; }
+  const txt = btn ? btn.textContent : ''; if (btn) { btn.disabled = true; btn.textContent = 'Subiendo…'; }
+  try {
+    const env = async t => fetch(c2Srv() + '/results', { method:'POST', headers:{ 'Content-Type':'application/json', Authorization:'Bearer ' + t }, body:JSON.stringify(c2Cuerpo(rec)) });
+    let r = await env(await c2Token()); if (r.status === 401) r = await env(await c2Token(true));
+    const j = await r.json().catch(() => ({}));
+    if (r.ok || r.status === 409) {
+      rec.c2 = (j.data && j.data.id) || true; const H = loadHist(), i = H.findIndex(x => x.id === rec.id); if (i >= 0) { H[i].c2 = rec.c2; saveHist(H); }
+      aviso(r.status === 409 ? 'Ese resultado ya estaba cargado en el Logbook.' : 'Resultado subido al Logbook ✓'); if (btn) btn.textContent = 'Ya está en el Logbook ✓'; return;
+    }
+    const det = j.errors ? Object.values(j.errors).flat().join(' · ') : (j.message || 'HTTP ' + r.status);
+    aviso('El Logbook no aceptó el resultado: ' + det); if (btn) btn.textContent = txt;
+  } catch(e){ aviso('No se pudo subir: ' + e.message); if (btn) btn.textContent = txt; }
+  finally { if (btn) btn.disabled = false; }
+}
+document.addEventListener('click', e => {
+  const id = e.target.dataset && e.target.dataset.lbup; if (!id) return;
+  const rec = (REC && REC.id === id) ? REC : loadHist().find(x => x.id === id);
+  if (rec) c2Subir(rec, e.target);
+});
+c2Render();
 
 /* ================= inicio ================= */
 resetRun();
