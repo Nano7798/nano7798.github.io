@@ -627,6 +627,7 @@ nav button.on svg{stroke:var(--cel)}
     </div>
     <div class="note">Código de país, sin el 0 ni el 15. Argentina celular: 549 + característica + número (ej. 549 261 4123456).</div>
     <label class="row" style="align-items:center;gap:10px"><input type="checkbox" id="autoProg" style="width:auto"> <span>Programar la distancia en el PM5 al conectar</span></label>
+    <label class="row" style="align-items:center;gap:10px"><input type="checkbox" id="autoDl" style="width:auto"> <span>Guardar fotos y videos en el teléfono al terminar (carpeta Descargas: se ven en la galería, álbum «Download»)</span></label>
   </div>
 
   <div class="card">
@@ -718,7 +719,7 @@ nav button.on svg{stroke:var(--cel)}
 
 <script>
 'use strict';
-const APP_V = 57;
+const APP_V = 58;
 const KEY = 'ergoVivo.v2', KEYH = 'ergoVivo.hist';
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -915,6 +916,7 @@ function renderPlan(){
   $('totAnt').textContent = res(tr, antTotal());
   $('wa').value = CFG.wa || '';
   $('autoProg').checked = !!CFG.autoProg;
+  $('autoDl').checked = CFG.autoDl !== false;
 }
 function cambioDistancia(){
   resetRun(); renderPlan(); renderVivo();
@@ -966,6 +968,7 @@ $('btnParejo').onclick = repartir;
 $('objetivo').onkeydown = e => { if (e.key === 'Enter') repartir(); };
 $('wa').onchange = e => { CFG.wa = e.target.value.replace(/\D/g, ''); e.target.value = CFG.wa; save(); };
 $('autoProg').onchange = e => { CFG.autoProg = e.target.checked; save(); };
+$('autoDl').onchange = e => { CFG.autoDl = e.target.checked; save(); };
 $('btnAgregar').onclick = () => {
   const n = $('nuevoNombre').value.trim(); if (!n) return;
   if (!CFG.perfiles[n]) { const P = prof(); CFG.perfiles[n] = { dist:P.dist, split:P.split, plan:P.plan.slice(), ant:[] }; }
@@ -1158,6 +1161,7 @@ function camFinal(rec){
     if (EV.photos.length || EV.video) {
       rec.fotos = EV.photos.length; rec.video = !!EV.video;
       await armarHoja(rec); renderEv();
+      if (CFG.autoDl !== false) archivosEv().filter(f => f.blob && !/\.txt$/.test(f.name)).forEach((f, i) => setTimeout(() => bajar(f), i * 500));   // fotos, collage y video a Descargas (se ven en la galería)
       try { await idb.put(rec.id, EV.sheet.blob); rec.collage = true; } catch(e){}
       const H = loadHist(), i = H.findIndex(x => x.id === rec.id); if (i >= 0) { H[i] = rec; saveHist(H); }
     }
@@ -1228,7 +1232,7 @@ function renderEv(){
   else EV.photos.slice().sort((x, y) => x.name.localeCompare(y.name)).forEach(f => h += `<figure><img src="${f.url}" alt=""><figcaption>${esc(f.etiqueta)} · ${f.hash.slice(0,12)}…</figcaption></figure>`);
   if (EV.video) h += `<figure><video src="${EV.video.url}" controls playsinline></video><figcaption>Video salida · ${EV.video.hash.slice(0,12)}…</figcaption></figure>`;
   $('evGal').innerHTML = h;
-  $('evNote').textContent = `${EV.photos.length} fotos${EV.video ? ' + video de salida' : ''}. El collage queda guardado en ${$('ivCamSlot').contains($('evCard')) ? 'Series, en Sesiones anteriores' : 'Carreras'}; las fotos sueltas y el video, no: descargalos si los necesitás.`;
+  $('evNote').textContent = `${EV.photos.length} fotos${EV.video ? ' + video de salida' : ''}. El collage queda guardado en ${$('ivCamSlot').contains($('evCard')) ? 'Series, en Sesiones anteriores' : 'Carreras'}; ${CFG.autoDl !== false ? 'las fotos y el video se guardaron en Descargas (galería, álbum «Download»).' : 'las fotos sueltas y el video, no: descargalos si los necesitás.'}`;
 }
 function bajar(f){ const a = document.createElement('a'); a.href = f.url || URL.createObjectURL(f.blob); a.download = f.name; document.body.appendChild(a); a.click(); a.remove(); }
 $('btnDl').onclick = () => archivosEv().forEach((f, i) => setTimeout(() => bajar(f), i * 400));
@@ -2338,7 +2342,8 @@ function arbRecIniciar(){
   rec.ondataavailable = e => { if (e.data && e.data.size) ARB.chunks.push(e.data); };
   rec.onstop = async () => {
     const type = rec.mimeType || 'video/webm'; ARB.rec = null; clearInterval(ARB.timer);
-    if (ARB.keep && ARB.chunks.length) { ARB.blob = new Blob(ARB.chunks, { type }); ARB.hash = await sha256(ARB.blob); }
+    if (ARB.keep && ARB.chunks.length) { ARB.blob = new Blob(ARB.chunks, { type }); ARB.hash = await sha256(ARB.blob);
+      if (CFG.autoDl !== false) bajar({ blob:ARB.blob, name:`${fechaArch()}_sala${COMP.sala || ''}_arbitro.${type.includes('mp4') ? 'mp4' : 'webm'}` }); }   // video del árbitro a Descargas
     arbRender();
   };
   clearInterval(ARB.timer); ARB.timer = setInterval(arbDibuja, 100); rec.start(2000); arbRender();
@@ -2353,15 +2358,15 @@ async function compartirVarios(arch, txt){
   if (navigator.share && navigator.canShare) {
     for (const lote of [files, files.filter(f => !f.type.startsWith('video/'))]) {   // si no deja con el video, prueba solo con la imagen y el CSV
       if (!navigator.canShare({ files:lote })) continue;
-      try { await navigator.share({ files:lote, text:txt }); if (lote.length < files.length) compMsg('El video no se pudo compartir desde acá: se bajó a descargas.'), bajar([files[0]]); return; }
+      try { await navigator.share({ files:lote, text:txt }); if (lote.length < files.length) compMsg('El video no se pudo compartir desde acá: se bajó a descargas.'), bajarVarios([files[0]]); return; }
       catch(e){ if (e.name === 'AbortError') return; motivo = e.name; }
     }
   }
-  bajar(files);
+  bajarVarios(files);
   compMsg(`Se bajaron ${files.length} archivos a la carpeta de descargas (${motivo}). Adjuntalos en WhatsApp.`);
   window.open('https://wa.me/?text=' + encodeURIComponent(txt), '_blank');
 }
-function bajar(files){ files.forEach(f => { const u = URL.createObjectURL(f), a = document.createElement('a'); a.href = u; a.download = f.name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 4000); }); }
+function bajarVarios(files){ files.forEach(f => { const u = URL.createObjectURL(f), a = document.createElement('a'); a.href = u; a.download = f.name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 4000); }); }
 $('arbComp').onclick = async () => {
   compMsg('Armando el paquete…'); const img = await compImagen(true); compMsg('');
   const arch = [];
