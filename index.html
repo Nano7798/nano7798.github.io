@@ -719,7 +719,7 @@ nav button.on svg{stroke:var(--cel)}
 
 <script>
 'use strict';
-const APP_V = 60;
+const APP_V = 61;
 const KEY = 'ergoVivo.v2', KEYH = 'ergoVivo.hist';
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -772,6 +772,8 @@ if (CFG.autoProg === undefined) CFG.autoProg = true;
 for (const k in CFG.perfiles) { const P = CFG.perfiles[k]; P.split = P.split || 500; P.ant = P.ant || []; }
 if (!CFG.perfiles[CFG.activo]) CFG.activo = Object.keys(CFG.perfiles)[0];
 const prof = () => CFG.perfiles[CFG.activo];
+const autoDlOn = () => CFG.autoDl === undefined ? !(/iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) : CFG.autoDl !== false;   // en iPhone las descargas automáticas se bloquean o se repiten: ahí se usa «Compartir todo»
+
 const color = () => '#4aa8ff';
 
 // modo 'dist': el eje son metros y en cada marca se anota el tiempo.
@@ -916,7 +918,7 @@ function renderPlan(){
   $('totAnt').textContent = res(tr, antTotal());
   $('wa').value = CFG.wa || '';
   $('autoProg').checked = !!CFG.autoProg;
-  $('autoDl').checked = CFG.autoDl !== false;
+  $('autoDl').checked = autoDlOn();
 }
 function cambioDistancia(){
   resetRun(); renderPlan(); renderVivo();
@@ -1161,7 +1163,7 @@ function camFinal(rec){
     if (EV.photos.length || EV.video) {
       rec.fotos = EV.photos.length; rec.video = !!EV.video;
       await armarHoja(rec); renderEv();
-      if (CFG.autoDl !== false) archivosEv().filter(f => f.blob && !/\.txt$/.test(f.name)).forEach((f, i) => setTimeout(() => bajar(f), i * 500));   // fotos, collage y video a Descargas (se ven en la galería)
+      if (autoDlOn()) archivosEv().filter(f => f.blob && !/\.txt$/.test(f.name)).forEach((f, i) => setTimeout(() => bajar(f), i * 500));   // fotos, collage y video a Descargas (se ven en la galería)
       try { await idb.put(rec.id, EV.sheet.blob); rec.collage = true; } catch(e){}
       const H = loadHist(), i = H.findIndex(x => x.id === rec.id); if (i >= 0) { H[i] = rec; saveHist(H); }
     }
@@ -1232,7 +1234,7 @@ function renderEv(){
   else EV.photos.slice().sort((x, y) => x.name.localeCompare(y.name)).forEach(f => h += `<figure><img src="${f.url}" alt=""><figcaption>${esc(f.etiqueta)} · ${f.hash.slice(0,12)}…</figcaption></figure>`);
   if (EV.video) h += `<figure><video src="${EV.video.url}" controls playsinline></video><figcaption>Video salida · ${EV.video.hash.slice(0,12)}…</figcaption></figure>`;
   $('evGal').innerHTML = h;
-  $('evNote').textContent = `${EV.photos.length} fotos${EV.video ? ' + video de salida' : ''}. El collage queda guardado en ${$('ivCamSlot').contains($('evCard')) ? 'Series, en Sesiones anteriores' : 'Carreras'}; ${CFG.autoDl !== false ? 'las fotos y el video se guardaron en Descargas (galería, álbum «Download»).' : 'las fotos sueltas y el video, no: descargalos si los necesitás.'}`;
+  $('evNote').textContent = `${EV.photos.length} fotos${EV.video ? ' + video de salida' : ''}. El collage queda guardado en ${$('ivCamSlot').contains($('evCard')) ? 'Series, en Sesiones anteriores' : 'Carreras'}; ${autoDlOn() ? 'las fotos y el video se guardaron en Descargas (galería, álbum «Download»).' : 'las fotos sueltas y el video, no: descargalos si los necesitás.'}`;
 }
 function bajar(f){ const a = document.createElement('a'); a.href = f.url || URL.createObjectURL(f.blob); a.download = f.name; document.body.appendChild(a); a.click(); a.remove(); }
 $('btnDl').onclick = () => archivosEv().forEach((f, i) => setTimeout(() => bajar(f), i * 400));
@@ -2365,7 +2367,7 @@ function arbRecIniciar(){
   rec.onstop = async () => {
     const type = rec.mimeType || 'video/webm'; ARB.rec = null; clearInterval(ARB.timer);
     if (ARB.keep && ARB.chunks.length) { ARB.blob = new Blob(ARB.chunks, { type }); ARB.hash = await sha256(ARB.blob);
-      if (CFG.autoDl !== false) bajar({ blob:ARB.blob, name:`${fechaArch()}_sala${COMP.sala || ''}_arbitro.${type.includes('mp4') ? 'mp4' : 'webm'}` }); }   // video del árbitro a Descargas
+      if (autoDlOn()) bajar({ blob:ARB.blob, name:`${fechaArch()}_sala${COMP.sala || ''}_arbitro.${type.includes('mp4') ? 'mp4' : 'webm'}` }); }   // video del árbitro a Descargas
     arbRender();
   };
   clearInterval(ARB.timer); ARB.timer = setInterval(arbDibuja, 100); rec.start(2000); arbRender();
@@ -2667,7 +2669,7 @@ $('cSalir').onclick = () => {
 async function compMarcarListo(v){
   if (v && !pmOn() && !(COMP.data && COMP.data.prueba)) { compMsg('Primero conectá tu PM5 con el botón de arriba (Conectar PM5).'); return; }
   compMsg(''); beep(1, 1);
-  if (v && CFG.autoDl !== false) { try {   // ¿el teléfono puede guardar las fotos y el video?
+  if (v && autoDlOn()) { try {   // ¿el teléfono puede guardar las fotos y el video?
     const e = navigator.storage && navigator.storage.estimate ? await navigator.storage.estimate() : null, libre = e ? (e.quota - e.usage) / 1048576 : null;
     if (libre != null && libre < 500) aviso(`Tu teléfono tiene poco espacio (unos ${Math.round(libre)} MB): puede que no se guarden las fotos y el video. Liberá espacio antes de largar.`);
     else if (!COMP.avDl) { COMP.avDl = true; aviso('Al terminar se guardan las fotos y el video en Descargas. Si Chrome pregunta por «descargar varios archivos», tocá Permitir.'); }
