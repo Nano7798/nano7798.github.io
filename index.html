@@ -719,7 +719,7 @@ nav button.on svg{stroke:var(--cel)}
 
 <script>
 'use strict';
-const APP_V = 61;
+const APP_V = 63;
 const KEY = 'ergoVivo.v2', KEYH = 'ergoVivo.hist';
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -753,6 +753,9 @@ function fmt(sec, dec = 1){
   const mm = h ? String(m).padStart(2, '0') : String(m);
   return (neg ? '−' : '') + (h ? h + ':' : '') + mm + ':' + s.replace('.', ',');
 }
+// como el PM5: los segundos enteros se cortan, no se redondean (1:23,9 se ve 1:23)
+const fmtPM = s => s == null || !isFinite(s) ? '–' : fmt(Math.floor(s), 0);
+const fmtPMr = s => s == null || !isFinite(s) ? '–' : fmt(Math.ceil(s), 0);   // tiempo que falta: el PM5 redondea para arriba
 function fmtDif(x){
   if (x == null || !isFinite(x)) return '–';
   const a = Math.abs(x).toFixed(1).replace('.', ',');
@@ -805,7 +808,8 @@ function antTotal(P = prof()){ return P.ant.length && P.ant.every(v => v) ? cumD
 const ritmoTramo = (cross, k, tr) => {
   if (cross[k] == null) return null;
   const dc = cross[k] - (k ? cross[k-1] : 0), da = tr[k].b - tr[k].a;
-  return esT(tr) ? (dc > 0 ? da / dc * 500 : null) : dc / da * 500;
+  const v = esT(tr) ? (dc > 0 ? da / dc * 500 : null) : dc / da * 500;
+  return v == null ? null : Math.floor(v * 10 + 1e-6) / 10;   // como el PM5: el ritmo del parcial se corta en la décima, no se redondea
 };
 const eje = (tr, x) => esT(tr) ? fmt(x, 0) : mfmt(x);                                             // marca del eje
 const res = (tr, v) => v == null || !isFinite(v) ? '–' : esT(tr) ? mfmt(v) + ' m' : fmt(v);       // valor anotado o resultado
@@ -1470,9 +1474,9 @@ function renderLand(){
   const pNow = R.finished ? R.t / Math.max(1, R.d) * 500 : R.pace, d = $('delta');
   const sp = k < n && R.running ? parcialActual(tr, k) : (k ? ritmoTramo(R.cross, k - 1, tr) : null);
   const V = {
-    rest: T ? fmt(Math.max(0, P.dist - R.t), 0) : String(Math.max(0, Math.ceil(P.dist - R.d))), restU: T ? 'tiempo' : 'm',
-    pace: u === 'ritmo' ? fmt(pNow, 0) : enUnidad(pNow), paceU: { ritmo:'/500 m', watts:'vatios', cal:'Cal/h' }[u],
-    avg: $('sA').textContent, el: T ? String(Math.floor(R.d)) : fmt(R.t, 0), elU: T ? 'metros' : 'tiempo',
+    rest: T ? fmtPMr(Math.max(0, P.dist - R.t)) : String(Math.max(0, Math.ceil(P.dist - R.d))), restU: T ? 'tiempo' : 'm',
+    pace: u === 'ritmo' ? fmtPM(pNow) : enUnidad(pNow), paceU: { ritmo:'/500 m', watts:'vatios', cal:'Cal/h' }[u],
+    avg: $('sA').textContent, el: T ? String(Math.floor(R.d)) : fmtPM(R.t), elU: T ? 'metros' : 'tiempo',
     spm: R.spm ?? 0, w: R.w ?? 0, hr: R.hr ?? '– – –', split: fmt(sp),
     calh: R.calh ?? (pNow ? Math.round(2.8 / Math.pow(pNow / 500, 3) * 4 * 0.8604 + 300) : 0),
     drag: R.drag ?? '–', proj: T ? $('sP').textContent : (R.finished ? fmt(R.t, 0) : R.d > 50 ? fmt(R.t / R.d * P.dist, 0) : '–'), plan: d.textContent, planU: T ? 'm vs plan' : 's vs plan',
@@ -1488,7 +1492,7 @@ function renderLand(){
   if (landS >= nLand()) landS = 0;
   if (landS === 7) {
     $('lRank').innerHTML = compRankHtml();
-    $('lMis').innerHTML = `<div><b>${fmt(R.t, 0)}</b><span>tiempo</span></div><div><b>${fmt(pNow, 0)}</b><span>/500 m</span></div><div><b>${Math.round(R.d)}</b><span>metros</span></div>`;
+    $('lMis').innerHTML = `<div><b>${fmtPM(R.t)}</b><span>tiempo</span></div><div><b>${fmtPM(pNow)}</b><span>/500 m</span></div><div><b>${Math.round(R.d)}</b><span>metros</span></div>`;
   }
   if (landS === 3) { const b = $('lChart'); if (S) b.innerHTML = ivLandChart(b.clientWidth, Math.max(140, b.clientHeight - 8)); else dibujaChart(b, Math.max(140, b.clientHeight - 8), 17); }
   else if (landS === 4) $('lTb').innerHTML = S ? ivLandTabla() : filasTabla(tr);
@@ -1784,7 +1788,7 @@ $('hLista').addEventListener('click', async e => {
   else if (act === 'share') { let b = null; if (r.collage) { try { b = await idb.get(r.id); } catch(e){} } compartir(b, `${r.fecha.slice(0,10)}_${r.nombre}_resumen.jpg`, textoDe(r)); }
   else if (act === 'ant') usarComoAnterior(r);
   else if (act === 'lb') { const box = e.target.closest('details').querySelector('.lbh'); box.innerHTML = box.innerHTML ? '' : panelLb(r); }
-  else if (act === 'csv') bajarTexto(csvDe(r), `ergo_${r.nombre}_${r.dist}_${r.fecha.slice(0,10)}.csv`);
+  else if (act === 'csv') { (async () => { let S = null; try { const a = await idb.get(r.id + '_s'); if (a && a.length) S = a.map(x => ({ t:x[0], d:x[1], p:x[2], spm:x[3], w:x[4], hr:x[5] })); } catch(e){} bajarTexto(csvDe(r, S), `ergo_${r.nombre}_${r.dist}_${r.fecha.slice(0,10)}.csv`); })(); }   // con el detalle palada a palada si quedó guardado
   else if (act === 'del') {
     if (borrarId !== id) { borrarId = id; e.target.textContent = '¿Borrar? Tocá de nuevo'; setTimeout(() => { if (borrarId === id) { borrarId = null; e.target.textContent = 'Borrar'; } }, 4000); return; }
     borrarId = null; saveHist(H.filter(x => x.id !== id)); try { await idb.del(id); await idb.del(id + '_s'); } catch(e){} renderHist();
