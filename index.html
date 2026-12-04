@@ -719,7 +719,7 @@ nav button.on svg{stroke:var(--cel)}
 
 <script>
 'use strict';
-const APP_V = 58;
+const APP_V = 60;
 const KEY = 'ergoVivo.v2', KEYH = 'ergoVivo.hist';
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -1922,9 +1922,12 @@ async function abrirGatt(){
   pedirWakeLock();
   if (CFG.autoProg && !R.running) programarPM5();
 }
+const esIOS = () => /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const MSG_IOS = 'En iPhone, Safari y Chrome no permiten Bluetooth desde una página web. Instalá el navegador Bluefy (gratis en la App Store), abrí la app desde ahí y conectá el PM5.';
 async function conectar(){
   aviso('');
   if (!navigator.bluetooth) {
+    if (esIOS()) { aviso(MSG_IOS); return; }
     aviso(!window.isSecureContext ? 'El Bluetooth solo funciona con la página abierta desde https.' : 'Este navegador no tiene Bluetooth. Si la abriste desde WhatsApp, tocá ⋮ → Abrir en Chrome.');
     return;
   }
@@ -2026,8 +2029,27 @@ const srvNow = () => Date.now() + COMP.off;
 const pmOn = () => !!(dev && dev.gatt && dev.gatt.connected);
 const mvAhora = () => Date.now() - COMP.lastMove < 2000;
 const tolMs = () => Math.max(250, COMP.rtt / 2 + 100);   // margen por la precisión del reloj
+const FB_KEY = 'AIzaSyC4ov5gqqWH6e05JEB-y-SJX8-lQQxmLkA';   // clave web (pública) del proyecto de Firebase; vacía = sin ingreso anónimo
+let FBA = null;
+async function fbToken(){
+  if (!FB_KEY) return null;
+  if (!FBA) { try { FBA = JSON.parse(localStorage.getItem('fbAuth')); } catch(e){} }
+  if (FBA && FBA.t && Date.now() < FBA.exp) return FBA.t;
+  const guarda = (t, rt, s) => { FBA = { t, rt, exp:Date.now() + ((+s || 3600) - 120) * 1000 }; try { localStorage.setItem('fbAuth', JSON.stringify(FBA)); } catch(e){} return t; };
+  try {
+    if (FBA && FBA.rt) {
+      const j = await (await fetch('https://securetoken.googleapis.com/v1/token?key=' + FB_KEY, { method:'POST', headers:{ 'Content-Type':'application/x-www-form-urlencoded' }, body:'grant_type=refresh_token&refresh_token=' + encodeURIComponent(FBA.rt) })).json();
+      if (j.id_token) return guarda(j.id_token, j.refresh_token, j.expires_in);
+    }
+    const j = await (await fetch('https://identitytoolkit.googleapis.com/v1/accounts:signUp?key=' + FB_KEY, { method:'POST', headers:{ 'Content-Type':'application/json' }, body:JSON.stringify({ returnSecureToken:true }) })).json();
+    if (j.idToken) return guarda(j.idToken, j.refreshToken, j.expiresIn);
+  } catch(e){}
+  return null;
+}
 async function fb(m, path, body){
-  const r = await fetch(`${FB_URL}/salas/${path}.json`, { method:m, body: body === undefined ? undefined : JSON.stringify(body) });
+  const tk = await fbToken();
+  const r = await fetch(`${FB_URL}/salas/${path}.json${tk ? '?auth=' + encodeURIComponent(tk) : ''}`, { method:m, body: body === undefined ? undefined : JSON.stringify(body) });
+  if (r.status === 401 && FBA) { FBA.exp = 0; }
   if (!r.ok) throw new Error('HTTP ' + r.status);
   return r.json();
 }
@@ -2050,8 +2072,8 @@ function compThumb(){
   try { const w = 200, h = Math.round(w * c.height / c.width), t = document.createElement('canvas'); t.width = w; t.height = h;
     t.getContext('2d').drawImage(c, 0, 0, w, h); return t.toDataURL('image/jpeg', .6); } catch(e){ return null; }
 }
-async function compSubeFoto(){ const f = compThumb(); if (f && COMP.sala && !COMP.mirar) { try { await fb('PUT', `${COMP.sala}_f/${COMP.id}`, f); } catch(e){} } }
-async function compFotos(){ if (!COMP.sala) return; try { COMP.fotos = (await fb('GET', COMP.sala + '_f')) || {}; } catch(e){ COMP.fotos = COMP.fotos || {}; } }
+async function compSubeFoto(){ /* v59: las fotos de los remeros ya no se suben a la base de datos */ }
+async function compFotos(){ COMP.fotos = {}; if (COMP.sala && COMP.host) { try { await fb('DELETE', COMP.sala + '_f'); } catch(e){} } }   // limpia fotos de versiones anteriores
 // Prueba de la competencia (se elige acá, no depende del Plan)
 const CC = { modo:null, dist:null, split:null };
 function ccRender(){
@@ -2645,6 +2667,11 @@ $('cSalir').onclick = () => {
 async function compMarcarListo(v){
   if (v && !pmOn() && !(COMP.data && COMP.data.prueba)) { compMsg('Primero conectá tu PM5 con el botón de arriba (Conectar PM5).'); return; }
   compMsg(''); beep(1, 1);
+  if (v && CFG.autoDl !== false) { try {   // ¿el teléfono puede guardar las fotos y el video?
+    const e = navigator.storage && navigator.storage.estimate ? await navigator.storage.estimate() : null, libre = e ? (e.quota - e.usage) / 1048576 : null;
+    if (libre != null && libre < 500) aviso(`Tu teléfono tiene poco espacio (unos ${Math.round(libre)} MB): puede que no se guarden las fotos y el video. Liberá espacio antes de largar.`);
+    else if (!COMP.avDl) { COMP.avDl = true; aviso('Al terminar se guardan las fotos y el video en Descargas. Si Chrome pregunta por «descargar varios archivos», tocá Permitir.'); }
+  } catch(e){} }
   try { await fb('PATCH', `${COMP.sala}/rem/${COMP.id}`, { listo:v, pm:pmOn(), n:CFG.activo }); }   // primero «listo»: no depende de la cámara ni de la pantalla
   catch(e){ compMsg('No se pudo marcar listo: ' + errFb(e)); return; }
   if (v) {
@@ -3346,7 +3373,7 @@ if (location.protocol !== 'https:' && !['localhost','127.0.0.1'].includes(locati
   m.innerHTML = '<b>Estás abriendo el archivo descargado, no la app.</b> Así no se puede instalar ni usar la cámara.<div class="row"><a href="' + URL_APP + '"><button class="pri">Abrir la app</button></a></div>';
   m.style.display = 'block';
 }
-else if (!navigator.bluetooth) estado('Desconectado · sin Bluetooth en este navegador');
+else if (!navigator.bluetooth) { estado('Desconectado · sin Bluetooth en este navegador'); if (esIOS()) aviso(MSG_IOS); }
 (() => {   // link de invitación: ?sala=ABCD
   const q = new URLSearchParams(location.search).get('sala');
   if (!q) return;
