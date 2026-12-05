@@ -719,7 +719,7 @@ nav button.on svg{stroke:var(--cel)}
 
 <script>
 'use strict';
-const APP_V = 63;
+const APP_V = 64;
 const KEY = 'ergoVivo.v2', KEYH = 'ergoVivo.hist';
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -1251,7 +1251,7 @@ $('btnShareAll').onclick = async () => {
 /* ================= estado de la remada ================= */
 let R, REC = null;
 function resetRun(){
-  R = { running:false, finished:false, tarde:false, t:0, d:0, lastT:0, lastD:0, pace:null, avg:null, spm:null, hr:null, w:null, sw:null, wAvg:null, cal:null, calh:null, dl:null, ratio:null, peak:null, strokes:null, fc:null, drag:null, wstate:0, cross:[], samples:[], spc:[] };
+  R = { running:false, finished:false, tarde:false, t:0, d:0, lastT:0, lastD:0, pace:null, avg:null, spm:null, hr:null, w:null, sw:null, wAvg:null, cal:null, calh:null, dl:null, ratio:null, peak:null, strokes:null, fc:null, drag:null, wstate:0, cross:[], samples:[], spc:[], pal:[] };
   REC = null;
   $('fin').classList.add('hide'); $('lbVivo').innerHTML = ''; $('finDlg').classList.add('hide');
   resetEv(); EV.finalP = null;
@@ -1265,10 +1265,15 @@ function ingestAdd2(w, cal){ R.wAvg = w || null; if (cal != null) R.cal = cal; R
 function ingestStroke(dl, dt, rec, peakLb, count){
   R.dl = dl > 0 ? dl : null; R.ratio = dt > 0 && rec > 0 ? rec / dt : null;
   R.peak = peakLb > 0 ? peakLb * 0.4536 : null; if (count) R.strokes = count;
+  if (R.running && count) {   // se guarda cada palada: drive, recobro, fuerza pico (la curva llega aparte)
+    const u = R.pal[R.pal.length - 1];
+    if (!u || u.n !== count) R.pal.push({ n:count, t:R.t, d:R.d, dl:dl > 0 ? dl : null, dt:dt > 0 ? dt : null, rc:rec > 0 ? rec : null, pk:peakLb > 0 ? peakLb : null, spm:R.spm, w:null, fc:null });
+  }
 }
-function ingestStroke2(w, calh, count){ if (w) { R.sw = w; R.w = w; } if (calh) R.calh = calh; if (count) R.strokes = count; }
+function ingestStroke2(w, calh, count){ if (w) { R.sw = w; R.w = w; } if (calh) R.calh = calh; if (count) R.strokes = count;
+  const u = R.pal[R.pal.length - 1]; if (u && w && (!count || u.n === count)) u.w = w; }
 const FC = { buf:[], cnt:0, last:-1, pk:0, n:0, tm:null };
-function ingestForce(arr){ R.fc = arr; dibujaFuerza(); }
+function ingestForce(arr){ R.fc = arr; dibujaFuerza(); const u = R.pal[R.pal.length - 1]; if (R.running && u && !u.fc) u.fc = arr.slice(); }
 FC.id = 0; FC.hist = [];
 function fcMk(pref){
   const a = R.fc, W = 300, H = 90, hs = FC.hist.slice(-4, -1);
@@ -1594,6 +1599,7 @@ function terminar(){
   const esPB = H.some(x => x.id !== REC.id && x.nombre === REC.nombre && x.dist === REC.dist) && esMejor(REC, H);
   try { const paso = Math.max(1, Math.ceil(R.samples.length / 1500)), r1 = v => v == null ? null : Math.round(v * 10) / 10;
     idb.put(REC.id + '_s', R.samples.filter((q, j) => j % paso === 0).map(q => [r1(q.t), r1(q.d), r1(q.p), q.spm, q.w, q.hr])).catch(() => {}); } catch(e){}
+  try { if (R.pal.length) { REC.pal = R.pal.length; const H2 = loadHist(); if (H2[0] && H2[0].id === REC.id) { H2[0].pal = REC.pal; saveHist(H2); } idb.put(REC.id + '_p', R.pal.map(q => [q.n, q.t, q.d, q.dl, q.dt, q.rc, q.pk, q.spm, q.w, q.fc])).catch(() => {}); } } catch(e){}
   try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch(e){}
   const tr = TR(), pt = planTotal(), at = antTotal(), val = resultado(REC), inc = incompleta(REC);
   $('fin').classList.remove('hide');
@@ -1608,15 +1614,21 @@ function terminar(){
 }
 $('btnWa').onclick = () => { if (REC) waDirecto(textoDe(REC)); };
 $('btnShare1').onclick = () => { if (REC) compartir(EV.sheet && EV.sheet.blob, EV.sheet ? EV.sheet.name : '', textoDe(REC)); };
-function csvDe(rec, samples){
+const palDe = a => a ? a.map(x => ({ n:x[0], t:x[1], d:x[2], dl:x[3], dt:x[4], rc:x[5], pk:x[6], spm:x[7], w:x[8], fc:x[9] })) : null;
+function csvDe(rec, samples, pal){
   const tr = tramosDe(rec.dist, rec.split, rec.modo), f = v => v == null ? '' : String(Math.round(v*10)/10).replace('.', ',');
   let c = `Remero/a;${rec.nombre}\nFecha;${new Date(rec.fecha).toLocaleString('es-AR')}\nDistancia;${rec.dist}\nTiempo;${fmt(rec.tiempo)}\nArrastre;${rec.drag ?? ''}\n\nMetros;Plan /500;Real /500;Dif;Pasa por\n`;
   tr.forEach((x, k) => { const r = ritmoTramo(rec.cross, k, tr); c += `${x.b};${fmt(rec.plan[k])};${fmt(r)};${f(r != null ? r - rec.plan[k] : null)};${res(tr, rec.cross[k])}\n`; });
   if (samples) { c += '\nt_s;metros;ritmo_s500;s/m;watts;fc\n'; samples.forEach(q => { c += `${f(q.t)};${f(q.d)};${f(q.p)};${q.spm ?? ''};${q.w ?? ''};${q.hr ?? ''}\n`; }); }
+  if (pal && pal.length) {   // palada por palada; fuerzas en newtons (el PM5 las da en libras)
+    const N = v => v == null ? '' : String(Math.round(v * 4.448)), d2 = v => v == null ? '' : v.toFixed(2).replace('.', ',');
+    c += '\nPalada;t_s;metros;largo_drive_m;drive_s;recobro_s;relacion;fuerza_pico_N;watts;s/m;curva_fuerza_N\n';
+    pal.forEach(q => { c += `${q.n};${f(q.t)};${f(q.d)};${d2(q.dl)};${d2(q.dt)};${d2(q.rc)};${q.dt && q.rc ? f(q.rc / q.dt) : ''};${N(q.pk)};${q.w ?? ''};${q.spm ?? ''};${q.fc ? q.fc.map(v => Math.round(v * 4.448)).join(' ') : ''}\n`; });
+  }
   return c;
 }
 function bajarTexto(txt, nombre){ bajar({ blob:new Blob(['﻿' + txt], { type:'text/csv' }), name:nombre }); }
-$('btnCsv').onclick = () => { if (REC) bajarTexto(csvDe(REC, R.samples), `ergo_${REC.nombre}_${REC.dist}_${REC.fecha.slice(0,10)}.csv`); };
+$('btnCsv').onclick = () => { if (REC) bajarTexto(csvDe(REC, R.samples, R.pal), `ergo_${REC.nombre}_${REC.dist}_${REC.fecha.slice(0,10)}.csv`); };
 function usarComoAnterior(rec){
   const P = CFG.perfiles[rec.nombre] || prof(); const tr = tramosDe(rec.dist, rec.split, rec.modo);
   if (incompleta(rec)) { aviso('Esa carrera está incompleta: no se puede usar como anterior.'); return; }
@@ -1755,8 +1767,9 @@ function renderHist(){
         <span style="text-align:right"><b>${res(tr, resultado(r))}</b><br><small style="color:${inc || !bien(tr, resultado(r), pt) ? 'var(--bad)' : 'var(--ok)'}">${inc ? 'incompleta' : difRes(tr, resultado(r), pt) + ' vs obj.'}</small>${pb ? '<br><small style="color:var(--navy);font-weight:700">MEJOR MARCA</small>' : ''}</span></summary>
       <div class="in">
         <table><thead><tr><th>${esT(r) ? 'Tiempo' : 'Metros'}</th><th>Plan</th><th>Real</th><th>s/m</th><th>W</th><th>Pasa por</th></tr></thead><tbody>${filas}</tbody></table>
-        <div class="note">s/m medio ${r.spm ?? '–'} · drag ${r.drag ?? '–'}${r.wAvg ? ` · ${r.wAvg} W` : ''}${r.cal ? ` · ${r.cal} cal` : ''}${r.strokes ? ` · ${r.strokes} paladas` : ''}${r.hrAvg ? ` · FC ${r.hrAvg}${r.hrMax ? '/' + r.hrMax : ''}` : ''}${r.fotos ? ` · ${r.fotos} fotos` : ''}</div>
+        <div class="note">s/m medio ${r.spm ?? '–'} · drag ${r.drag ?? '–'}${r.wAvg ? ` · ${r.wAvg} W` : ''}${r.cal ? ` · ${r.cal} cal` : ''}${r.strokes ? ` · ${r.strokes} paladas` : ''}${r.hrAvg ? ` · FC ${r.hrAvg}${r.hrMax ? '/' + r.hrMax : ''}` : ''}${r.pal ? ` · ${r.pal} paladas registradas` : ''}${r.fotos ? ` · ${r.fotos} fotos` : ''}</div>
         <div class="graf"></div>
+        <div class="fza"></div>
         <div class="lbh"></div>
         <div class="foto"></div>
         <div class="row">
@@ -1772,12 +1785,25 @@ function renderHist(){
       </div></details>`;
   }).join('');
 }
+
+/* curva de fuerza promedio de cada parcial (historial) */
+function grafFuerza(r, P){
+  const tr = tramosDe(r.dist, r.split, r.modo), T = esT(r), K = 40, W = 320, H = 120;
+  const norm = a => Array.from({ length:K }, (_, i) => { const x = i * (a.length - 1) / (K - 1), j = Math.floor(x), f = x - j; return a[j] * (1 - f) + (a[Math.min(j + 1, a.length - 1)] || 0) * f; });
+  const prom = tr.map(x => { const S = P.filter(q => q.fc && q.fc.length > 3 && (T ? q.t : q.d) > x.a && (T ? q.t : q.d) <= x.b + 1).map(q => norm(q.fc)); if (!S.length) return null; return { c:Array.from({ length:K }, (_, i) => S.reduce((a, s) => a + s[i], 0) / S.length), n:S.length }; });
+  const mx = Math.max(1, ...prom.filter(Boolean).flatMap(p => p.c));
+  const lin = (c, k, n) => `<polyline points="${c.map((v, i) => `${(i / (K - 1) * W).toFixed(1)},${(H - 6 - v / mx * (H - 14)).toFixed(1)}`).join(' ')}" fill="none" stroke="#74acdf" stroke-opacity="${(0.25 + 0.75 * (k + 1) / n).toFixed(2)}" stroke-width="${k === n - 1 ? 3 : 2}" stroke-linejoin="round"/>`;
+  const v = prom.map((p, k) => p ? lin(p.c, k, prom.length) : '').join('');
+  const pk = prom.map((p, k) => p ? `${eje(tr, tr[k].b)}${T ? '' : ' m'}: ${Math.round(Math.max(...p.c) * 4.448)} N` : '').filter(Boolean).join(' · ');
+  return `<div class="lbl" style="margin-top:10px">Curva de fuerza promedio por parcial (la línea más marcada es el último parcial)</div><svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block"><line x1="0" x2="${W}" y1="${H-6}" y2="${H-6}" stroke="#2c333b"/>${v}</svg><div class="note">Pico promedio: ${pk}</div>`;
+}
 $('hFiltro').onchange = renderHist;
 $('hLista').addEventListener('toggle', async e => {
   const d = e.target; if (!d.open || d.dataset.cargada) return;
   const r = loadHist().find(x => x.id === d.dataset.id); if (!r) return;
   d.dataset.cargada = '1';
   try { const S = await idb.get(r.id + '_s'); if (S && S.length > 5) d.querySelector('.graf').innerHTML = grafCarrera(r, S); } catch(e){}
+  try { const P = palDe(await idb.get(r.id + '_p')); if (P && P.some(q => q.fc)) d.querySelector('.fza').innerHTML = grafFuerza(r, P); } catch(e){}
   if (!r.collage) return;
   try { const b = await idb.get(r.id); if (b) { d.querySelector('.foto').innerHTML = `<img alt="collage" src="${URL.createObjectURL(b)}">`; d.dataset.cargada = '1'; } } catch(e){}
 }, true);
@@ -1788,10 +1814,10 @@ $('hLista').addEventListener('click', async e => {
   else if (act === 'share') { let b = null; if (r.collage) { try { b = await idb.get(r.id); } catch(e){} } compartir(b, `${r.fecha.slice(0,10)}_${r.nombre}_resumen.jpg`, textoDe(r)); }
   else if (act === 'ant') usarComoAnterior(r);
   else if (act === 'lb') { const box = e.target.closest('details').querySelector('.lbh'); box.innerHTML = box.innerHTML ? '' : panelLb(r); }
-  else if (act === 'csv') { (async () => { let S = null; try { const a = await idb.get(r.id + '_s'); if (a && a.length) S = a.map(x => ({ t:x[0], d:x[1], p:x[2], spm:x[3], w:x[4], hr:x[5] })); } catch(e){} bajarTexto(csvDe(r, S), `ergo_${r.nombre}_${r.dist}_${r.fecha.slice(0,10)}.csv`); })(); }   // con el detalle palada a palada si quedó guardado
+  else if (act === 'csv') { (async () => { let S = null; try { const a = await idb.get(r.id + '_s'); if (a && a.length) S = a.map(x => ({ t:x[0], d:x[1], p:x[2], spm:x[3], w:x[4], hr:x[5] })); } catch(e){} let Pl = null; try { Pl = palDe(await idb.get(r.id + '_p')); } catch(e){} bajarTexto(csvDe(r, S, Pl), `ergo_${r.nombre}_${r.dist}_${r.fecha.slice(0,10)}.csv`); })(); }   // con el detalle palada a palada si quedó guardado
   else if (act === 'del') {
     if (borrarId !== id) { borrarId = id; e.target.textContent = '¿Borrar? Tocá de nuevo'; setTimeout(() => { if (borrarId === id) { borrarId = null; e.target.textContent = 'Borrar'; } }, 4000); return; }
-    borrarId = null; saveHist(H.filter(x => x.id !== id)); try { await idb.del(id); await idb.del(id + '_s'); } catch(e){} renderHist();
+    borrarId = null; saveHist(H.filter(x => x.id !== id)); try { await idb.del(id); await idb.del(id + '_s'); await idb.del(id + '_p'); } catch(e){} renderHist();
   }
 });
 $('btnHCsv').onclick = () => {
