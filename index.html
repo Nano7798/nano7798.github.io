@@ -446,6 +446,7 @@ nav button.on svg{stroke:var(--cel)}
       <li id="gInst"><div><b>Instalar la app</b><div class="det" id="gInstTxt"></div><button class="pri hide" id="gInstBtn">Instalar</button></div></li>
       <li id="gCam"><div><b>Permitir la cámara</b><div class="det" id="gCamTxt">Para las fotos de respaldo de cada parcial.</div><button class="pri" id="gCamBtn">Permitir cámara</button></div></li>
       <li id="gBt"><div><b>Conectar el ergo</b><div class="det">Encendé el PM5, cerrá ErgData si está abierta y tocá el botón. Chrome muestra la lista: elegí el PM5 y tocá Vincular.</div><button class="pri" id="gBtBtn">Conectar PM5</button></div></li>
+      <li id="gHr"><div><b>Conectar el pulsómetro (opcional)</b><div class="det">Mojá un poco la banda en la zona de los sensores y ponétela: se enciende sola al tocar la piel. Tocá el botón y elegila de la lista. Si no aparece, tocá «Ver todos». Si estaba conectada a otro aparato (reloj, ErgData, el propio PM5), desconectala ahí primero: la banda acepta una sola conexión por Bluetooth.</div><button class="pri" id="gHrBtn">Conectar pulsómetro</button></div></li>
     </ol>
     <div class="row"><button id="gCerrar">Listo, ocultar</button></div>
   </div>
@@ -732,7 +733,7 @@ nav button.on svg{stroke:var(--cel)}
 
 <script>
 'use strict';
-const APP_V = 68;
+const APP_V = 69;
 const KEY = 'ergoVivo.v2', KEYH = 'ergoVivo.hist';
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -3287,6 +3288,7 @@ async function renderGuia(){
   } else { li2.className = ''; $('gCamTxt').textContent = 'Para las fotos de respaldo de cada parcial. Cuando Chrome pregunte, tocá Permitir.'; $('gCamBtn').textContent = 'Permitir cámara'; $('gCamBtn').classList.remove('hide'); }
   // 3 bluetooth
   $('gBt').className = dev && dev.gatt.connected ? 'ok' : '';
+  $('gHr').className = HRX.dev && HRX.dev.gatt && HRX.dev.gatt.connected ? 'ok' : '';
 }
 $('gInstBtn').onclick = async () => { if (!instalar) return; instalar.prompt(); await instalar.userChoice.catch(() => {}); instalar = null; $('btnInst').classList.add('hide'); renderGuia(); };
 $('gCamBtn').onclick = async () => {
@@ -3294,6 +3296,7 @@ $('gCamBtn').onclick = async () => {
   renderGuia();
 };
 $('gBtBtn').onclick = async () => { await conectar(); renderGuia(); };
+$('gHrBtn').onclick = async () => { await hrConectar(false); renderGuia(); };
 $('gCerrar').onclick = () => { CFG.guiaVista = true; save(); renderGuia(); };
 $('btnGuia').onclick = () => { CFG.guiaVista = false; save(); tab('vivo'); renderGuia(); window.scrollTo(0, 0); };
 
