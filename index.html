@@ -372,6 +372,16 @@ nav button.on svg{stroke:var(--cel)}
 .pod .p1{border-top-color:var(--cel)}
 .ivc .n{background:var(--cel);color:#0c1a28;border-radius:8px}
 .ivc{background:#161a1e;border-color:#2c333b}
+
+/* «Antes de empezar»: PM5, pulsómetro y cámara en cada pantalla de entrenamiento */
+.chk{background:var(--card);border-radius:8px;padding:10px 14px;margin-top:10px;border-left:3px solid var(--cel)}
+.chk .ct{font-size:14px;color:var(--muted);margin-bottom:4px}
+.chk .cr{display:flex;align-items:center;gap:10px;padding:7px 0;border-top:1px solid #23292f}
+.chk .cr:first-of-type{border-top:0}
+.chk .ci{width:22px;height:22px;border-radius:50%;flex:none;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;background:#2c333b;color:var(--muted)}
+.chk .cr.ok .ci{background:var(--ok);color:#0c1a28}
+.chk .cn{flex:1;min-width:0;font-size:15px}.chk .cn small{display:block;color:var(--muted);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.chk button{padding:7px 12px;font-size:14px;flex:none}
 </style>
 </head>
 <body>
@@ -541,6 +551,7 @@ nav button.on svg{stroke:var(--cel)}
 <div id="arbAviso" class="hide"></div>
 <section id="vComp" class="hide">
   <div class="secTit">Competencia</div>
+  <div class="chk"></div>
   <div class="card" id="cSin">
     <div class="lbl">Competencia en vivo</div>
     <div class="note" id="cInfo"></div>
@@ -588,6 +599,7 @@ nav button.on svg{stroke:var(--cel)}
 
 <section id="vPlan" class="hide">
   <div class="atras" data-atras="1">‹ Atrás</div><div class="secTit" id="planTit">Distancia</div>
+  <div class="chk"></div>
   <div class="card">
     <div class="row" style="margin-top:0">
       <div><span class="lbl">Remero/a</span><select id="perfil"></select></div>
@@ -650,6 +662,7 @@ nav button.on svg{stroke:var(--cel)}
 
 <section id="vIv" class="hide">
   <div class="atras" data-atras="1">‹ Atrás</div><div class="secTit">Series</div>
+  <div class="chk"></div>
   <div id="ivLive" class="hide">
     <div class="band"><span id="ivBand">Series</span><small id="ivBandObj"></small></div>
     <div class="big">
@@ -719,7 +732,7 @@ nav button.on svg{stroke:var(--cel)}
 
 <script>
 'use strict';
-const APP_V = 65;
+const APP_V = 68;
 const KEY = 'ergoVivo.v2', KEYH = 'ergoVivo.hist';
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -996,6 +1009,7 @@ function tab(w){
     $({ inicio:'tabInicio', aju:'tabAju', plan:'tabPlan', vivo:'tabVivo', hist:'tabHist', comp:'tabComp', iv:'tabIv' }[x]).classList.toggle('on', w === x || (x === 'inicio' && (w === 'plan' || w === 'iv')));
   });
   if (w === 'inicio') renderInicio();
+  if (w === 'plan' || w === 'iv' || w === 'comp') { try { chkRender(); camRecordada(); } catch(e){} }
   window.scrollTo(0, 0);
   if (w === 'iv') $('ivCamSlot').append($('camCard'), $('evCard'));
   else if ($('camCard').parentNode.id === 'ivCamSlot') $('fcCard').after($('camCard'), $('evCard'));
@@ -1104,24 +1118,45 @@ function camOff(){
   if (CAM.stream) CAM.stream.getTracks().forEach(t => t.stop());
   CAM.stream = null; $('camCanvas').classList.add('hide'); $('btnCam').textContent = 'Activar cámara'; camEst();
 }
-$('btnCam').onclick = () => CAM.stream ? camOff() : camOn();
+$('btnCam').onclick = async () => { if (CAM.stream) { camOff(); CFG.camOn = false; } else { await camOn(); CFG.camOn = !!CAM.stream; } save(); if (typeof chkRender === 'function') chkRender(); };
 $('btnRot').onclick = rotarCam;
 $('btnFlip').onclick = async () => { CAM.facing = CAM.facing === 'user' ? 'environment' : 'user'; if (CAM.stream) { camOff(); await camOn(); } };
 
+
+// formato de video: MP4 (H.264) primero, que se ve en WhatsApp, galería e iPhone; si no hay, WebM con la duración corregida
+const MIME_VIDEO = ['video/mp4;codecs=avc1.42E01E', 'video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm'];
+const mimeVideo = () => MIME_VIDEO.find(m => { try { return MediaRecorder.isTypeSupported(m); } catch(e){ return false; } }) || '';
+// Chrome graba WebM sin la duración: los reproductores lo muestran como 0:00. Se le agrega en el encabezado (elemento Duration).
+async function webmConDuracion(blob, ms){
+  try {
+    if (!/webm/.test(blob.type) || !(ms > 0)) return blob;
+    const buf = new Uint8Array(await blob.arrayBuffer()), lim = Math.min(buf.length - 4, 65536);
+    let i = -1; for (let k = 0; k < lim; k++) if (buf[k] === 0x15 && buf[k+1] === 0x49 && buf[k+2] === 0xA9 && buf[k+3] === 0x66) { i = k; break; }
+    if (i < 0) return blob;
+    const p = i + 4, b0 = buf[p]; let len = 1; while (len <= 8 && !(b0 & (0x80 >> (len - 1)))) len++;
+    if (len > 8) return blob;
+    let size = b0 & (0xFF >> len); for (let k = 1; k < len; k++) size = size * 256 + buf[p + k];
+    const ini = p + len, fin = ini + size, info = buf.subarray(ini, fin);
+    for (let k = 0; k < info.length - 1; k++) if (info[k] === 0x44 && info[k+1] === 0x89) return blob;   // ya tiene duración
+    const dur = new Uint8Array(11); dur.set([0x44, 0x89, 0x88]); new DataView(dur.buffer).setFloat64(3, ms);
+    const nuevo = size + dur.length, tam = new Uint8Array(8); tam[0] = 0x01; let v = nuevo; for (let k = 7; k >= 1; k--) { tam[k] = v & 255; v = Math.floor(v / 256); }
+    return new Blob([buf.subarray(0, p), tam, info, dur, buf.subarray(fin)], { type:blob.type });
+  } catch(e){ return blob; }
+}
 function armarRec(){
   if (typeof COMP !== 'undefined' && COMP.sala && COMP.data && COMP.data.arb && !COMP.esArb) return;   // con árbitro graba el árbitro: el celular del remero queda libre para el video en vivo
   if (!CAM.stream || CAM.rec || R.finished || (R.running && R.t > 20) || !window.MediaRecorder) return;
   const c = $('camCanvas'); if (!c.captureStream) return;
-  const mime = ['video/webm;codecs=vp9','video/webm;codecs=vp8','video/webm','video/mp4'].find(m => MediaRecorder.isTypeSupported(m)) || '';
+  const mime = mimeVideo();
   let rec; try { rec = new MediaRecorder(c.captureStream(24), mime ? { mimeType:mime, videoBitsPerSecond:2500000 } : undefined); } catch(e) { return; }
   CAM.rec = rec; CAM.chunks = []; CAM.keep = false; CAM.recWall = Date.now(); CAM.grabando = true;
   rec.ondataavailable = e => { if (e.data && e.data.size) CAM.chunks.push(e.data); };
   rec.onstop = () => {
-    const keep = CAM.keep, chunks = CAM.chunks, type = rec.mimeType || 'video/webm';
+    const keep = CAM.keep, chunks = CAM.chunks, type = (rec.mimeType || 'video/webm').split(';')[0], ms = Date.now() - CAM.recWall;
     CAM.rec = null; CAM.grabando = false; camEst();
     if (keep && chunks.length) {
-      const blob = new Blob(chunks, { type }), ext = type.includes('mp4') ? 'mp4' : 'webm';
-      EV.pend.push(sha256(blob).then(h => { EV.video = { blob, hash:h, url:URL.createObjectURL(blob), name:`${EV.base}_${CFG.activo}_salida.${ext}` }; renderEv(); }));
+      const ext = type.includes('mp4') ? 'mp4' : 'webm';
+      EV.pend.push(webmConDuracion(new Blob(chunks, { type }), ms).then(blob => sha256(blob).then(h => { EV.video = { blob, hash:h, url:URL.createObjectURL(blob), name:`${EV.base}_${CFG.activo}_salida.${ext}` }; renderEv(); })));
     } else if (CAM.stream && !R.running && !R.finished) armarRec();
   };
   rec.start(1000); camEst();
@@ -1869,7 +1904,7 @@ function onMux(v){
   if (id === 0x31) onGeneral(d); else if (id === 0x32) onAdd1(d); else if (id === 0x33) onAdd2(d);
   else if (id === 0x35) onStroke(d); else if (id === 0x36) onStroke2(d); else if (id === 0x3D) onForce(d); else if (id === 0x39) onFin(d);
 }
-function estado(t){ $('estado').textContent = t + ' · v' + APP_V; if (typeof renderInicio === 'function') try { renderInicio(); } catch(e){} }
+function estado(t){ $('estado').textContent = t + ' · v' + APP_V; if (typeof renderInicio === 'function') try { renderInicio(); } catch(e){} if (typeof chkRender === 'function') try { chkRender(); } catch(e){} }
 function pmEst(t){ $('pmEst').textContent = t; }
 
 // Programación del PM5 por CSAFE: entrenamiento de distancia fija con parciales
@@ -1995,7 +2030,7 @@ $('btnDesc').onclick = desconectarPM5;
 // Sirve para bandas (Garmin HRM-Dual/Pro, Polar H10/H9/OH1, Wahoo Tickr, Coospo, Magene…) y relojes que "transmitan pulso".
 const HRX = { dev:null, v:null, ts:0, manual:false, intentos:0 };
 const hrExtVivo = () => HRX.v && Date.now() - HRX.ts < 6000;
-function hrEst(t){ $('hrEst').textContent = t; }
+function hrEst(t){ $('hrEst').textContent = t; if (typeof chkRender === 'function') try { chkRender(); } catch(e){} }
 function onHrExt(v){
   const fl = v.getUint8(0); const bpm = (fl & 1) ? u16(v,1) : v.getUint8(1);
   if (!bpm || bpm > 250) return;                       // 0 = sin contacto con la piel
@@ -2391,14 +2426,14 @@ function arbDibuja(){
 }
 function arbRecIniciar(){
   if (ARB.rec || !window.MediaRecorder || !ARB.cv.captureStream) return;
-  const mime = ['video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm', 'video/mp4'].find(m => MediaRecorder.isTypeSupported(m)) || '';
+  const mime = mimeVideo();
   arbDibuja();   // fija el tamaño del video según la capacidad antes de grabar
   let rec; try { rec = new MediaRecorder(ARB.cv.captureStream(10), mime ? { mimeType:mime, videoBitsPerSecond:vidMax() === 10 ? 700000 : 800000 } : undefined); } catch(e){ return; }
-  ARB.rec = rec; ARB.chunks = []; ARB.blob = null; ARB.hash = null; ARB.keep = true;
+  ARB.rec = rec; ARB.chunks = []; ARB.blob = null; ARB.hash = null; ARB.keep = true; ARB.ini = Date.now();
   rec.ondataavailable = e => { if (e.data && e.data.size) ARB.chunks.push(e.data); };
   rec.onstop = async () => {
-    const type = rec.mimeType || 'video/webm'; ARB.rec = null; clearInterval(ARB.timer);
-    if (ARB.keep && ARB.chunks.length) { ARB.blob = new Blob(ARB.chunks, { type }); ARB.hash = await sha256(ARB.blob);
+    const type = (rec.mimeType || 'video/webm').split(';')[0]; ARB.rec = null; clearInterval(ARB.timer);
+    if (ARB.keep && ARB.chunks.length) { ARB.blob = await webmConDuracion(new Blob(ARB.chunks, { type }), Date.now() - ARB.ini); ARB.hash = await sha256(ARB.blob);
       if (autoDlOn()) bajar({ blob:ARB.blob, name:`${fechaArch()}_sala${COMP.sala || ''}_arbitro.${type.includes('mp4') ? 'mp4' : 'webm'}` }); }   // video del árbitro a Descargas
     arbRender();
   };
@@ -3384,6 +3419,40 @@ document.addEventListener('click', e => {
 });
 c2Render();
 
+
+/* ================= «Antes de empezar»: lista de control en cada pantalla ================= */
+function chkRender(){
+  const pm = !!(dev && dev.gatt && dev.gatt.connected), hr = !!(HRX.dev && HRX.dev.gatt && HRX.dev.gatt.connected), cam = !!CAM.stream;
+  const fila = (k, ok, nombre, det, btn) => `<div class="cr${ok ? ' ok' : ''}"><div class="ci">${ok ? '✓' : k}</div><div class="cn">${nombre}<small>${det}</small></div><button data-chk="${k}">${btn}</button></div>`;
+  const h = `<div class="ct">Antes de empezar</div>`
+    + fila(1, pm, 'PM5', pm ? 'Conectado' : 'Sin conectar', pm ? 'Desconectar' : 'Conectar')
+    + fila(2, cam, 'Cámara', cam ? 'Encendida: encuadrá tu cara y el monitor' : 'Apagada · para las fotos de respaldo', cam ? 'Apagar' : 'Activar')
+    + fila(3, hr, 'Pulsómetro <span style="color:var(--muted);font-size:12px">(opcional)</span>', hr ? (HRX.v ? HRX.v + ' lpm' : 'Conectado · esperando pulso') : 'Sin conectar', hr ? 'Desconectar' : 'Conectar');
+  document.querySelectorAll('.chk').forEach(el => { el.innerHTML = h; });
+}
+document.addEventListener('click', async e => {
+  const b = e.target.closest('[data-chk]'); if (!b) return;
+  const k = b.dataset.chk;
+  if (k === '1') $('btnCon').onclick();
+  else if (k === '2') { await $('btnCam').onclick(); CFG.camOn = !!CAM.stream; save(); }
+  else if (k === '3') $('btnHr').onclick();
+  setTimeout(chkRender, 300);
+});
+// la cámara se recuerda: si la usaste la última vez y el permiso ya está dado, se prende sola al elegir el entrenamiento
+async function camRecordada(){
+  if (!CFG.camOn || CAM.stream) return;
+  try { const st = navigator.permissions && await navigator.permissions.query({ name:'camera' }); if (st && st.state === 'granted') { await camOn(); chkRender(); } } catch(e){}
+}
+setInterval(chkRender, 2000);
+
+/* limpieza: registros inválidos que dejaron versiones anteriores (tiempos en cero o negativos) */
+(() => { try {
+  const H = loadHist(), malos = H.filter(r => !(r.tiempo > 0) || (r.cross || []).some(c => !(c > 0)));
+  if (!malos.length) return;
+  saveHist(H.filter(r => !malos.includes(r)));
+  malos.forEach(r => { idb.del(r.id).catch(() => {}); idb.del(r.id + '_s').catch(() => {}); idb.del(r.id + '_p').catch(() => {}); });
+  setTimeout(() => aviso(`Se borr${malos.length > 1 ? 'aron ' + malos.length + ' registros inválidos' : 'ó un registro inválido'} (con tiempos negativos) que había dejado una versión anterior.`), 1500);
+} catch(e){} })();
 /* ================= inicio ================= */
 resetRun();
 pintaLogo(); renderPlan(); renderVivo(); tab('inicio');
