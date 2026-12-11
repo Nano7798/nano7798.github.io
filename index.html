@@ -441,6 +441,8 @@ nav button.on svg{stroke:var(--cel)}
       <button id="btnGuia">Ver primeros pasos</button>
       <button id="ajuDemo">Probar sin ergo (demo)</button>
     </div>
+    <div class="sub" style="margin-top:10px"><b>Diagnóstico Bluetooth</b></div><div class="note" id="btDiagTxt"></div>
+    <div class="row"><button id="btDiagCp">Copiar diagnóstico</button></div>
     <div class="note">«Actualizar app» baja la última versión. «Probar sin ergo» simula una remada para ver cómo funciona, sin PM5.</div>
   </div>
   <div class="card">
@@ -748,7 +750,7 @@ nav button.on svg{stroke:var(--cel)}
 
 <script>
 'use strict';
-const APP_V = 74;
+const APP_V = 76;
 const KEY = 'ergoVivo.v2', KEYH = 'ergoVivo.hist';
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -956,6 +958,7 @@ function renderPlan(){
   $('autoDl').checked = autoDlOn();
 }
 function cambioDistancia(){
+  if (typeof IV !== 'undefined' && !IV.activo && typeof IVC !== 'undefined') IVC.enPM5 = false;   // el remero eligió otra cosa: las series cargadas ya no cuentan
   resetRun(); renderPlan(); renderVivo();
   if (dev && dev.gatt.connected && CFG.autoProg) programarPM5();
 }
@@ -1316,14 +1319,14 @@ function ingestAdd1(pace, avg, spm, hr){
   R.spm = spm || null; R.hr = hrExtVivo() ? HRX.v : ((hr && hr < 255) ? hr : null);
 }
 function ingestAdd2(w, cal){ R.wAvg = w || null; if (cal != null) R.cal = cal; R.w = R.sw || R.wAvg; }
-function ingestStroke(dl, dt, rec, peakLb, count){
+function ingestStroke(dl, dt, rec, peakLb, count, avgLb, sdPm){
   R.dl = dl > 0 ? dl : null; R.ratio = dt > 0 && rec > 0 ? rec / dt : null;
   R.peak = peakLb > 0 ? peakLb * 0.4536 : null; if (count) R.strokes = count;
   const ivOn = typeof IV !== 'undefined' && IV.activo;
   if ((R.running || ivOn) && count) {   // se guarda cada palada: drive, recobro, fuerza pico (la curva llega aparte)
     const u = R.pal[R.pal.length - 1];
     if (!u || u.n !== count) R.pal.push({ n:count, t:R.t, d:R.d, dl:dl > 0 ? dl : null, dt:dt > 0 ? dt : null, rc:rec > 0 ? rec : null, pk:peakLb > 0 ? peakLb : null, spm:R.spm, w:null, fc:null,
-      p:R.pace, hr:R.hr, dg:R.drag, ms:Date.now(), k:ivOn ? (IV.estado === 'descanso' ? IV.k : IV.k + 1) : null, fase:ivOn ? IV.estado : null });
+      p:R.pace, hr:R.hr, dg:R.drag, af:avgLb > 0 ? avgLb : null, sd:sdPm > 0 ? sdPm : null, ms:Date.now(), k:ivOn ? (IV.estado === 'descanso' ? IV.k : IV.k + 1) : null, fase:ivOn ? IV.estado : null });
   }
 }
 function ingestStroke2(w, calh, count){ if (w) { R.sw = w; R.w = w; } if (calh) R.calh = calh; if (count) R.strokes = count;
@@ -1674,8 +1677,8 @@ function terminar(){
 $('btnWa').onclick = () => { if (REC) waDirecto(textoDe(REC)); };
 $('btnShare1').onclick = () => { if (REC) compartir(EV.sheet && EV.sheet.blob, EV.sheet ? EV.sheet.name : '', textoDe(REC)); };
 // ---- datos guardados: paladas y muestras ----
-const palGuardar = P => P.map(q => [q.n, q.t, q.d, q.dl, q.dt, q.rc, q.pk, q.spm, q.w, q.fc, q.p, q.hr, q.dg, q.ms, q.k, q.fase]);
-const palDe = a => a ? a.map(x => ({ n:x[0], t:x[1], d:x[2], dl:x[3], dt:x[4], rc:x[5], pk:x[6], spm:x[7], w:x[8], fc:x[9], p:x[10], hr:x[11], dg:x[12], ms:x[13], k:x[14], fase:x[15] })) : null;
+const palGuardar = P => P.map(q => [q.n, q.t, q.d, q.dl, q.dt, q.rc, q.pk, q.spm, q.w, q.fc, q.p, q.hr, q.dg, q.ms, q.k, q.fase, q.af, q.sd]);
+const palDe = a => a ? a.map(x => ({ n:x[0], t:x[1], d:x[2], dl:x[3], dt:x[4], rc:x[5], pk:x[6], spm:x[7], w:x[8], fc:x[9], p:x[10], hr:x[11], dg:x[12], ms:x[13], k:x[14], fase:x[15], af:x[16], sd:x[17] })) : null;
 function muestrasGuardar(S){ const paso = Math.max(1, Math.ceil(S.length / 4000)), r1 = v => v == null ? null : Math.round(v * 10) / 10;
   return S.filter((q, j) => j % paso === 0).map(q => [r1(q.t), r1(q.d), r1(q.p), q.spm, q.w, q.hr, q.ms || null, q.k ?? null, q.fase ?? null]); }
 const muestrasDe = a => a ? a.map(x => ({ t:x[0], d:x[1], p:x[2], spm:x[3], w:x[4], hr:x[5], ms:x[6], k:x[7], fase:x[8] })) : null;
@@ -1701,7 +1704,7 @@ function porPalada(P){
   const N = v => v == null ? '' : String(Math.round(v * 4.448)), d2 = v => csvNum(v, 2);
   let c = 'palada;intervalo;fase;tiempo_ms;metros;distancia_palada_m;ritmo_s500;watts;s/m;largo_drive_m;drive_s;recobro_s;relacion_recobro_drive;fuerza_pico_N;fuerza_media_N;fc;drag;curva_fuerza_N\n', dAnt = null;
   P.forEach(q => {
-    const media = q.fc && q.fc.length ? q.fc.reduce((a, b) => a + b, 0) / q.fc.length : null, dp = dAnt != null && q.d >= dAnt ? q.d - dAnt : null; dAnt = q.d;
+    const media = q.af != null ? q.af : (q.fc && q.fc.length ? q.fc.reduce((a, b) => a + b, 0) / q.fc.length : null), dp = q.sd != null ? q.sd : (dAnt != null && q.d >= dAnt ? q.d - dAnt : null); dAnt = q.d;
     c += `${q.n};${q.k ?? ''};${q.fase ? (q.fase === 'descanso' ? 'pausa' : 'trabajo') : ''};${q.t != null ? Math.round(q.t * 1000) : ''};${csvNum(q.d)};${csvNum(dp, 2)};${csvNum(q.p)};${q.w ?? ''};${q.spm ?? ''};${d2(q.dl)};${d2(q.dt)};${d2(q.rc)};${q.dt && q.rc ? d2(q.rc / q.dt) : ''};${N(q.pk)};${N(media)};${q.hr ?? ''};${q.dg ?? ''};${q.fc ? q.fc.map(v => Math.round(v * 4.448)).join(' ') : ''}\n`;
   });
   return c;
@@ -1722,9 +1725,9 @@ function ergZone(S, P, ini, real){
   P = (P || []).slice(); S = (S || []).slice();
   // datos de cada palada: número dentro del intervalo, metros por palada, fuerza media y pico en N
   const cnt = {}; let dAnt = null;
-  const PP = P.map(q => { const k = q.k || 1; cnt[k] = (cnt[k] || 0) + 1; const sd = dAnt != null && q.d >= dAnt ? q.d - dAnt : null; dAnt = q.d;
-    const fm = q.fc && q.fc.length ? q.fc.reduce((a, b) => a + b, 0) / q.fc.length * lb : null;
-    return { ...q, k, rest:q.fase === 'descanso', sc:cnt[k], sd, fm, fp:q.pk != null ? q.pk * lb : (q.fc && q.fc.length ? Math.max(...q.fc) * lb : null), ts:T(q) }; });
+  const PP = P.map(q => { const k = q.k || 1; cnt[k] = (cnt[k] || 0) + 1; const sd = q.sd != null ? q.sd : (dAnt != null && q.d >= dAnt ? q.d - dAnt : null); dAnt = q.d;
+    const fm = q.af != null ? q.af * lb : (q.fc && q.fc.length ? q.fc.reduce((a, b) => a + b, 0) / q.fc.length * lb : null);
+    return { ...q, k, rest:q.fase === 'descanso', sc:cnt[k], sd, fm, fp:q.pk != null ? q.pk * lb : (q.fc && q.fc.length ? Math.max(...q.fc) * lb : null), ts:Math.max(0, T(q)) }; });
   // archivo 1: una fila por segundo, con los datos de la última palada
   const c1 = ['interval_number,rest,timestamp,heart_rate,cadence,distance,power,pace,stroke_count,elapsed_ms,drive_length,drive_time,recovery_time,stroke_distance,avg_force,peak_force,drag_factor'];
   if (S.length > 1) {
@@ -2022,7 +2025,7 @@ const u24 = (v, o) => v.getUint8(o) | (v.getUint8(o+1) << 8) | (v.getUint8(o+2) 
 function onGeneral(v){ if (v.byteLength >= 10) ingestGeneral(u24(v,0)/100, u24(v,3)/10, v.getUint8(8), v.byteLength > 18 ? v.getUint8(18) : null); }
 function onAdd1(v){ if (v.byteLength >= 11) ingestAdd1(u16(v,7)/100, u16(v,9)/100, v.getUint8(5), v.getUint8(6)); }
 function onAdd2(v){ if (v.byteLength >= 6) ingestAdd2(u16(v,4), v.byteLength >= 8 ? u16(v,6) : null); }
-function onStroke(v){ if (v.byteLength >= 20) ingestStroke(v.getUint8(6)/100, v.getUint8(7)/100, u16(v,8)/100, u16(v,12)/10, u16(v,18)); }
+function onStroke(v){ if (v.byteLength >= 20) ingestStroke(v.getUint8(6)/100, v.getUint8(7)/100, u16(v,8)/100, u16(v,12)/10, u16(v,18), u16(v,14)/10, u16(v,10)/100); }
 function onStroke2(v){ if (v.byteLength >= 9) ingestStroke2(u16(v,3), u16(v,5), u16(v,7)); }
 function fcFlush(){
   clearTimeout(FC.tm);
@@ -2076,9 +2079,18 @@ function frameTiempo(seg, split){
   return csafeFrame([0x76, cmds.length, ...cmds]);
 }
 async function escribirPM5(f){ for (let i = 0; i < f.length; i += 20) await ctrlCh.writeValue(f.slice(i, i + 20)); }
+// El PM5 está en medio de un entrenamiento (remando, en pausa entre series o con series cargadas): no se le manda nada
+const WS_LIBRE = [0, 10, 11, 12, 13];
+function pm5Ocupado(){
+  if (typeof IV !== 'undefined' && IV.activo) return 'hay series en curso';
+  if (typeof IVC !== 'undefined' && IVC.enPM5) return 'el PM5 tiene las series cargadas';
+  if (typeof R.wstate === 'number' && !WS_LIBRE.includes(R.wstate)) return 'el PM5 está en medio de un entrenamiento';
+  return '';
+}
 async function programarPM5(){
   if (!dev || !dev.gatt.connected) return;
   if (R.running) { pmEst('No se puede programar con la remada en curso.'); return; }
+  const oc = pm5Ocupado(); if (oc) { pmEst(`No se tocó el PM5: ${oc}.`); return; }
   if (!ctrlCh) { pmEst('Este PM5 no aceptó control remoto: programá el entrenamiento a mano.'); return; }
   const P = prof(), T = esT(P);
   let sp = P.split;
@@ -2109,14 +2121,27 @@ function onFin(v){   // resumen de fin de entrenamiento: trae el drag factor med
 }
 $('btnProg').onclick = programarPM5;
 
+const BTD = { sub:{}, n:{}, ult:{}, hueco:0, desde:0 };   // diagnóstico: qué datos llegan del PM5 y cada cuánto
+const BT_NOM = { '0031':'estado', '0032':'ritmo', '0033':'parcial', '0035':'palada', '0036':'palada 2', '003d':'curva', '0039':'final', '0080':'todo junto' };
 async function suscribir(svc, id, fn){
-  const ch = await svc.getCharacteristic(U(id));
-  ch.addEventListener('characteristicvaluechanged', e => fn(e.target.value));
-  await ch.startNotifications();
+  try {
+    const ch = await svc.getCharacteristic(U(id));
+    ch.addEventListener('characteristicvaluechanged', e => { const t = Date.now(); BTD.n[id] = (BTD.n[id] || 0) + 1;
+      if ((id === '0031' || id === '0080') && BTD.ult[id] && R.d > 0) BTD.hueco = Math.max(BTD.hueco, t - BTD.ult[id]); BTD.ult[id] = t; fn(e.target.value); });
+    await ch.startNotifications(); BTD.sub[id] = 'ok';
+  } catch(e) { BTD.sub[id] = 'no'; throw e; }
 }
+function btDiag(){
+  if (!BTD.desde) return 'Sin datos todavía: conectá el PM5 y remá un poco.';
+  const ids = Object.keys(BTD.sub);
+  return ids.map(id => `${BT_NOM[id] || id}: ${BTD.sub[id] === 'ok' ? (BTD.n[id] || 0) + ' avisos' : 'NO disponible'}`).join(' · ')
+    + ` · curvas armadas: ${FC.n || 0} · paladas guardadas: ${R.pal ? R.pal.length : 0} · corte más largo: ${(BTD.hueco / 1000).toFixed(1).replace('.', ',')} s · ${navigator.userAgent.match(/Bluefy|CriOS|Chrome\/\d+|Safari/) || ''}`;
+}
+// (R.wstate se borra al conectar: se toma el que mande el PM5)
 async function abrirGatt(){
   estado('Conectando…');
   const server = await dev.gatt.connect();
+  R.wstate = null; BTD.desde = Date.now();
   const svc = await server.getPrimaryService(SVC_ROW);
   try { const sr = await svc.getCharacteristic(U('0034')); await sr.writeValue(new Uint8Array([2])); } catch(e){}
   let mux = false;
@@ -2129,7 +2154,7 @@ async function abrirGatt(){
   estado('Conectado · ' + (dev.name || 'PM5'));
   $('btnCon').textContent = 'Desconectar'; $('pmBar').classList.remove('hide'); pmEst('PM5 conectado');
   pedirWakeLock();
-  if (CFG.autoProg && !R.running) programarPM5();
+  if (CFG.autoProg && !R.running) setTimeout(() => { if (typeof R.wstate === 'number' || !(typeof IV !== 'undefined' && IV.activo)) programarPM5(); }, 2000);   // espera el primer estado del PM5
 }
 const esIOS = () => /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 const MSG_IOS = 'En iPhone, Safari y Chrome no permiten Bluetooth desde una página web. Instalá el navegador Bluefy (gratis en la App Store), abrí la app desde ahí y conectá el PM5.';
@@ -3445,6 +3470,8 @@ $('gCamBtn').onclick = async () => {
 $('gBtBtn').onclick = async () => { await conectar(); renderGuia(); };
 $('gHrBtn').onclick = async () => { await hrConectar(false); renderGuia(); };
 try { $('ajuVer').textContent = APP_V; } catch(e){}
+$('btDiagCp').onclick = async () => { const t = `IndoorIRT v${APP_V} · ` + btDiag(); try { await navigator.clipboard.writeText(t); aviso('Diagnóstico copiado: pegalo en WhatsApp.'); } catch(e){ aviso(t); } };
+setInterval(() => { const e = $('btDiagTxt'); if (e && e.offsetParent) e.textContent = btDiag(); }, 1000);
 $('ajuDemo').onclick = () => { tab('vivo'); if (!R.running) $('btnDemo').click(); };
 $('gCerrar').onclick = () => { CFG.guiaVista = true; save(); renderGuia(); };
 $('btnGuia').onclick = () => { CFG.guiaVista = false; save(); tab('vivo'); renderGuia(); window.scrollTo(0, 0); };
