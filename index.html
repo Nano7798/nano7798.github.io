@@ -733,7 +733,7 @@ nav button.on svg{stroke:var(--cel)}
 
 <script>
 'use strict';
-const APP_V = 69;
+const APP_V = 70;
 const KEY = 'ergoVivo.v2', KEYH = 'ergoVivo.hist';
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -1301,15 +1301,17 @@ function ingestAdd2(w, cal){ R.wAvg = w || null; if (cal != null) R.cal = cal; R
 function ingestStroke(dl, dt, rec, peakLb, count){
   R.dl = dl > 0 ? dl : null; R.ratio = dt > 0 && rec > 0 ? rec / dt : null;
   R.peak = peakLb > 0 ? peakLb * 0.4536 : null; if (count) R.strokes = count;
-  if (R.running && count) {   // se guarda cada palada: drive, recobro, fuerza pico (la curva llega aparte)
+  const ivOn = typeof IV !== 'undefined' && IV.activo;
+  if ((R.running || ivOn) && count) {   // se guarda cada palada: drive, recobro, fuerza pico (la curva llega aparte)
     const u = R.pal[R.pal.length - 1];
-    if (!u || u.n !== count) R.pal.push({ n:count, t:R.t, d:R.d, dl:dl > 0 ? dl : null, dt:dt > 0 ? dt : null, rc:rec > 0 ? rec : null, pk:peakLb > 0 ? peakLb : null, spm:R.spm, w:null, fc:null });
+    if (!u || u.n !== count) R.pal.push({ n:count, t:R.t, d:R.d, dl:dl > 0 ? dl : null, dt:dt > 0 ? dt : null, rc:rec > 0 ? rec : null, pk:peakLb > 0 ? peakLb : null, spm:R.spm, w:null, fc:null,
+      p:R.pace, hr:R.hr, dg:R.drag, ms:Date.now(), k:ivOn ? IV.k + 1 : null, fase:ivOn ? IV.estado : null });
   }
 }
 function ingestStroke2(w, calh, count){ if (w) { R.sw = w; R.w = w; } if (calh) R.calh = calh; if (count) R.strokes = count;
   const u = R.pal[R.pal.length - 1]; if (u && w && (!count || u.n === count)) u.w = w; }
 const FC = { buf:[], cnt:0, last:-1, pk:0, n:0, tm:null };
-function ingestForce(arr){ R.fc = arr; dibujaFuerza(); const u = R.pal[R.pal.length - 1]; if (R.running && u && !u.fc) u.fc = arr.slice(); }
+function ingestForce(arr){ R.fc = arr; dibujaFuerza(); const u = R.pal[R.pal.length - 1]; if ((R.running || (typeof IV !== 'undefined' && IV.activo)) && u && !u.fc) u.fc = arr.slice(); }
 FC.id = 0; FC.hist = [];
 function fcMk(pref){
   const a = R.fc, W = 300, H = 90, hs = FC.hist.slice(-4, -1);
@@ -1363,7 +1365,7 @@ function ingestGeneral(t, d, wstate, drag){
       if (a >= mark && a > la) { const c = lo + (mark - la) * (o - lo) / (a - la); R.cross.push(c); camPaso(k, c); }
       else break;
     }
-    R.samples.push({ t, d, p:R.pace, spm:R.spm, w:R.w, hr:R.hr });
+    R.samples.push({ t, d, p:R.pace, spm:R.spm, w:R.w, hr:R.hr, ms:Date.now() });
     if (R.cross.length >= n) { T ? finalizar(P.dist, R.cross[n-1]) : finalizar(R.cross[n-1], P.dist); return; }
     if (finPM && d > 0) {   // el PM5 terminó su entrenamiento: la app termina con él
       if (T ? t > P.dist - 1.5 : d > P.dist - 5) {
@@ -1634,9 +1636,9 @@ function terminar(){
   REC.sp = mediasTramos(R.samples, R.cross, TR());
   const H = loadHist(); H.unshift(REC); saveHist(H);
   const esPB = H.some(x => x.id !== REC.id && x.nombre === REC.nombre && x.dist === REC.dist) && esMejor(REC, H);
-  try { const paso = Math.max(1, Math.ceil(R.samples.length / 1500)), r1 = v => v == null ? null : Math.round(v * 10) / 10;
-    idb.put(REC.id + '_s', R.samples.filter((q, j) => j % paso === 0).map(q => [r1(q.t), r1(q.d), r1(q.p), q.spm, q.w, q.hr])).catch(() => {}); } catch(e){}
-  try { if (R.pal.length) { REC.pal = R.pal.length; const H2 = loadHist(); if (H2[0] && H2[0].id === REC.id) { H2[0].pal = REC.pal; saveHist(H2); } idb.put(REC.id + '_p', R.pal.map(q => [q.n, q.t, q.d, q.dl, q.dt, q.rc, q.pk, q.spm, q.w, q.fc])).catch(() => {}); } } catch(e){}
+  try { idb.put(REC.id + '_s', muestrasGuardar(R.samples)).catch(() => {}); } catch(e){}
+  REC.pm5 = PM5INFO.serie || null; REC.inicio = Date.now() - Math.round(R.t * 1000);
+  try { if (R.pal.length) { REC.pal = R.pal.length; const H2 = loadHist(); if (H2[0] && H2[0].id === REC.id) { H2[0].pal = REC.pal; saveHist(H2); } idb.put(REC.id + '_p', palGuardar(R.pal)).catch(() => {}); } } catch(e){}
   try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch(e){}
   const tr = TR(), pt = planTotal(), at = antTotal(), val = resultado(REC), inc = incompleta(REC);
   $('fin').classList.remove('hide');
@@ -1651,20 +1653,65 @@ function terminar(){
 }
 $('btnWa').onclick = () => { if (REC) waDirecto(textoDe(REC)); };
 $('btnShare1').onclick = () => { if (REC) compartir(EV.sheet && EV.sheet.blob, EV.sheet ? EV.sheet.name : '', textoDe(REC)); };
-const palDe = a => a ? a.map(x => ({ n:x[0], t:x[1], d:x[2], dl:x[3], dt:x[4], rc:x[5], pk:x[6], spm:x[7], w:x[8], fc:x[9] })) : null;
-function csvDe(rec, samples, pal){
-  const tr = tramosDe(rec.dist, rec.split, rec.modo), f = v => v == null ? '' : String(Math.round(v*10)/10).replace('.', ',');
-  let c = `Remero/a;${rec.nombre}\nFecha;${new Date(rec.fecha).toLocaleString('es-AR')}\nDistancia;${rec.dist}\nTiempo;${fmt(rec.tiempo)}\nArrastre;${rec.drag ?? ''}\n\nMetros;Plan /500;Real /500;Dif;Pasa por\n`;
-  tr.forEach((x, k) => { const r = ritmoTramo(rec.cross, k, tr); c += `${x.b};${fmt(rec.plan[k])};${fmt(r)};${f(r != null ? r - rec.plan[k] : null)};${res(tr, rec.cross[k])}\n`; });
-  if (samples) { c += '\nt_s;metros;ritmo_s500;s/m;watts;fc\n'; samples.forEach(q => { c += `${f(q.t)};${f(q.d)};${f(q.p)};${q.spm ?? ''};${q.w ?? ''};${q.hr ?? ''}\n`; }); }
-  if (pal && pal.length) {   // palada por palada; fuerzas en newtons (el PM5 las da en libras)
-    const N = v => v == null ? '' : String(Math.round(v * 4.448)), d2 = v => v == null ? '' : v.toFixed(2).replace('.', ',');
-    c += '\nPalada;t_s;metros;largo_drive_m;drive_s;recobro_s;relacion;fuerza_pico_N;watts;s/m;curva_fuerza_N\n';
-    pal.forEach(q => { c += `${q.n};${f(q.t)};${f(q.d)};${d2(q.dl)};${d2(q.dt)};${d2(q.rc)};${q.dt && q.rc ? f(q.rc / q.dt) : ''};${N(q.pk)};${q.w ?? ''};${q.spm ?? ''};${q.fc ? q.fc.map(v => Math.round(v * 4.448)).join(' ') : ''}\n`; });
+// ---- datos guardados: paladas y muestras ----
+const palGuardar = P => P.map(q => [q.n, q.t, q.d, q.dl, q.dt, q.rc, q.pk, q.spm, q.w, q.fc, q.p, q.hr, q.dg, q.ms, q.k, q.fase]);
+const palDe = a => a ? a.map(x => ({ n:x[0], t:x[1], d:x[2], dl:x[3], dt:x[4], rc:x[5], pk:x[6], spm:x[7], w:x[8], fc:x[9], p:x[10], hr:x[11], dg:x[12], ms:x[13], k:x[14], fase:x[15] })) : null;
+function muestrasGuardar(S){ const paso = Math.max(1, Math.ceil(S.length / 4000)), r1 = v => v == null ? null : Math.round(v * 10) / 10;
+  return S.filter((q, j) => j % paso === 0).map(q => [r1(q.t), r1(q.d), r1(q.p), q.spm, q.w, q.hr, q.ms || null]); }
+const muestrasDe = a => a ? a.map(x => ({ t:x[0], d:x[1], p:x[2], spm:x[3], w:x[4], hr:x[5], ms:x[6] })) : null;
+const PM5INFO = { serie:null };
+function isoLocal(ms){ const d = new Date(ms), z = n => String(n).padStart(2, '0'), o = -d.getTimezoneOffset(), s = o >= 0 ? '+' : '-';
+  return `${d.getFullYear()}-${z(d.getMonth()+1)}-${z(d.getDate())}T${z(d.getHours())}:${z(d.getMinutes())}:${z(d.getSeconds())}${s}${z(Math.floor(Math.abs(o) / 60))}:${z(Math.abs(o) % 60)}`; }
+const csvNum = (v, dec = 1) => v == null || !isFinite(v) ? '' : (Math.round(v * 10 ** dec) / 10 ** dec).toFixed(dec).replace('.', ',');
+// una fila por segundo, interpolando entre lecturas; usa la hora real si existe (series) o el reloj del PM5
+function porSegundo(S, real){
+  if (!S || S.length < 2) return '';
+  const T = q => real ? (q.ms - S[0].ms) / 1000 : q.t, out = ['seg;tiempo;metros;ritmo_s500;watts;s/m;fc'];
+  let j = 0; const fin = Math.floor(T(S[S.length - 1]));
+  for (let sec = Math.ceil(T(S[0])); sec <= fin; sec++) {
+    while (j < S.length - 2 && T(S[j + 1]) < sec) j++;
+    const a = S[j], b = S[j + 1], ta = T(a), tb = T(b), f = tb > ta ? Math.min(1, Math.max(0, (sec - ta) / (tb - ta))) : 0, q = f < 0.5 ? a : b;
+    out.push(`${sec};${fmt(sec, 0)};${csvNum(a.d + (b.d - a.d) * f)};${csvNum(q.p)};${q.w ?? ''};${q.spm ?? ''};${q.hr ?? ''}`);
   }
+  return out.join('\n') + '\n';
+}
+// una fila por palada; fuerzas en newtons (el PM5 las da en libras)
+function porPalada(P){
+  if (!P || !P.length) return '';
+  const N = v => v == null ? '' : String(Math.round(v * 4.448)), d2 = v => csvNum(v, 2);
+  let c = 'palada;intervalo;fase;tiempo_ms;metros;distancia_palada_m;ritmo_s500;watts;s/m;largo_drive_m;drive_s;recobro_s;relacion_recobro_drive;fuerza_pico_N;fuerza_media_N;fc;drag;curva_fuerza_N\n', dAnt = null;
+  P.forEach(q => {
+    const media = q.fc && q.fc.length ? q.fc.reduce((a, b) => a + b, 0) / q.fc.length : null, dp = dAnt != null && q.d >= dAnt ? q.d - dAnt : null; dAnt = q.d;
+    c += `${q.n};${q.k ?? ''};${q.fase ? (q.fase === 'descanso' ? 'pausa' : 'trabajo') : ''};${q.t != null ? Math.round(q.t * 1000) : ''};${csvNum(q.d)};${csvNum(dp, 2)};${csvNum(q.p)};${q.w ?? ''};${q.spm ?? ''};${d2(q.dl)};${d2(q.dt)};${d2(q.rc)};${q.dt && q.rc ? d2(q.rc / q.dt) : ''};${N(q.pk)};${N(media)};${q.hr ?? ''};${q.dg ?? ''};${q.fc ? q.fc.map(v => Math.round(v * 4.448)).join(' ') : ''}\n`;
+  });
   return c;
 }
-function bajarTexto(txt, nombre){ bajar({ blob:new Blob(['﻿' + txt], { type:'text/csv' }), name:nombre }); }
+const dragProm = (P, alt) => { const v = (P || []).map(q => q.dg).filter(x => x); return v.length ? Math.round(v.reduce((a, b) => a + b, 0) / v.length) : alt ?? ''; };
+function csvDe(rec, samples, pal){
+  const tr = tramosDe(rec.dist, rec.split, rec.modo), f = v => csvNum(v), T = esT(rec), fin = new Date(rec.fecha).getTime(), ini = rec.inicio || fin - Math.round(rec.tiempo * 1000);
+  let c = `IndoorIRT;v${APP_V}\nRemero/a;${rec.nombre}\nInicio;${isoLocal(ini)}\nFin;${isoLocal(fin)}\nTipo;${T ? 'Tiempo fijo' : 'Distancia fija'}\n${T ? 'Duración' : 'Distancia'};${T ? fmt(rec.dist, 0) : rec.dist}\nTiempo;${fmt(rec.tiempo)}\nMetros;${rec.distReal}\nRitmo medio /500;${fmt(rec.tiempo / Math.max(1, rec.distReal) * 500)}\ns/m medio;${rec.spm ?? ''}\nVatios medios;${rec.wAvg ?? ''}\nFC media / máxima;${rec.hrAvg ?? ''} / ${rec.hrMax ?? ''}\nCalorías;${rec.cal ?? ''}\nPaladas;${rec.strokes ?? ''}\nDrag factor promedio;${dragProm(pal, rec.drag)}\nPM5 (número de serie);${rec.pm5 || ''}\nCódigo de verificación del PM5;no disponible por Bluetooth (verlo en el monitor)\n\nPARCIALES\nMetros;Plan /500;Real /500;Dif;Pasa por\n`;
+  tr.forEach((x, k) => { const r = ritmoTramo(rec.cross, k, tr); c += `${x.b};${fmt(rec.plan[k])};${fmt(r)};${f(r != null ? r - rec.plan[k] : null)};${res(tr, rec.cross[k])}\n`; });
+  if (samples && samples.length > 1) c += '\nPOR SEGUNDO\n' + porSegundo(samples, false);
+  if (pal && pal.length) c += '\nPOR PALADA\n' + porPalada(pal);
+  return c;
+}
+// CSV de una sesión de series: estructura, resultados, por segundo y por palada
+function ivCsv(s, S, P){
+  const ini = S && S.length ? S[0].ms : (s.id || new Date(s.fecha).getTime());
+  let c = `IndoorIRT;v${APP_V}\nRemero/a;${s.nombre || CFG.activo}\nInicio;${isoLocal(ini)}\nFin;${isoLocal(new Date(s.fecha).getTime())}\nTipo;Intervalos (${s.rows.length})\nDrag factor promedio;${dragProm(P)}\nPM5 (número de serie);${s.pm5 || ''}\nCódigo de verificación del PM5;no disponible por Bluetooth (verlo en el monitor)\n\nESTRUCTURA Y RESULTADOS\nintervalo;tipo;programado;ritmo_objetivo_s500;descanso_programado;tiempo;metros;ritmo_s500;s/m;watts;fc;completo\n`;
+  s.rows.forEach((r, i) => { const x = s.res.find(y => y.k === i);
+    c += `${i + 1};${r.m === 'd' ? 'metros' : 'tiempo'};${r.m === 'd' ? r.v : fmt(r.v, 0)};${r.o ? fmt(r.o) : ''};${r.r ? fmt(r.r, 0) : '0:00'};${x ? fmt(x.tiempo) : ''};${x ? Math.round(x.dist) : ''};${x && x.pace ? fmt(x.pace) : ''};${x && x.spm ? Math.round(x.spm) : ''};${x && x.w ? Math.round(x.w) : ''};${x && x.hr ? Math.round(x.hr) : ''};${x ? (x.parcial ? 'no' : 'sí') : 'no hecho'}\n`; });
+  if (S && S.length > 1) c += '\nPOR SEGUNDO (hora real, incluye pausas)\n' + porSegundo(S, true);
+  if (P && P.length) c += '\nPOR PALADA\n' + porPalada(P);
+  return c;
+}
+async function bajarTexto(txt, nombre){
+  const blob = new Blob(['\ufeff' + txt], { type:'text/csv' });
+  if (typeof esIOS === 'function' && esIOS() && navigator.canShare) {
+    try { const file = new File([blob], nombre, { type:'text/csv' }); if (navigator.canShare({ files:[file] })) { await navigator.share({ files:[file], title:nombre }); return; } } catch(e){ if (e && e.name === 'AbortError') return; }
+  }
+  bajar({ blob, name:nombre });
+}
 $('btnCsv').onclick = () => { if (REC) bajarTexto(csvDe(REC, R.samples, R.pal), `ergo_${REC.nombre}_${REC.dist}_${REC.fecha.slice(0,10)}.csv`); };
 function usarComoAnterior(rec){
   const P = CFG.perfiles[rec.nombre] || prof(); const tr = tramosDe(rec.dist, rec.split, rec.modo);
@@ -1851,7 +1898,7 @@ $('hLista').addEventListener('click', async e => {
   else if (act === 'share') { let b = null; if (r.collage) { try { b = await idb.get(r.id); } catch(e){} } compartir(b, `${r.fecha.slice(0,10)}_${r.nombre}_resumen.jpg`, textoDe(r)); }
   else if (act === 'ant') usarComoAnterior(r);
   else if (act === 'lb') { const box = e.target.closest('details').querySelector('.lbh'); box.innerHTML = box.innerHTML ? '' : panelLb(r); }
-  else if (act === 'csv') { (async () => { let S = null; try { const a = await idb.get(r.id + '_s'); if (a && a.length) S = a.map(x => ({ t:x[0], d:x[1], p:x[2], spm:x[3], w:x[4], hr:x[5] })); } catch(e){} let Pl = null; try { Pl = palDe(await idb.get(r.id + '_p')); } catch(e){} bajarTexto(csvDe(r, S, Pl), `ergo_${r.nombre}_${r.dist}_${r.fecha.slice(0,10)}.csv`); })(); }   // con el detalle palada a palada si quedó guardado
+  else if (act === 'csv') { (async () => { let S = null; try { const a = await idb.get(r.id + '_s'); if (a && a.length) S = muestrasDe(a); } catch(e){} let Pl = null; try { Pl = palDe(await idb.get(r.id + '_p')); } catch(e){} bajarTexto(csvDe(r, S, Pl), `ergo_${r.nombre}_${r.dist}_${r.fecha.slice(0,10)}.csv`); })(); }   // con el detalle palada a palada si quedó guardado
   else if (act === 'del') {
     if (borrarId !== id) { borrarId = id; e.target.textContent = '¿Borrar? Tocá de nuevo'; setTimeout(() => { if (borrarId === id) { borrarId = null; e.target.textContent = 'Borrar'; } }, 4000); return; }
     borrarId = null; saveHist(H.filter(x => x.id !== id)); try { await idb.del(id); await idb.del(id + '_s'); await idb.del(id + '_p'); } catch(e){} renderHist();
@@ -1864,6 +1911,8 @@ $('btnHCsv').onclick = () => {
     const tr = tramosDe(r.dist, r.split, r.modo), pt = cumDe(r.plan, tr, r.dist);
     c += `${new Date(r.fecha).toLocaleString('es-AR')};${r.nombre};${incompleta(r) ? r.distReal + ' (incompleta)' : esT(r) ? r.distReal : r.dist};${fmt(r.tiempo)};${fmt(r.tiempo / Math.max(1, r.distReal) * 500)};${res(tr, pt)};${difRes(tr, resultado(r), pt)};${r.spm ?? ''};${r.drag ?? ''};${r.cross.map(v => res(tr, v)).join(' | ')}\n`;
   });
+  const IVH = ivLoadH();
+  if (IVH.length) { c += '\nSERIES\nFecha;Series;Hechas;Ritmo medio /500\n'; IVH.forEach(s => { const ps = s.res.filter(x => x.pace && !x.parcial); c += `${new Date(s.fecha).toLocaleString('es-AR')};${ivResumen(s.rows)};${s.res.length};${ps.length ? fmt(ps.reduce((a, b) => a + b.pace, 0) / ps.length) : ''}\n`; }); }
   bajarTexto(c, `IndoorIRT_carreras_${new Date().toISOString().slice(0,10)}.csv`);
 };
 
@@ -1986,6 +2035,7 @@ async function abrirGatt(){
   if (!mux) for (const [id, fn] of [['0035', onStroke], ['0036', onStroke2], ['003d', onForce], ['0039', onFin]]) { try { await suscribir(svc, id, fn); } catch(e){} }
   try { const cs = await server.getPrimaryService(SVC_CTRL); ctrlCh = await cs.getCharacteristic(U('0021')); } catch(e) { ctrlCh = null; }
   intentos = 0;
+  try { const di = await server.getPrimaryService(U('0010')); PM5INFO.serie = new TextDecoder().decode(await (await di.getCharacteristic(U('0012'))).readValue()).replace(/\0/g, '').trim(); } catch(e){ const m = (dev.name || '').match(/\d{6,}/); PM5INFO.serie = m ? m[0] : null; }
   estado('Conectado · ' + (dev.name || 'PM5'));
   $('btnCon').textContent = 'Desconectar'; $('pmBar').classList.remove('hide'); pmEst('PM5 conectado');
   pedirWakeLock();
@@ -2884,6 +2934,7 @@ function ivEmpezar(){
   IV.activo = true; IV.estado = 'listo'; IV.k = 0; IV.res = []; IV.acc = ivAcc(); IV.id = Date.now();
   IV.pt = R.t || 0; IV.pd = R.d || 0; IV.t0 = IV.pt; IV.d0 = IV.pd; IV.dRef = IV.pd;
   IV.clock = 0; IV.lastTick = Date.now(); IV.lastSec = null; IV.rows = IVC.rows.map(r => ({ ...r }));
+  R.pal = []; R.samples = []; IV.ini = Date.now();
   clearInterval(IV.tm); IV.tm = setInterval(ivReloj, 250);
   pedirWakeLock(); aviso(''); ivRender();
 }
@@ -2900,6 +2951,7 @@ function ivTick(t, d, ws, drag){
   const pt = IV.pt == null ? t : IV.pt, pd = IV.pd == null ? d : IV.pd;
   if (t + 1 < pt) { IV.t0 += t - pt; IV.d0 += d - pd; IV.dRef += d - pd; }   // el PM5 reinició su reloj: se acomodan las referencias
   IV.pt = t; IV.pd = d; R.t = t; R.d = d; R.lastT = t; R.lastD = d; R.wstate = ws;
+  if (IV.estado !== 'listo') R.samples.push({ t, d, p:R.pace, spm:R.spm, w:R.w, hr:R.hr, ms:Date.now() });
   if (IV.estado === 'descanso' && IVC.enPM5) {   // el PM5 avisa cuándo está en descanso (estado 3) y cuándo arranca la serie siguiente
     if (ws === 3) IV.pmRest = true;
     else if (IV.pmRest) { IV.pmRest = false; IV.estado = 'arranque'; ivSonido(1000, 600); }
@@ -2950,8 +3002,9 @@ function ivTerminar(parcial){
   }
   IV.activo = false; IV.estado = 'fin'; clearInterval(IV.tm); IV.tm = null; soltarWakeLock();
   R.running = false; R.tarde = true;   // los datos que siguen llegando del PM5 no son una remada nueva hasta que el PM5 vuelva a cero
-  IV.ses = { id:IV.id, fecha:new Date().toISOString(), rows:IV.rows, res:IV.res };
-  if (IV.res.length) { const H = ivLoadH(); H.push(IV.ses); ivSaveH(H); }
+  IV.ses = { id:IV.id, fecha:new Date().toISOString(), rows:IV.rows, res:IV.res, nombre:CFG.activo, pm5:PM5INFO.serie || null, pal:R.pal.length };
+  if (IV.res.length) { const H = ivLoadH(); H.push(IV.ses); ivSaveH(H);
+    idb.put('ivs' + IV.id, muestrasGuardar(R.samples)).catch(() => {}); if (R.pal.length) idb.put('ivp' + IV.id, palGuardar(R.pal)).catch(() => {}); }
   ivCamFinal(IV.ses);
   ivSonido(600, 700);
   if (parcial) { try { liberarPM5(); } catch(e){} }   // «Terminar ahora»: el PM5 corta el entrenamiento en el momento
@@ -3122,7 +3175,7 @@ function ivRenderHist(){
     const f = new Date(s.fecha), ps = s.res.filter(x => x.pace && !x.parcial), medio = ps.length ? ps.reduce((a, b) => a + b.pace, 0) / ps.length : null;
     return `<div class="card" style="margin-top:8px"><div class="lbl">${f.toLocaleDateString('es-AR')} ${f.toLocaleTimeString('es-AR', { hour12:false, hour:'2-digit', minute:'2-digit' })}</div>
       <div class="sub">${esc(ivResumen(s.rows))}</div><div class="sub">${s.res.length} series hechas${medio ? ' · ritmo medio ' + fmt(medio) + '/500' : ''}</div>
-      <div class="row"><button class="sec" data-wa="${s.id}">WhatsApp</button>${s.collage ? `<button class="sec" data-col="${s.id}">Collage</button>` : ''}<button class="sec" data-borra="${s.id}">Borrar</button></div></div>`;
+      <div class="row"><button class="sec" data-wa="${s.id}">WhatsApp</button><button class="sec" data-csv="${s.id}">CSV</button>${s.collage ? `<button class="sec" data-col="${s.id}">Collage</button>` : ''}<button class="sec" data-borra="${s.id}">Borrar</button></div></div>`;
   }).join('');
 }
 $('ivHist').addEventListener('click', e => {
@@ -3130,7 +3183,8 @@ $('ivHist').addEventListener('click', e => {
   const H = ivLoadH();
   if (b.dataset.wa) { const s = H.find(x => String(x.id) === b.dataset.wa); if (s) compartir(null, null, ivTexto(s)); }
   if (b.dataset.col) { const s = H.find(x => String(x.id) === b.dataset.col); if (s) idb.get('iv' + s.id).then(bl => compartir(bl, `${s.fecha.slice(0, 10)}_series.jpg`, ivTexto(s))).catch(() => compartir(null, null, ivTexto(s))); }
-  if (b.dataset.borra) { ivSaveH(H.filter(x => String(x.id) !== b.dataset.borra)); idb.del('iv' + b.dataset.borra).catch(() => {}); ivRenderHist(); }
+  if (b.dataset.csv) { const s = H.find(x => String(x.id) === b.dataset.csv); if (s) (async () => { let S = null, P = null; try { S = muestrasDe(await idb.get('ivs' + s.id)); } catch(e){} try { P = palDe(await idb.get('ivp' + s.id)); } catch(e){} bajarTexto(ivCsv(s, S, P), `series_${(s.nombre || CFG.activo)}_${s.fecha.slice(0, 10)}.csv`); })(); }
+  if (b.dataset.borra) { ivSaveH(H.filter(x => String(x.id) !== b.dataset.borra)); ['iv', 'ivs', 'ivp'].forEach(k => idb.del(k + b.dataset.borra).catch(() => {})); ivRenderHist(); }
 });
 
 // ---- pantalla en vivo ----
@@ -3261,6 +3315,7 @@ $('ivDemo').onclick = () => {
     ingestAdd1(pace || 0, t / Math.max(d, 1) * 500, pace ? 30 + Math.round(Math.random() * 2) : 0, null);
     ingestAdd2(pace ? Math.round(2.8 / Math.pow(pace / 500, 3)) : 0, 0);
     ingestGeneral(t, d, 1, 105);
+    if (pace && Math.floor(t / 2) !== IV.demoN) { IV.demoN = Math.floor(t / 2); ingestStroke(1.36 + Math.random() * .05, 0.62, 1.30, 170 + Math.random() * 20, IV.demoN); ingestForce(Array.from({ length:24 }, (_, i) => Math.round(170 * Math.sin(Math.PI * i / 23)))); }
     if (!IV.activo) pararIvDemo();
   }, 100);
 };
