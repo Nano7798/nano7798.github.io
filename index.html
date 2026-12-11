@@ -750,7 +750,7 @@ nav button.on svg{stroke:var(--cel)}
 
 <script>
 'use strict';
-const APP_V = 76;
+const APP_V = 77;
 const KEY = 'ergoVivo.v2', KEYH = 'ergoVivo.hist';
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -1758,6 +1758,48 @@ async function bajarErgZone(S, P, ini, real, base){
   }
   files.forEach((f, i) => setTimeout(() => bajar({ blob:f, name:f.name }), i * 700));
 }
+// ---- Analizar con IA: arma un resumen y abre Claude o ChatGPT con el texto cargado ----
+const IA_CACHE = {};
+async function iaPrecargar(clave, kS, kP){ if (IA_CACHE[clave]) return; const c = { S:null, P:null }; IA_CACHE[clave] = c;
+  try { c.S = muestrasDe(await idb.get(kS)); } catch(e){} try { c.P = palDe(await idb.get(kP)); } catch(e){} }
+const iaN = v => v == null || !isFinite(v) ? '–' : String(Math.round(v));
+const iaD = (v, d = 2) => v == null || !isFinite(v) ? '–' : (Math.round(v * 10 ** d) / 10 ** d).toFixed(d).replace('.', ',');
+// estadísticas de un grupo de paladas: técnica y forma de la curva (fuerzas en N)
+function iaGrupo(P){
+  const lb = 4.448, m = f => { const v = P.map(f).filter(x => x != null && isFinite(x) && x > 0); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null; };
+  const cs = P.filter(q => q.fc && q.fc.length > 5).map(q => q.fc);
+  let curva = '', pico = null;
+  if (cs.length) { const N = 10, prom = Array.from({ length:N }, (_, i) => cs.reduce((a, c) => a + c[Math.min(c.length - 1, Math.round(i * (c.length - 1) / (N - 1)))], 0) / cs.length * lb);
+    curva = prom.map(v => Math.round(v)).join(' '); pico = cs.reduce((a, c) => a + c.indexOf(Math.max(...c)) / (c.length - 1), 0) / cs.length * 100; }
+  return { n:P.length, spm:m(q => q.spm), w:m(q => q.w), dl:m(q => q.dl), dt:m(q => q.dt), rc:m(q => q.rc), pk:m(q => q.pk ? q.pk * lb : null),
+    af:m(q => q.af ? q.af * lb : (q.fc && q.fc.length ? q.fc.reduce((a, b) => a + b, 0) / q.fc.length * lb : null)), sd:m(q => q.sd), hr:m(q => q.hr), dg:m(q => q.dg), curva, pico };
+}
+const iaFila = (nom, g, ritmo) => `${nom}: ritmo ${ritmo ? fmt(ritmo) : '–'} · ${iaN(g.spm)} s/m · ${iaN(g.w)} W · FC ${iaN(g.hr)} · drive ${iaD(g.dl)} m en ${iaD(g.dt)} s · recobro ${iaD(g.rc)} s · ${iaD(g.sd, 1)} m/palada · fuerza media ${iaN(g.af)} N, pico ${iaN(g.pk)} N${g.pico != null ? ` · pico de la curva al ${iaN(g.pico)}% del drive` : ''}${g.curva ? ` · curva media (10 puntos, N): ${g.curva}` : ''} · ${g.n} paladas`;
+const IA_CONSIGNA = 'Sos entrenador/a de remo indoor (Concept2 RowErg, monitor PM5). Analizá este entrenamiento que registré con la app IndoorIRT. Decime en lenguaje simple: 1) cómo estuvo el reparto del esfuerzo y el ritmo, 2) qué muestra la técnica (largo y tiempo de drive, relación recobro/drive, metros por palada, forma y posición del pico de la curva de fuerza), 3) dos o tres cosas concretas para mejorar en la próxima. Si te adjunto los CSV (por segundo y curva de fuerza por palada), usalos para el detalle. Respondé en español.';
+function iaTextoRemada(rec, S, P){
+  const tr = tramosDe(rec.dist, rec.split, rec.modo), T = esT(rec), pt = cumDe(rec.plan, tr, rec.dist);
+  let t = `${IA_CONSIGNA}\n\nDATOS\nRemero/a: ${rec.nombre} · ${new Date(rec.fecha).toLocaleString('es-AR', { hour12:false })}\nEntrenamiento: ${T ? 'tiempo fijo ' + fmt(rec.dist, 0) : 'distancia fija ' + rec.dist + ' m'}\nResultado: ${fmt(rec.tiempo)} · ${rec.distReal} m · media ${fmt(rec.tiempo / Math.max(1, rec.distReal) * 500)}/500 · ${rec.spm ?? '–'} s/m · ${rec.wAvg ?? '–'} W · FC ${rec.hrAvg ?? '–'}/${rec.hrMax ?? '–'} · drag ${rec.drag ?? '–'}\n`;
+  if (!rec.sinObj) t += `Objetivo: ${res(tr, pt)} (${difRes(tr, resultado(rec), pt)})\n`;
+  t += '\nPOR PARCIAL\n';
+  tr.forEach((x, k) => { const g = iaGrupo((P || []).filter(q => { const v = T ? q.t : q.d; return v > x.a && v <= x.b + (k === tr.length - 1 ? 1e9 : 0); }));
+    t += iaFila(`${eje(tr, x.b)}${T ? '' : ' m'}`, g, ritmoTramo(rec.cross, k, tr)) + '\n'; });
+  if (!P || !P.length) t += '(Esta remada no tiene datos por palada: solo hay parciales.)\n';
+  return t;
+}
+function iaTextoSeries(s, S, P){
+  let t = `${IA_CONSIGNA}\n\nDATOS\nRemero/a: ${s.nombre || CFG.activo} · ${new Date(s.fecha).toLocaleString('es-AR', { hour12:false })}\nEntrenamiento: series · ${ivResumen(s.rows)}\n\nPOR SERIE\n`;
+  s.rows.forEach((r, i) => { const x = s.res.find(y => y.k === i), g = iaGrupo((P || []).filter(q => q.k === i + 1 && q.fase !== 'descanso'));
+    t += iaFila(`Serie ${i + 1} (${r.m === 'd' ? r.v + ' m' : fmt(r.v, 0)}, descanso ${r.r ? fmt(r.r, 0) : '0:00'}${r.o ? ', objetivo ' + fmt(r.o) : ''})${x ? ` → ${fmt(x.tiempo)} · ${Math.round(x.dist)} m${x.parcial ? ' (incompleta)' : ''}` : ' → no hecha'}`, g, x && x.pace) + '\n'; });
+  if (!P || !P.length) t += '(Esta sesión no tiene datos por palada.)\n';
+  return t;
+}
+function iaAbrir(txt, cual){
+  const MAX = 5500; let q = txt.length > MAX ? txt.slice(0, MAX) + '\n(recortado: el detalle completo está en los CSV)' : txt;
+  try { navigator.clipboard.writeText(txt); } catch(e){}
+  const url = (cual === 'gpt' ? 'https://chatgpt.com/?q=' : 'https://claude.ai/new?q=') + encodeURIComponent(q);
+  const w = window.open(url, '_blank'); if (!w) location.href = url;
+  aviso(`Se abrió ${cual === 'gpt' ? 'ChatGPT' : 'Claude'} con el resumen (también quedó copiado: si no aparece, pegalo). Para más detalle, adjuntá los CSV ErgZone en el mismo chat.`);
+}
 // CSV de una sesión de series: estructura, resultados, por segundo y por palada
 function ivCsv(s, S, P){
   const ini = S && S.length ? S[0].ms : (s.id || new Date(s.fecha).getTime());
@@ -1954,7 +1996,7 @@ function renderHist(){
         <div class="row">
           <button data-act="ant">Usar como anterior</button>
           <button data-act="lb">Logbook</button>
-          <button data-act="csv">CSV</button><button data-act="ez">CSV ErgZone</button>
+          <button data-act="csv">CSV</button><button data-act="ez">CSV ErgZone</button><button data-act="ia" data-ia="claude">Analizar con Claude</button><button data-act="ia" data-ia="gpt">Analizar con ChatGPT</button>
           <button data-act="del">${borrarId === r.id ? '¿Borrar? Tocá de nuevo' : 'Borrar'}</button>
         </div>
       </div></details>`;
@@ -1982,9 +2024,11 @@ $('hLista').addEventListener('toggle', async e => {
   if (!r.collage) return;
   try { const b = await idb.get(r.id); if (b) { d.querySelector('.foto').innerHTML = `<img alt="collage" src="${URL.createObjectURL(b)}">`; d.dataset.cargada = '1'; } } catch(e){}
 }, true);
+$('hLista').addEventListener('toggle', e => { const d = e.target; if (d.open && d.dataset && d.dataset.id) iaPrecargar(d.dataset.id, d.dataset.id + '_s', d.dataset.id + '_p'); }, true);
 $('hLista').addEventListener('click', async e => {
   const act = e.target.dataset && e.target.dataset.act; if (!act) return;
   const id = e.target.closest('details').dataset.id, H = loadHist(), r = H.find(x => x.id === id); if (!r) return;
+  if (act === 'ia') { const c = IA_CACHE[r.id] || {}; iaAbrir(iaTextoRemada(r, c.S, c.P), e.target.dataset.ia); return; }
   if (act === 'wa') waDirecto(textoDe(r));
   else if (act === 'share') { let b = null; if (r.collage) { try { b = await idb.get(r.id); } catch(e){} } compartir(b, `${r.fecha.slice(0,10)}_${r.nombre}_resumen.jpg`, textoDe(r)); }
   else if (act === 'ant') usarComoAnterior(r);
@@ -3290,12 +3334,14 @@ function ivRenderHist(){
     const f = new Date(s.fecha), ps = s.res.filter(x => x.pace && !x.parcial), medio = ps.length ? ps.reduce((a, b) => a + b.pace, 0) / ps.length : null;
     return `<div class="card" style="margin-top:8px"><div class="lbl">${f.toLocaleDateString('es-AR')} ${f.toLocaleTimeString('es-AR', { hour12:false, hour:'2-digit', minute:'2-digit' })}</div>
       <div class="sub">${esc(ivResumen(s.rows))}</div><div class="sub">${s.res.length} series hechas${medio ? ' · ritmo medio ' + fmt(medio) + '/500' : ''}</div>
-      <div class="row"><button class="sec" data-wa="${s.id}">WhatsApp</button><button class="sec" data-csv="${s.id}">CSV</button><button class="sec" data-ez="${s.id}">CSV ErgZone</button>${s.collage ? `<button class="sec" data-col="${s.id}">Collage</button>` : ''}<button class="sec" data-borra="${s.id}">Borrar</button></div></div>`;
+      <div class="row"><button class="sec" data-wa="${s.id}">WhatsApp</button><button class="sec" data-csv="${s.id}">CSV</button><button class="sec" data-ez="${s.id}">CSV ErgZone</button><button class="sec" data-ia="claude" data-ivid="${s.id}">Analizar con Claude</button><button class="sec" data-ia="gpt" data-ivid="${s.id}">Analizar con ChatGPT</button>${s.collage ? `<button class="sec" data-col="${s.id}">Collage</button>` : ''}<button class="sec" data-borra="${s.id}">Borrar</button></div></div>`;
   }).join('');
+  H.slice(0, 10).forEach(s => iaPrecargar('iv' + s.id, 'ivs' + s.id, 'ivp' + s.id));
 }
 $('ivHist').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
   const H = ivLoadH();
+  if (b.dataset.ivid) { const s = H.find(x => String(x.id) === b.dataset.ivid), c = IA_CACHE['iv' + b.dataset.ivid] || {}; if (s) iaAbrir(iaTextoSeries(s, c.S, c.P), b.dataset.ia); return; }
   if (b.dataset.wa) { const s = H.find(x => String(x.id) === b.dataset.wa); if (s) compartir(null, null, ivTexto(s)); }
   if (b.dataset.col) { const s = H.find(x => String(x.id) === b.dataset.col); if (s) idb.get('iv' + s.id).then(bl => compartir(bl, `${s.fecha.slice(0, 10)}_series.jpg`, ivTexto(s))).catch(() => compartir(null, null, ivTexto(s))); }
   if (b.dataset.csv) { const s = H.find(x => String(x.id) === b.dataset.csv); if (s) (async () => { let S = null, P = null; try { S = muestrasDe(await idb.get('ivs' + s.id)); } catch(e){} try { P = palDe(await idb.get('ivp' + s.id)); } catch(e){} bajarTexto(ivCsv(s, S, P), `series_${(s.nombre || CFG.activo)}_${s.fecha.slice(0, 10)}.csv`); })(); }
