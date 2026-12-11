@@ -25,6 +25,11 @@ button.pri{background:var(--acc);border-color:var(--acc);color:#fff}
 button.sec{background:#fff;color:var(--navy);border-color:var(--navy);padding:9px 10px}
 button.chip{padding:6px 10px;font-size:14px;font-weight:500}
 button:disabled{opacity:.45}
+button{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:manipulation}
+#csvHoja{position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.6);display:flex;align-items:flex-end}
+#csvHoja>div{background:#1b2027;color:#fff;width:100%;padding:18px 16px calc(18px + env(safe-area-inset-bottom));border-top:1px solid #3a4350}
+#csvHoja .row{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+#csvHoja button{flex:1 1 45%}
 nav{display:flex;border-bottom:1px solid var(--line);background:var(--card);margin-top:4px}
 nav button{flex:1;border:0;border-bottom:3px solid transparent;background:none;color:var(--muted);padding:12px 4px}
 nav button.on{color:var(--ink);border-bottom-color:var(--acc)}
@@ -427,6 +432,34 @@ nav button.on svg{stroke:var(--cel)}
   <div id="hListaRec" class="hide"></div>
 </section>
 <section id="vAju" class="hide"><div class="secTit">Ajustes</div>
+  <div class="card">
+    <div class="lbl">La app</div>
+    <div class="sub">IndoorIRT · versión <span id="ajuVer"></span></div>
+    <div class="row">
+    <button id="btnUpd">Actualizar app</button>
+      <button id="btnGuia">Ver primeros pasos</button>
+      <button id="ajuDemo">Probar sin ergo (demo)</button>
+    </div>
+    <div class="note">«Actualizar app» baja la última versión. «Probar sin ergo» simula una remada para ver cómo funciona, sin PM5.</div>
+  </div>
+  <div class="card">
+    <div class="row" style="margin-top:0">
+      <div><span class="lbl">WhatsApp para el resumen</span><input id="wa" placeholder="5492614123456" inputmode="tel"></div>
+    </div>
+    <div class="note">Código de país, sin el 0 ni el 15. Argentina celular: 549 + característica + número (ej. 549 261 4123456).</div>
+    <label class="row" style="align-items:center;gap:10px"><input type="checkbox" id="autoProg" style="width:auto"> <span>Programar la distancia en el PM5 al conectar</span></label>
+    <label class="row" style="align-items:center;gap:10px"><input type="checkbox" id="autoDl" style="width:auto"> <span>Guardar fotos y videos en el teléfono al terminar (carpeta Descargas: se ven en la galería, álbum «Download»)</span></label>
+  </div>
+  <div class="card">
+    <div class="row" style="margin-top:0">
+      <div><span class="lbl">Nuevo remero/a</span><input id="nuevoNombre" placeholder="Nombre"></div>
+      <div style="flex:0"><button id="btnAgregar">Agregar</button></div>
+    </div>
+    <div class="row">
+      <button id="btnBorrar">Borrar remero/a</button>
+      <button id="btnQuitarLogo">Quitar logo</button>
+    </div>
+  </div>
   <div class="card" id="c2Card">
     <div class="lbl">Logbook de Concept2</div>
     <div class="sub" id="c2Est">Sin conectar</div>
@@ -542,7 +575,6 @@ nav button.on svg{stroke:var(--cel)}
 
   <div class="row" style="margin-top:14px">
     <button id="btnDemo">Probar sin ergo (demo ×10)</button>
-    <button id="btnUpd">Actualizar app</button>
     <button id="btnReset">Reiniciar</button>
   </div>
 </section>
@@ -634,27 +666,8 @@ nav button.on svg{stroke:var(--cel)}
     <div class="note">Cada casilla es el ritmo por 500 m de ese tramo. Mismo formato: 152 = 1:52 · 152,5 = 1:52,5. El anterior es opcional.</div>
   </div>
 
-  <div class="card">
-    <div class="row" style="margin-top:0">
-      <div><span class="lbl">WhatsApp para el resumen</span><input id="wa" placeholder="5492614123456" inputmode="tel"></div>
-    </div>
-    <div class="note">Código de país, sin el 0 ni el 15. Argentina celular: 549 + característica + número (ej. 549 261 4123456).</div>
-    <label class="row" style="align-items:center;gap:10px"><input type="checkbox" id="autoProg" style="width:auto"> <span>Programar la distancia en el PM5 al conectar</span></label>
-    <label class="row" style="align-items:center;gap:10px"><input type="checkbox" id="autoDl" style="width:auto"> <span>Guardar fotos y videos en el teléfono al terminar (carpeta Descargas: se ven en la galería, álbum «Download»)</span></label>
-  </div>
 
-  <div class="card">
-    <div class="row" style="margin-top:0">
-      <div><span class="lbl">Nuevo remero/a</span><input id="nuevoNombre" placeholder="Nombre"></div>
-      <div style="flex:0"><button id="btnAgregar">Agregar</button></div>
-    </div>
-    <div class="row">
-      <button id="btnBorrar">Borrar remero/a</button>
-      <button id="btnQuitarLogo">Quitar logo</button>
-    </div>
-  </div>
 
-  <div class="row"><button id="btnGuia">Ver primeros pasos</button></div>
   <div class="note">
     Uso: elegí remero/a y distancia, tocá <b>Conectar PM5</b> y elegí el monitor de la lista.
     ErgData tiene que estar cerrado: el PM5 acepta una sola app a la vez.
@@ -733,7 +746,7 @@ nav button.on svg{stroke:var(--cel)}
 
 <script>
 'use strict';
-const APP_V = 70;
+const APP_V = 72;
 const KEY = 'ergoVivo.v2', KEYH = 'ergoVivo.hist';
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -1706,11 +1719,39 @@ function ivCsv(s, S, P){
   return c;
 }
 async function bajarTexto(txt, nombre){
-  const blob = new Blob(['\ufeff' + txt], { type:'text/csv' });
-  if (typeof esIOS === 'function' && esIOS() && navigator.canShare) {
-    try { const file = new File([blob], nombre, { type:'text/csv' }); if (navigator.canShare({ files:[file] })) { await navigator.share({ files:[file], title:nombre }); return; } } catch(e){ if (e && e.name === 'AbortError') return; }
+  const blob = new Blob(['﻿' + txt], { type:'text/csv' });
+  if (typeof esIOS === 'function' && esIOS()) {
+    const file = new File([blob], nombre, { type:'text/csv' });
+    if (navigator.canShare && navigator.share) {
+      try { if (navigator.canShare({ files:[file] })) { await navigator.share({ files:[file], title:nombre }); return; } } catch(e){ if (e && e.name === 'AbortError') return; }
+    }
+    hojaCsv(txt, file);   // en iPhone, si el menú no se abrió solo, se ofrece de nuevo con un toque
+    return;
   }
   bajar({ blob, name:nombre });
+}
+function hojaCsv(txt, file){
+  const v = document.getElementById('csvHoja'); if (v) v.remove();
+  const h = document.createElement('div'); h.id = 'csvHoja';
+  const puedeCompartir = !!(navigator.share && (!navigator.canShare || navigator.canShare({ files:[file] })));
+  h.innerHTML = `<div><b>${esc(file.name)}</b><div class="sub" style="margin-top:4px">Elegí cómo mandarlo.</div><div class="row">
+    ${puedeCompartir ? '<button class="pri" data-h="sh">Compartir archivo</button>' : ''}
+    ${navigator.share ? '<button data-h="tx">Compartir como texto</button>' : ''}
+    <button data-h="cp">Copiar</button><button data-h="ab">Abrir</button><button data-h="x">Cerrar</button></div>
+    <div class="sub" id="csvHojaMsg" style="margin-top:8px"></div></div>`;
+  document.body.appendChild(h);
+  const msg = t => { h.querySelector('#csvHojaMsg').textContent = t; };
+  h.addEventListener('click', async e => {
+    if (e.target === h) { h.remove(); return; }
+    const k = e.target.dataset && e.target.dataset.h; if (!k) return;
+    try {
+      if (k === 'x') h.remove();
+      else if (k === 'sh') { await navigator.share({ files:[file], title:file.name }); h.remove(); }
+      else if (k === 'tx') { await navigator.share({ title:file.name, text:txt }); h.remove(); }
+      else if (k === 'cp') { await navigator.clipboard.writeText(txt); msg('Copiado. Pegalo en WhatsApp, Notas o Mail.'); }
+      else if (k === 'ab') { const u = URL.createObjectURL(file); const w = window.open(u, '_blank'); if (!w) location.href = u; }
+    } catch(err) { if (!err || err.name !== 'AbortError') msg('No se pudo (' + (err && (err.name || err.message)) + '). Probá otra opción y mandame captura.'); }
+  });
 }
 $('btnCsv').onclick = () => { if (REC) bajarTexto(csvDe(REC, R.samples, R.pal), `ergo_${REC.nombre}_${REC.dist}_${REC.fecha.slice(0,10)}.csv`); };
 function usarComoAnterior(rec){
@@ -3352,6 +3393,8 @@ $('gCamBtn').onclick = async () => {
 };
 $('gBtBtn').onclick = async () => { await conectar(); renderGuia(); };
 $('gHrBtn').onclick = async () => { await hrConectar(false); renderGuia(); };
+try { $('ajuVer').textContent = APP_V; } catch(e){}
+$('ajuDemo').onclick = () => { tab('vivo'); if (!R.running) $('btnDemo').click(); };
 $('gCerrar').onclick = () => { CFG.guiaVista = true; save(); renderGuia(); };
 $('btnGuia').onclick = () => { CFG.guiaVista = false; save(); tab('vivo'); renderGuia(); window.scrollTo(0, 0); };
 
@@ -3387,7 +3430,7 @@ $('ivSetup').after($('ivCamSlot'));   // en Series, la cámara va debajo de las 
   const A = $('vAju');
   const c = document.createElement('div'); c.className = 'card'; c.appendChild($('perfil').closest('.row')); A.appendChild(c);
   A.appendChild($('wa').closest('.card')); A.appendChild($('nuevoNombre').closest('.card')); A.appendChild($('c2Card'));
-  const g = $('btnGuia').closest('.row'), nt = g.nextElementSibling; A.appendChild(g); if (nt && nt.classList.contains('note')) A.appendChild(nt);
+  A.querySelector('.secTit').after($('ajuVer').closest('.card'));   // «La app» (actualizar, primeros pasos, demo) arriba de todo
 })();
 
 
