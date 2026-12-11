@@ -25,6 +25,7 @@ button.pri{background:var(--acc);border-color:var(--acc);color:#fff}
 button.sec{background:#fff;color:var(--navy);border-color:var(--navy);padding:9px 10px}
 button.chip{padding:6px 10px;font-size:14px;font-weight:500}
 button:disabled{opacity:.45}
+.sinobj #tbPlan td:nth-child(2) input{visibility:hidden}.sinobj #tbPlan td:nth-child(3),.sinobj #totPlan,.sinobj #tbPlan~thead th:nth-child(2),#vPlan.sinobj thead th:nth-child(2),#vPlan.sinobj thead th:nth-child(3){color:transparent}
 button{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:manipulation}
 #csvHoja{position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.6);display:flex;align-items:flex-end}
 #csvHoja>div{background:#1b2027;color:#fff;width:100%;padding:18px 16px calc(18px + env(safe-area-inset-bottom));border-top:1px solid #3a4350}
@@ -649,12 +650,13 @@ nav button.on svg{stroke:var(--cel)}
   </div>
 
   <div class="card">
-    <span class="lbl" id="objLbl">Tiempo objetivo total</span>
+    <label class="row" style="align-items:center;gap:10px;margin-top:0"><input type="checkbox" id="usaObj" style="width:auto"> <span><b>Remar con objetivo</b> · si lo apagás, la app solo registra (sin plan ni comparación)</span></label>
+    <div id="objBox"><span class="lbl" id="objLbl">Tiempo objetivo total</span>
     <div class="row" style="margin-top:4px">
       <div><input id="objetivo" inputmode="decimal" placeholder="ej. 313 = 3:13"></div>
       <div style="flex:0"><button id="btnParejo">Repartir parejo</button></div>
     </div>
-    <div class="prev" id="objPrev">Escribí 313 para 3:13 · 728,4 para 7:28,4 · también vale 3:13 o 3 13</div>
+    <div class="prev" id="objPrev">Escribí 313 para 3:13 · 728,4 para 7:28,4 · también vale 3:13 o 3 13</div></div>
   </div>
 
   <div class="card">
@@ -746,7 +748,7 @@ nav button.on svg{stroke:var(--cel)}
 
 <script>
 'use strict';
-const APP_V = 72;
+const APP_V = 74;
 const KEY = 'ergoVivo.v2', KEYH = 'ergoVivo.hist';
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -875,10 +877,10 @@ function textoDe(rec){
   let t = `*${rec.nombre} · ${tituloDe(rec)}* · ${fecha}\n`;
   if (incompleta(rec)) t += `*Incompleta: ${mfmt(rec.distReal)} m en ${fmt(rec.tiempo)}*\n`;
   else t += (esT(rec) ? `*Metros: ${mfmt(rec.distReal)}*` : `*Tiempo: ${fmt(rec.tiempo)}*`) + ` (media ${fmt(rec.tiempo / Math.max(1, rec.distReal) * 500)}/500)\n`;
-  t += `Objetivo ${res(tr, pt)} → ${difRes(tr, val, pt)}\n`;
+  if (!rec.sinObj) t += `Objetivo ${res(tr, pt)} → ${difRes(tr, val, pt)}\n`;
   if (rec.ant && rec.ant.length && rec.ant.every(v => v)) { const at = cumDe(rec.ant, tr, rec.dist); t += `Anterior ${res(tr, at)} → ${difRes(tr, val, at)}\n`; }
-  t += `\nParciales (ritmo real / plan · pasa por):\n`;
-  tr.forEach((x, k) => { t += `${eje(tr, x.b)}: ${fmt(ritmoTramo(rec.cross, k, tr))} / ${fmt(rec.plan[k])} · ${res(tr, rec.cross[k])}\n`; });
+  t += rec.sinObj ? `\nParciales (ritmo · pasa por):\n` : `\nParciales (ritmo real / plan · pasa por):\n`;
+  tr.forEach((x, k) => { t += `${eje(tr, x.b)}: ${fmt(ritmoTramo(rec.cross, k, tr))}${rec.sinObj ? '' : ' / ' + fmt(rec.plan[k])} · ${res(tr, rec.cross[k])}\n`; });
   t += `\ns/m medio ${rec.spm ?? '–'} · drag ${rec.drag ?? '–'}`;
   if (rec.wAvg) t += ` · ${rec.wAvg} W`;
   if (rec.cal) t += ` · ${rec.cal} cal`;
@@ -931,12 +933,14 @@ function renderPlan(){
   $('modo').value = mk;
   $('distLbl').textContent = T ? 'Duración (ej. 2000 = 20:00)' : 'Distancia (metros)';
   $('dist').value = T ? fmt(P.dist, 0) : P.dist;
-  const ops = SPLITS[mk].includes(P.split) ? SPLITS[mk] : [...SPLITS[mk], P.split];
-  $('split').innerHTML = ops.map(v => `<option value="${v}">${T ? fmt(v, 0) : mfmt(v) + ' m'}</option>`).join(''); $('split').value = P.split;
+  const minS = T ? 20 : 100, partes = [2, 3, 4, 5, 6, 8, 10].map(n => P.dist / n).filter(v => v >= minS && Number.isInteger(v));
+  const ops = [...new Set([...SPLITS[mk].filter(v => v <= P.dist), ...partes, P.split])].sort((a, b) => a - b);
+  $('split').innerHTML = ops.map(v => { const n = Math.round(P.dist / v); return `<option value="${v}">${T ? fmt(v, 0) : mfmt(v) + ' m'}${n >= 2 && n <= 10 && Math.abs(P.dist / v - n) < 1e-9 ? ` · ${n} partes` : ''}</option>`; }).join(''); $('split').value = P.split;
   $('chips').innerHTML = CHIPS[mk].map(c => `<button class="chip" data-d="${c}">${T ? fmt(c, 0) : mfmt(c)}</button>`).join('');
   $('objLbl').textContent = T ? 'Metros objetivo' : 'Tiempo objetivo total';
   $('objetivo').placeholder = T ? 'ej. 5200' : 'ej. 313 = 3:13';
   if (!$('objetivo').value.trim()) $('objPrev').textContent = HINT_OBJ[mk];
+  $('usaObj').checked = !P.sinObj; $('objBox').classList.toggle('hide', !!P.sinObj); $('vPlan').classList.toggle('sinobj', !!P.sinObj);
   let h = '';
   tr.forEach((x, i) => {
     h += `<tr><td>${eje(tr, x.b)}</td>
@@ -998,6 +1002,7 @@ function repartir(){
   $('objetivo').value = ''; $('objetivo').oninput(); aviso(''); save(); renderPlan(); renderVivo();
 }
 $('btnParejo').onclick = repartir;
+$('usaObj').onchange = e => { prof().sinObj = !e.target.checked; save(); renderPlan(); renderVivo(); };
 $('objetivo').onkeydown = e => { if (e.key === 'Enter') repartir(); };
 $('wa').onchange = e => { CFG.wa = e.target.value.replace(/\D/g, ''); e.target.value = CFG.wa; save(); };
 $('autoProg').onchange = e => { CFG.autoProg = e.target.checked; save(); };
@@ -1241,13 +1246,13 @@ async function armarHoja(rec){
   const pt = cumDe(rec.plan, tr, rec.dist);
   g.fillStyle = color(); g.font = '700 64px Roboto, system-ui, sans-serif'; g.fillText(res(tr, resultado(rec)), pad, 210);
   g.fillStyle = '#6b6f7a'; g.font = '400 26px Roboto, system-ui, sans-serif';
-  g.fillText(incompleta(rec) ? `incompleta: ${mfmt(rec.distReal)} m en ${fmt(rec.tiempo)}` : `objetivo ${res(tr, pt)} (${difRes(tr, resultado(rec), pt)})`, pad + 360, 200);
+  g.fillText(incompleta(rec) ? `incompleta: ${mfmt(rec.distReal)} m en ${fmt(rec.tiempo)}` : (rec.sinObj ? `media ${fmt(rec.tiempo / Math.max(1, rec.distReal) * 500)}/500` : `objetivo ${res(tr, pt)} (${difRes(tr, resultado(rec), pt)})`), pad + 360, 200);
   let y = 260; g.font = '600 24px Roboto, system-ui, sans-serif';
   [esT(tr) ? 'Tiempo' : 'Metros','Plan /500','Real /500','Pasa por'].forEach((t, i) => g.fillText(t, pad + i*240, y)); y += 6;
   g.font = '400 28px Roboto, system-ui, sans-serif';
   filasT.forEach(k => {
     y += 40;
-    g.fillStyle = '#1b1f2a'; [eje(tr, tr[k].b), fmt(rec.plan[k]), fmt(ritmoTramo(rec.cross, k, tr))].forEach((t, i) => g.fillText(t, pad + i*240, y));
+    g.fillStyle = '#1b1f2a'; [eje(tr, tr[k].b), rec.sinObj ? '–' : fmt(rec.plan[k]), fmt(ritmoTramo(rec.cross, k, tr))].forEach((t, i) => g.fillText(t, pad + i*240, y));
     g.fillStyle = color(); g.fillText(res(tr, rec.cross[k]), pad + 720, y);
   });
   y = y0;
@@ -1318,7 +1323,7 @@ function ingestStroke(dl, dt, rec, peakLb, count){
   if ((R.running || ivOn) && count) {   // se guarda cada palada: drive, recobro, fuerza pico (la curva llega aparte)
     const u = R.pal[R.pal.length - 1];
     if (!u || u.n !== count) R.pal.push({ n:count, t:R.t, d:R.d, dl:dl > 0 ? dl : null, dt:dt > 0 ? dt : null, rc:rec > 0 ? rec : null, pk:peakLb > 0 ? peakLb : null, spm:R.spm, w:null, fc:null,
-      p:R.pace, hr:R.hr, dg:R.drag, ms:Date.now(), k:ivOn ? IV.k + 1 : null, fase:ivOn ? IV.estado : null });
+      p:R.pace, hr:R.hr, dg:R.drag, ms:Date.now(), k:ivOn ? (IV.estado === 'descanso' ? IV.k : IV.k + 1) : null, fase:ivOn ? IV.estado : null });
   }
 }
 function ingestStroke2(w, calh, count){ if (w) { R.sw = w; R.w = w; } if (calh) R.calh = calh; if (count) R.strokes = count;
@@ -1407,7 +1412,7 @@ function renderVivo(){
   $('band').style.background = col;
   $('bNombre').textContent = CFG.activo;
   const at = antTotal();
-  $('bObj').textContent = 'Objetivo ' + res(tr, planTotal()) + (at ? ' · anterior ' + res(tr, at) : '');
+  $('bObj').textContent = (P.sinObj ? 'Sin objetivo' : 'Objetivo ' + res(tr, planTotal())) + (at ? ' · anterior ' + res(tr, at) : '');
   $('titulo').textContent = `IndoorIRT · ${tituloDe(P)}`;
   $('lgPlan').style.borderColor = col; $('lgTr').style.borderColor = col;
   document.querySelectorAll('.ejeH').forEach(e => e.textContent = T ? 'Tiempo' : 'Metros');
@@ -1415,6 +1420,7 @@ function renderVivo(){
   const A = T ? R.t : R.d;
   let i = tr.findIndex(x => A < x.b); if (i < 0) i = n - 1;
   if (R.tarde) { $('delta').textContent = '–'; $('delta').className = 'delta'; $('deltaTxt').textContent = 'la remada ya había empezado: esperá la próxima'; }
+  else if (P.sinObj) { $('delta').textContent = '–'; $('delta').className = 'delta'; $('deltaTxt').textContent = 'sin objetivo'; }
   else if (R.d > 5) {
     const el = $('delta'); let ok;
     if (T) { const dm = R.d - planCum(Math.min(R.t, target)); ok = dm >= 0;
@@ -1425,7 +1431,7 @@ function renderVivo(){
   } else { $('delta').textContent = '–'; $('delta').className = 'delta'; $('deltaTxt').textContent = 'esperando que empiece'; }
   $('pace').textContent = enUnidad(R.finished ? R.t / Math.max(1, R.d) * 500 : R.pace);
   $('paceLbl').textContent = UNI_LBL[CFG.unidad || 'ritmo'] + ' · tocá para cambiar';
-  $('planPace').textContent = R.finished ? 'media final' : `plan ${enUnidad(P.plan[i])} · hasta ${eje(tr, tr[i].b)}${T ? '' : ' m'}`;
+  $('planPace').textContent = R.finished ? 'media final' : (P.sinObj ? `parcial hasta ${eje(tr, tr[i].b)}${T ? '' : ' m'}` : `plan ${enUnidad(P.plan[i])} · hasta ${eje(tr, tr[i].b)}${T ? '' : ' m'}`);
 
   $('sT').textContent = fmt(R.t);
   $('sD').textContent = mfmt(Math.floor(R.d));
@@ -1450,8 +1456,9 @@ function renderVivo(){
     let real = null, cls = '', pasa = '–', dif = null;
     if (k < R.cross.length) { real = ritmoTramo(R.cross, k, tr); dif = real - P.plan[k]; pasa = res(tr, R.cross[k]); }
     else if (k === R.cross.length && R.running) { real = parcialActual(tr, k); if (real) { dif = real - P.plan[k]; cls = 'cur'; } }
-    const pd = k < R.cross.length ? ` <span style="font-size:12px;color:${bien(tr, R.cross[k], cumP) ? 'var(--ok)' : 'var(--bad)'}">${difRes(tr, R.cross[k], cumP).replace(/ [sm]$/, '')}</span>` : '';
-    h += `<tr><td>${eje(tr, x.b)}</td><td>${fmt(P.plan[k])}</td><td class="${cls}">${fmt(real)}</td>
+    if (P.sinObj) dif = null;
+    const pd = !P.sinObj && k < R.cross.length ? ` <span style="font-size:12px;color:${bien(tr, R.cross[k], cumP) ? 'var(--ok)' : 'var(--bad)'}">${difRes(tr, R.cross[k], cumP).replace(/ [sm]$/, '')}</span>` : '';
+    h += `<tr><td>${eje(tr, x.b)}</td><td>${P.sinObj ? '–' : fmt(P.plan[k])}</td><td class="${cls}">${fmt(real)}</td>
       <td class="${dif==null||Math.abs(dif)<0.05?'':(dif<0?'ok':'bad')}">${fmtDif(dif)}</td>
       <td class="pp">${pasa}${pd}</td><td style="color:var(--muted)">${P.ant[k] ? fmt(P.ant[k]) : '–'}</td></tr>`;
   });
@@ -1622,8 +1629,8 @@ function dibujaChart(box = $('chart'), H = 240, fs = 11){
     s += `<path d="${dp}" fill="none" stroke="${col}" stroke-opacity=".45" stroke-width="1.2"/>`;
   }
   if (P.ant.some(v => v)) s += `<path d="${escalones(P.ant)}" fill="none" stroke="#8a8f99" stroke-width="2" stroke-dasharray="6 5"/>`;
-  s += `<path d="${escalones(P.plan)}" fill="none" stroke="${col}" stroke-width="3"/>`;
-  if (P.plan.some(v => !dentro(v))) s += `<text x="${W-m.r}" y="${m.t-3}" text-anchor="end" fill="${col}">plan ${fmt(P.plan[Math.min(R.cross.length, n-1)])} fuera de escala</text>`;
+  if (!P.sinObj) s += `<path d="${escalones(P.plan)}" fill="none" stroke="${col}" stroke-width="3"/>`;
+  if (!P.sinObj && P.plan.some(v => !dentro(v))) s += `<text x="${W-m.r}" y="${m.t-3}" text-anchor="end" fill="${col}">plan ${fmt(P.plan[Math.min(R.cross.length, n-1)])} fuera de escala</text>`;
   const rl = R.cross.map((c, k) => ritmoTramo(R.cross, k, tr));
   if (rl.length) {
     s += `<path d="${escalones(rl)}" fill="none" stroke="#ffffff" stroke-width="3.5"/>`;
@@ -1639,7 +1646,7 @@ window.addEventListener('resize', () => schedule());
 function terminar(){
   if (!(R.t > 0) || R.cross.some(c => !(c > 0))) { R.finished = false; R.running = false; R.tarde = true; aviso('Se descartó una lectura inválida del PM5 (tiempo en cero o negativo).'); return; }
   const P = prof(), spm = R.samples.filter(q => q.spm).map(q => q.spm);
-  REC = { id:Date.now().toString(36), fecha:new Date().toISOString(), nombre:CFG.activo, modo:P.modo === 'tiempo' ? 'tiempo' : 'dist', dist:P.dist, split:P.split,
+  REC = { id:Date.now().toString(36), fecha:new Date().toISOString(), nombre:CFG.activo, sinObj:!!P.sinObj, modo:P.modo === 'tiempo' ? 'tiempo' : 'dist', dist:P.dist, split:P.split,
     tiempo:Math.round(R.t*10)/10, distReal:Math.round(R.d), cross:R.cross.map(v => Math.round(v*10)/10),
     plan:P.plan.slice(), ant:P.ant.slice(), drag:R.drag, spm:spm.length ? Math.round(spm.reduce((a, b) => a + b, 0) / spm.length) : null,
     fotos:0, video:false, collage:false };
@@ -1656,7 +1663,7 @@ function terminar(){
   const tr = TR(), pt = planTotal(), at = antTotal(), val = resultado(REC), inc = incompleta(REC);
   $('fin').classList.remove('hide');
   $('finT').textContent = res(tr, val);
-  let txt = inc ? `Incompleta: el PM5 terminó en ${mfmt(REC.distReal)} m · ${fmt(REC.tiempo)}` : `${difRes(tr, val, pt)} vs objetivo ${res(tr, pt)}`;
+  let txt = inc ? `Incompleta: el PM5 terminó en ${mfmt(REC.distReal)} m · ${fmt(REC.tiempo)}` : (REC.sinObj ? `media ${fmt(REC.tiempo / Math.max(1, REC.distReal) * 500)}/500` : `${difRes(tr, val, pt)} vs objetivo ${res(tr, pt)}`);
   if (at && !inc) txt += ` · ${difRes(tr, val, at)} vs anterior ${res(tr, at)}`;
   if (esPB) txt += ' · MEJOR MARCA';
   $('finTxt').textContent = txt;
@@ -1670,8 +1677,8 @@ $('btnShare1').onclick = () => { if (REC) compartir(EV.sheet && EV.sheet.blob, E
 const palGuardar = P => P.map(q => [q.n, q.t, q.d, q.dl, q.dt, q.rc, q.pk, q.spm, q.w, q.fc, q.p, q.hr, q.dg, q.ms, q.k, q.fase]);
 const palDe = a => a ? a.map(x => ({ n:x[0], t:x[1], d:x[2], dl:x[3], dt:x[4], rc:x[5], pk:x[6], spm:x[7], w:x[8], fc:x[9], p:x[10], hr:x[11], dg:x[12], ms:x[13], k:x[14], fase:x[15] })) : null;
 function muestrasGuardar(S){ const paso = Math.max(1, Math.ceil(S.length / 4000)), r1 = v => v == null ? null : Math.round(v * 10) / 10;
-  return S.filter((q, j) => j % paso === 0).map(q => [r1(q.t), r1(q.d), r1(q.p), q.spm, q.w, q.hr, q.ms || null]); }
-const muestrasDe = a => a ? a.map(x => ({ t:x[0], d:x[1], p:x[2], spm:x[3], w:x[4], hr:x[5], ms:x[6] })) : null;
+  return S.filter((q, j) => j % paso === 0).map(q => [r1(q.t), r1(q.d), r1(q.p), q.spm, q.w, q.hr, q.ms || null, q.k ?? null, q.fase ?? null]); }
+const muestrasDe = a => a ? a.map(x => ({ t:x[0], d:x[1], p:x[2], spm:x[3], w:x[4], hr:x[5], ms:x[6], k:x[7], fase:x[8] })) : null;
 const PM5INFO = { serie:null };
 function isoLocal(ms){ const d = new Date(ms), z = n => String(n).padStart(2, '0'), o = -d.getTimezoneOffset(), s = o >= 0 ? '+' : '-';
   return `${d.getFullYear()}-${z(d.getMonth()+1)}-${z(d.getDate())}T${z(d.getHours())}:${z(d.getMinutes())}:${z(d.getSeconds())}${s}${z(Math.floor(Math.abs(o) / 60))}:${z(Math.abs(o) % 60)}`; }
@@ -1703,10 +1710,50 @@ const dragProm = (P, alt) => { const v = (P || []).map(q => q.dg).filter(x => x)
 function csvDe(rec, samples, pal){
   const tr = tramosDe(rec.dist, rec.split, rec.modo), f = v => csvNum(v), T = esT(rec), fin = new Date(rec.fecha).getTime(), ini = rec.inicio || fin - Math.round(rec.tiempo * 1000);
   let c = `IndoorIRT;v${APP_V}\nRemero/a;${rec.nombre}\nInicio;${isoLocal(ini)}\nFin;${isoLocal(fin)}\nTipo;${T ? 'Tiempo fijo' : 'Distancia fija'}\n${T ? 'Duración' : 'Distancia'};${T ? fmt(rec.dist, 0) : rec.dist}\nTiempo;${fmt(rec.tiempo)}\nMetros;${rec.distReal}\nRitmo medio /500;${fmt(rec.tiempo / Math.max(1, rec.distReal) * 500)}\ns/m medio;${rec.spm ?? ''}\nVatios medios;${rec.wAvg ?? ''}\nFC media / máxima;${rec.hrAvg ?? ''} / ${rec.hrMax ?? ''}\nCalorías;${rec.cal ?? ''}\nPaladas;${rec.strokes ?? ''}\nDrag factor promedio;${dragProm(pal, rec.drag)}\nPM5 (número de serie);${rec.pm5 || ''}\nCódigo de verificación del PM5;no disponible por Bluetooth (verlo en el monitor)\n\nPARCIALES\nMetros;Plan /500;Real /500;Dif;Pasa por\n`;
-  tr.forEach((x, k) => { const r = ritmoTramo(rec.cross, k, tr); c += `${x.b};${fmt(rec.plan[k])};${fmt(r)};${f(r != null ? r - rec.plan[k] : null)};${res(tr, rec.cross[k])}\n`; });
+  tr.forEach((x, k) => { const r = ritmoTramo(rec.cross, k, tr); c += `${x.b};${rec.sinObj ? '' : fmt(rec.plan[k])};${fmt(r)};${rec.sinObj ? '' : f(r != null ? r - rec.plan[k] : null)};${res(tr, rec.cross[k])}\n`; });
   if (samples && samples.length > 1) c += '\nPOR SEGUNDO\n' + porSegundo(samples, false);
   if (pal && pal.length) c += '\nPOR PALADA\n' + porPalada(pal);
   return c;
+}
+// ---- formato ErgZone: dos archivos (por segundo y curva de fuerza por palada), coma y punto decimal ----
+function ergZone(S, P, ini, real){
+  const lb = 4.448, n2 = v => v == null || !isFinite(v) ? '' : String(Math.round(v * 100) / 100), n1 = v => v == null || !isFinite(v) ? '' : String(Math.round(v * 10) / 10);
+  const T = q => real ? (q.ms - ini) / 1000 : q.t;   // segundos desde el inicio
+  P = (P || []).slice(); S = (S || []).slice();
+  // datos de cada palada: número dentro del intervalo, metros por palada, fuerza media y pico en N
+  const cnt = {}; let dAnt = null;
+  const PP = P.map(q => { const k = q.k || 1; cnt[k] = (cnt[k] || 0) + 1; const sd = dAnt != null && q.d >= dAnt ? q.d - dAnt : null; dAnt = q.d;
+    const fm = q.fc && q.fc.length ? q.fc.reduce((a, b) => a + b, 0) / q.fc.length * lb : null;
+    return { ...q, k, rest:q.fase === 'descanso', sc:cnt[k], sd, fm, fp:q.pk != null ? q.pk * lb : (q.fc && q.fc.length ? Math.max(...q.fc) * lb : null), ts:T(q) }; });
+  // archivo 1: una fila por segundo, con los datos de la última palada
+  const c1 = ['interval_number,rest,timestamp,heart_rate,cadence,distance,power,pace,stroke_count,elapsed_ms,drive_length,drive_time,recovery_time,stroke_distance,avg_force,peak_force,drag_factor'];
+  if (S.length > 1) {
+    const t0 = Math.ceil(T(S[0])), t1 = Math.floor(T(S[S.length - 1])), uni = Math.round(ini / 1000);
+    let j = 0, jp = -1;
+    for (let sec = Math.max(0, t0); sec <= t1; sec++) {
+      while (j < S.length - 2 && T(S[j + 1]) <= sec) j++;
+      const a = S[j], b = S[j + 1], ta = T(a), tb = T(b), f = tb > ta ? Math.min(1, Math.max(0, (sec - ta) / (tb - ta))) : 0, q = f < 0.5 ? a : b;
+      while (jp < PP.length - 1 && PP[jp + 1].ts <= sec + 0.001) jp++;
+      const u = jp >= 0 ? PP[jp] : null, k = q.k || (u && u.k) || 1, rest = q.fase ? q.fase === 'descanso' : !!(u && u.rest);
+      const sc = u && u.k === k ? u.sc : (u ? 0 : '');
+      c1.push([k, rest ? 'yes' : 'no', uni + sec, q.hr ?? '', q.spm ?? '', n1(a.d + (b.d - a.d) * f), q.w ?? '', q.p ? n1(q.p) : '', sc,
+        u ? Math.round(u.ts * 1000) : '', u ? n2(u.dl) : '', u ? n2(u.dt) : '', u ? n2(u.rc) : '', u ? n2(u.sd) : '', u ? n2(u.fm) : '', u ? n2(u.fp) : '', u && u.dg != null ? u.dg : ''].join(','));
+    }
+  }
+  // archivo 2: una fila por palada con la curva completa en N
+  const c2 = ['interval_number,rest,elapsed_ms,force'];
+  PP.forEach(q => { if (q.fc && q.fc.length) c2.push(`${q.k},${q.rest ? 'yes' : 'no'},${Math.round(q.ts * 1000)},"${q.fc.map(v => n2(v * lb)).join(',')}"`); });
+  return [c1.join('\n') + '\n', c2.join('\n') + '\n'];
+}
+async function bajarErgZone(S, P, ini, real, base){
+  if (!P || !P.length) { aviso('Esta remada no tiene datos palada por palada (se guardan desde la v70 en adelante).'); return; }
+  const [a, b] = ergZone(S, P, ini, real), fe = new Date(ini).toISOString().slice(0, 10);
+  const files = [new File([a], `${base}_por_segundo_${fe}.csv`, { type:'text/csv' }), new File([b], `${base}_curva_de_fuerza_por_palada_${fe}.csv`, { type:'text/csv' })];
+  if (typeof esIOS === 'function' && esIOS() && navigator.share) {
+    try { if (!navigator.canShare || navigator.canShare({ files })) { await navigator.share({ files, title:base }); return; } } catch(e){ if (e && e.name === 'AbortError') return; }
+    hojaCsv(a, files[0]); return;   // si iOS no deja compartir los dos juntos, se ofrecen de a uno
+  }
+  files.forEach((f, i) => setTimeout(() => bajar({ blob:f, name:f.name }), i * 700));
 }
 // CSV de una sesión de series: estructura, resultados, por segundo y por palada
 function ivCsv(s, S, P){
@@ -1853,11 +1900,11 @@ function grafCarrera(rec, S){
   const panel = (y0, h, vals, lo, hi, inv) => v => y0 + (inv ? (Math.min(hi, Math.max(lo, v)) - lo) : (hi - Math.min(hi, Math.max(lo, v)))) / (hi - lo) * h;
   const ps = P.map(q => q[2]).sort((a, b) => a - b);
   let lo = ps[Math.floor(ps.length * .02)] - 2, hi = ps[Math.floor(ps.length * .98)] + 2;
-  rec.plan.forEach(v => { if (v) { lo = Math.min(lo, v - 1); hi = Math.max(hi, v + 1); } });
+  if (!rec.sinObj) rec.plan.forEach(v => { if (v) { lo = Math.min(lo, v - 1); hi = Math.max(hi, v + 1); } });
   const Yp = panel(8, 120, 0, lo, hi, true);
   let s = `<svg viewBox="0 0 ${W} 232" style="display:block;width:100%;margin-top:8px" font-family="Roboto,system-ui,sans-serif" font-size="10">`;
   [lo, (lo + hi) / 2, hi].forEach(v => { s += `<line x1="${m.l}" x2="${W-m.r}" y1="${Yp(v)}" y2="${Yp(v)}" stroke="#2b2b2b"/><text x="${m.l-4}" y="${Yp(v)+3}" text-anchor="end" fill="#9aa0a6">${fmt(v, 0)}</text>`; });
-  s += `<path d="${tr.map((x, k) => rec.plan[k] ? `M${X(x.a)},${Yp(rec.plan[k])}H${X(x.b)}` : '').join('')}" fill="none" stroke="#8a8f99" stroke-width="1.5" stroke-dasharray="5 4"/>`;
+  if (!rec.sinObj) s += `<path d="${tr.map((x, k) => rec.plan[k] ? `M${X(x.a)},${Yp(rec.plan[k])}H${X(x.b)}` : '').join('')}" fill="none" stroke="#8a8f99" stroke-width="1.5" stroke-dasharray="5 4"/>`;
   s += `<path d="${P.map((q, j) => (j ? 'L' : 'M') + X(ax(q)).toFixed(1) + ',' + Yp(q[2]).toFixed(1)).join('')}" fill="none" stroke="${color()}" stroke-width="1.6"/>`;
   s += `<text x="${m.l}" y="142" fill="#9aa0a6">ritmo /500 (línea) · plan (punteada)</text>`;
   const Q = S.filter(q => q[3] && q[1] > 15);
@@ -1886,10 +1933,10 @@ function renderHist(){
     const tr = tramosDe(r.dist, r.split, r.modo), pt = cumDe(r.plan, tr, r.dist), inc = incompleta(r);
     const fecha = new Date(r.fecha).toLocaleString('es-AR', { dateStyle:'short', timeStyle:'short', hour12:false });
     const sp = r.sp || [], pb = esMejor(r, H) && H.some(x => x.id !== r.id && x.nombre === r.nombre && x.dist === r.dist);
-    const filas = tr.map((x, k) => `<tr><td>${eje(tr, x.b)}</td><td>${fmt(r.plan[k])}</td><td>${fmt(ritmoTramo(r.cross, k, tr))}</td><td>${(sp[k] && sp[k].spm) ?? '–'}</td><td>${(sp[k] && sp[k].w) ?? '–'}</td><td class="pp">${res(tr, r.cross[k])}</td></tr>`).join('');
+    const filas = tr.map((x, k) => `<tr><td>${eje(tr, x.b)}</td><td>${r.sinObj ? '–' : fmt(r.plan[k])}</td><td>${fmt(ritmoTramo(r.cross, k, tr))}</td><td>${(sp[k] && sp[k].spm) ?? '–'}</td><td>${(sp[k] && sp[k].w) ?? '–'}</td><td class="pp">${res(tr, r.cross[k])}</td></tr>`).join('');
     return `<details class="h" data-id="${r.id}">
       <summary><span>${esc(r.nombre)} · ${tituloDe(r)}<br><small style="color:var(--muted)">${fecha}</small></span>
-        <span style="text-align:right"><b>${res(tr, resultado(r))}</b><br><small style="color:${inc || !bien(tr, resultado(r), pt) ? 'var(--bad)' : 'var(--ok)'}">${inc ? 'incompleta' : difRes(tr, resultado(r), pt) + ' vs obj.'}</small>${pb ? '<br><small style="color:var(--navy);font-weight:700">MEJOR MARCA</small>' : ''}</span></summary>
+        <span style="text-align:right"><b>${res(tr, resultado(r))}</b><br><small style="color:${inc || (!r.sinObj && !bien(tr, resultado(r), pt)) ? 'var(--bad)' : r.sinObj ? 'var(--muted)' : 'var(--ok)'}">${inc ? 'incompleta' : r.sinObj ? 'sin objetivo' : difRes(tr, resultado(r), pt) + ' vs obj.'}</small>${pb ? '<br><small style="color:var(--navy);font-weight:700">MEJOR MARCA</small>' : ''}</span></summary>
       <div class="in">
         <table><thead><tr><th>${esT(r) ? 'Tiempo' : 'Metros'}</th><th>Plan</th><th>Real</th><th>s/m</th><th>W</th><th>Pasa por</th></tr></thead><tbody>${filas}</tbody></table>
         <div class="note">s/m medio ${r.spm ?? '–'} · drag ${r.drag ?? '–'}${r.wAvg ? ` · ${r.wAvg} W` : ''}${r.cal ? ` · ${r.cal} cal` : ''}${r.strokes ? ` · ${r.strokes} paladas` : ''}${r.hrAvg ? ` · FC ${r.hrAvg}${r.hrMax ? '/' + r.hrMax : ''}` : ''}${r.pal ? ` · ${r.pal} paladas registradas` : ''}${r.fotos ? ` · ${r.fotos} fotos` : ''}</div>
@@ -1904,7 +1951,7 @@ function renderHist(){
         <div class="row">
           <button data-act="ant">Usar como anterior</button>
           <button data-act="lb">Logbook</button>
-          <button data-act="csv">CSV</button>
+          <button data-act="csv">CSV</button><button data-act="ez">CSV ErgZone</button>
           <button data-act="del">${borrarId === r.id ? '¿Borrar? Tocá de nuevo' : 'Borrar'}</button>
         </div>
       </div></details>`;
@@ -1939,6 +1986,8 @@ $('hLista').addEventListener('click', async e => {
   else if (act === 'share') { let b = null; if (r.collage) { try { b = await idb.get(r.id); } catch(e){} } compartir(b, `${r.fecha.slice(0,10)}_${r.nombre}_resumen.jpg`, textoDe(r)); }
   else if (act === 'ant') usarComoAnterior(r);
   else if (act === 'lb') { const box = e.target.closest('details').querySelector('.lbh'); box.innerHTML = box.innerHTML ? '' : panelLb(r); }
+  else if (act === 'ez') { (async () => { let S = null, Pl = null; try { S = muestrasDe(await idb.get(r.id + '_s')); } catch(e){} try { Pl = palDe(await idb.get(r.id + '_p')); } catch(e){}
+    const ini = r.inicio || new Date(r.fecha).getTime() - Math.round(r.tiempo * 1000); bajarErgZone(S, Pl, ini, false, `IndoorIRT_${r.nombre}`); })(); }
   else if (act === 'csv') { (async () => { let S = null; try { const a = await idb.get(r.id + '_s'); if (a && a.length) S = muestrasDe(a); } catch(e){} let Pl = null; try { Pl = palDe(await idb.get(r.id + '_p')); } catch(e){} bajarTexto(csvDe(r, S, Pl), `ergo_${r.nombre}_${r.dist}_${r.fecha.slice(0,10)}.csv`); })(); }   // con el detalle palada a palada si quedó guardado
   else if (act === 'del') {
     if (borrarId !== id) { borrarId = id; e.target.textContent = '¿Borrar? Tocá de nuevo'; setTimeout(() => { if (borrarId === id) { borrarId = null; e.target.textContent = 'Borrar'; } }, 4000); return; }
@@ -1950,7 +1999,7 @@ $('btnHCsv').onclick = () => {
   let c = 'Fecha;Remero/a;Distancia;Tiempo;Ritmo medio /500;Objetivo;Dif objetivo;s/m;Arrastre;Parciales (pasa por)\n';
   H.forEach(r => {
     const tr = tramosDe(r.dist, r.split, r.modo), pt = cumDe(r.plan, tr, r.dist);
-    c += `${new Date(r.fecha).toLocaleString('es-AR')};${r.nombre};${incompleta(r) ? r.distReal + ' (incompleta)' : esT(r) ? r.distReal : r.dist};${fmt(r.tiempo)};${fmt(r.tiempo / Math.max(1, r.distReal) * 500)};${res(tr, pt)};${difRes(tr, resultado(r), pt)};${r.spm ?? ''};${r.drag ?? ''};${r.cross.map(v => res(tr, v)).join(' | ')}\n`;
+    c += `${new Date(r.fecha).toLocaleString('es-AR')};${r.nombre};${incompleta(r) ? r.distReal + ' (incompleta)' : esT(r) ? r.distReal : r.dist};${fmt(r.tiempo)};${fmt(r.tiempo / Math.max(1, r.distReal) * 500)};${r.sinObj ? '' : res(tr, pt)};${r.sinObj ? '' : difRes(tr, resultado(r), pt)};${r.spm ?? ''};${r.drag ?? ''};${r.cross.map(v => res(tr, v)).join(' | ')}\n`;
   });
   const IVH = ivLoadH();
   if (IVH.length) { c += '\nSERIES\nFecha;Series;Hechas;Ritmo medio /500\n'; IVH.forEach(s => { const ps = s.res.filter(x => x.pace && !x.parcial); c += `${new Date(s.fecha).toLocaleString('es-AR')};${ivResumen(s.rows)};${s.res.length};${ps.length ? fmt(ps.reduce((a, b) => a + b.pace, 0) / ps.length) : ''}\n`; }); }
@@ -2992,7 +3041,7 @@ function ivTick(t, d, ws, drag){
   const pt = IV.pt == null ? t : IV.pt, pd = IV.pd == null ? d : IV.pd;
   if (t + 1 < pt) { IV.t0 += t - pt; IV.d0 += d - pd; IV.dRef += d - pd; }   // el PM5 reinició su reloj: se acomodan las referencias
   IV.pt = t; IV.pd = d; R.t = t; R.d = d; R.lastT = t; R.lastD = d; R.wstate = ws;
-  if (IV.estado !== 'listo') R.samples.push({ t, d, p:R.pace, spm:R.spm, w:R.w, hr:R.hr, ms:Date.now() });
+  if (IV.estado !== 'listo') R.samples.push({ t, d, p:R.pace, spm:R.spm, w:R.w, hr:R.hr, ms:Date.now(), k:IV.estado === 'descanso' ? IV.k : IV.k + 1, fase:IV.estado });
   if (IV.estado === 'descanso' && IVC.enPM5) {   // el PM5 avisa cuándo está en descanso (estado 3) y cuándo arranca la serie siguiente
     if (ws === 3) IV.pmRest = true;
     else if (IV.pmRest) { IV.pmRest = false; IV.estado = 'arranque'; ivSonido(1000, 600); }
@@ -3216,7 +3265,7 @@ function ivRenderHist(){
     const f = new Date(s.fecha), ps = s.res.filter(x => x.pace && !x.parcial), medio = ps.length ? ps.reduce((a, b) => a + b.pace, 0) / ps.length : null;
     return `<div class="card" style="margin-top:8px"><div class="lbl">${f.toLocaleDateString('es-AR')} ${f.toLocaleTimeString('es-AR', { hour12:false, hour:'2-digit', minute:'2-digit' })}</div>
       <div class="sub">${esc(ivResumen(s.rows))}</div><div class="sub">${s.res.length} series hechas${medio ? ' · ritmo medio ' + fmt(medio) + '/500' : ''}</div>
-      <div class="row"><button class="sec" data-wa="${s.id}">WhatsApp</button><button class="sec" data-csv="${s.id}">CSV</button>${s.collage ? `<button class="sec" data-col="${s.id}">Collage</button>` : ''}<button class="sec" data-borra="${s.id}">Borrar</button></div></div>`;
+      <div class="row"><button class="sec" data-wa="${s.id}">WhatsApp</button><button class="sec" data-csv="${s.id}">CSV</button><button class="sec" data-ez="${s.id}">CSV ErgZone</button>${s.collage ? `<button class="sec" data-col="${s.id}">Collage</button>` : ''}<button class="sec" data-borra="${s.id}">Borrar</button></div></div>`;
   }).join('');
 }
 $('ivHist').addEventListener('click', e => {
@@ -3225,6 +3274,8 @@ $('ivHist').addEventListener('click', e => {
   if (b.dataset.wa) { const s = H.find(x => String(x.id) === b.dataset.wa); if (s) compartir(null, null, ivTexto(s)); }
   if (b.dataset.col) { const s = H.find(x => String(x.id) === b.dataset.col); if (s) idb.get('iv' + s.id).then(bl => compartir(bl, `${s.fecha.slice(0, 10)}_series.jpg`, ivTexto(s))).catch(() => compartir(null, null, ivTexto(s))); }
   if (b.dataset.csv) { const s = H.find(x => String(x.id) === b.dataset.csv); if (s) (async () => { let S = null, P = null; try { S = muestrasDe(await idb.get('ivs' + s.id)); } catch(e){} try { P = palDe(await idb.get('ivp' + s.id)); } catch(e){} bajarTexto(ivCsv(s, S, P), `series_${(s.nombre || CFG.activo)}_${s.fecha.slice(0, 10)}.csv`); })(); }
+  if (b.dataset.ez) { const s = H.find(x => String(x.id) === b.dataset.ez); if (s) (async () => { let S = null, P = null; try { S = muestrasDe(await idb.get('ivs' + s.id)); } catch(e){} try { P = palDe(await idb.get('ivp' + s.id)); } catch(e){}
+    const ini = S && S.length && S[0].ms ? S[0].ms : s.id; bajarErgZone(S, P, ini, true, `IndoorIRT_series_${s.nombre || CFG.activo}`); })(); }
   if (b.dataset.borra) { ivSaveH(H.filter(x => String(x.id) !== b.dataset.borra)); ['iv', 'ivs', 'ivp'].forEach(k => idb.del(k + b.dataset.borra).catch(() => {})); ivRenderHist(); }
 });
 
