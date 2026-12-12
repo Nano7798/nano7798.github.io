@@ -802,7 +802,7 @@ nav button.on svg{stroke:var(--cel)}
 
 <script>
 'use strict';
-const APP_V = 88;
+const APP_V = 89;
 const KEY = 'ergoVivo.v2', KEYH = 'ergoVivo.hist';
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -1203,8 +1203,85 @@ $('btnFlip').onclick = async () => { CAM.facing = CAM.facing === 'user' ? 'envir
 // formato de video: MP4 (H.264) primero, que se ve en WhatsApp, galería e iPhone; si no hay, WebM con la duración corregida
 const MIME_VIDEO = ['video/mp4;codecs=avc1.42E01E', 'video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm'];
 const mimeVideo = () => MIME_VIDEO.find(m => { try { return MediaRecorder.isTypeSupported(m); } catch(e){ return false; } }) || '';
+// Chrome graba MP4 «fragmentado» (pedazos de 1 s) y sin duración: WhatsApp y algunas galerías muestran o mandan solo una parte.
+// Se reescribe como MP4 común (una sola tabla de cuadros y la duración real). Si algo no cuadra, queda el original.
+async function mp4Progresivo(blob){
+  try {
+    const d = new Uint8Array(await blob.arrayBuffer()), dv = new DataView(d.buffer), tipo = s => String.fromCharCode(...d.subarray(s + 4, s + 8));
+    const cajas = (ini, fin) => { const r = []; let o = ini; while (o + 8 <= fin) { let sz = dv.getUint32(o), h = 8; if (sz === 1) { sz = Number(dv.getBigUint64(o + 8)); h = 16; } else if (sz === 0) sz = fin - o; if (sz < h || o + sz > fin) break; r.push({ t:tipo(o), o, h, sz, c:o + h, f:o + sz }); o += sz; } return r; };
+    const top = cajas(0, d.length), moov = top.find(b => b.t === 'moov'); if (!moov || !top.some(b => b.t === 'moof')) return blob;
+    const hijos = b => cajas(b.c, b.f), en = (b, ...ruta) => { let x = b; for (const t of ruta) { x = x && hijos(x).find(y => y.t === t); } return x; };
+    // valores por defecto de cada pista (trex) y escala de tiempo (mdhd)
+    const trex = {}; const mvex = en(moov, 'mvex'); if (mvex) hijos(mvex).filter(b => b.t === 'trex').forEach(b => { trex[dv.getUint32(b.c + 4)] = { dur:dv.getUint32(b.c + 12), size:dv.getUint32(b.c + 16), flags:dv.getUint32(b.c + 20) }; });
+    const traks = hijos(moov).filter(b => b.t === 'trak').map(b => { const tk = en(b, 'tkhd'), v = d[tk.c]; return { b, id:dv.getUint32(tk.c + (v ? 20 : 12)), m:[] }; });
+    if (!traks.length) return blob;
+    // cuadros de cada pedazo: duración, tamaño, si es cuadro clave, desfase de composición y dónde están los datos
+    top.filter(b => b.t === 'moof').forEach(mf => hijos(mf).filter(b => b.t === 'traf').forEach(tf => {
+      const th = en(tf, 'tfhd'), fl = dv.getUint32(th.c) & 0xffffff, id = dv.getUint32(th.c + 4), df = trex[id] || { dur:0, size:0, flags:0 }; let o = th.c + 8;
+      let base = mf.o; if (fl & 1) { base = Number(dv.getBigUint64(o)); o += 8; } if (fl & 2) o += 4;
+      const dDur = fl & 8 ? dv.getUint32((o += 4) - 4) : df.dur, dSize = fl & 0x10 ? dv.getUint32((o += 4) - 4) : df.size, dFl = fl & 0x20 ? dv.getUint32(o) : df.flags;
+      const tk = traks.find(x => x.id === id); if (!tk) return;
+      hijos(tf).filter(b => b.t === 'trun').forEach(tr => {
+        const ver = d[tr.c], f = dv.getUint32(tr.c) & 0xffffff, n = dv.getUint32(tr.c + 4); let p = tr.c + 8, pos = base, first = null;
+        if (f & 1) { pos = base + dv.getInt32(p); p += 4; } if (f & 4) { first = dv.getUint32(p); p += 4; }
+        for (let i = 0; i < n; i++) {
+          const dur = f & 0x100 ? dv.getUint32((p += 4) - 4) : dDur, size = f & 0x200 ? dv.getUint32((p += 4) - 4) : dSize;
+          const sf = f & 0x400 ? dv.getUint32((p += 4) - 4) : i === 0 && first != null ? first : dFl, cto = f & 0x800 ? (ver ? dv.getInt32((p += 4) - 4) : dv.getUint32((p += 4) - 4)) : 0;
+          if (pos + size > d.length) throw new Error('fuera');
+          tk.m.push({ dur, size, clave:!(sf & 0x10000), cto, pos }); pos += size;
+        }
+      });
+    }));
+    if (!traks.every(t => t.m.length)) return blob;
+    // armado del archivo nuevo
+    const u32 = v => [v >>> 24 & 255, v >>> 16 & 255, v >>> 8 & 255, v & 255], u64 = v => [...u32(Math.floor(v / 4294967296)), ...u32(v >>> 0)];
+    const caja = (t, ...partes) => { const cuerpo = partes.flatMap(x => x instanceof Uint8Array ? [x] : [Uint8Array.from(x)]), n = 8 + cuerpo.reduce((a, x) => a + x.length, 0), out = new Uint8Array(n); out.set(u32(n)); out.set([...t].map(c => c.charCodeAt(0)), 4); let o = 8; cuerpo.forEach(x => { out.set(x, o); o += x.length; }); return out; };
+    const full = (t, v, fl, ...partes) => caja(t, [v, ...u32(fl).slice(1)], ...partes);
+    const escalaMov = (() => { const mh = en(moov, 'mvhd'); return dv.getUint32(mh.c + (d[mh.c] ? 20 : 12)); })();
+    const datos = traks.map(t => t.m), totalDatos = datos.flat().reduce((a, s) => a + s.size, 0);
+    const ftyp = top.find(b => b.t === 'ftyp'), cabFtyp = ftyp ? d.slice(ftyp.o, ftyp.f) : caja('ftyp', [...'isom'].map(c => c.charCodeAt(0)), u32(512), [...'isomiso2avc1mp41'].map(c => c.charCodeAt(0)));
+    // duraciones de cada pista (en su escala) y de la película (en la escala de mvhd)
+    traks.forEach(t => { const md = en(t.b, 'mdia', 'mdhd'); t.esc = dv.getUint32(md.c + (d[md.c] ? 20 : 12)); t.dur = t.m.reduce((a, s) => a + s.dur, 0); });
+    const durMov = Math.max(...traks.map(t => t.dur / t.esc)) * escalaMov;
+    const ponDur = (b, campo32, campo64, v) => { const x = d.slice(b.o, b.f), w = new DataView(x.buffer), ver = x[b.h]; if (ver) w.setBigUint64(b.h + campo64, BigInt(Math.round(v))); else w.setUint32(b.h + campo32, Math.min(4294967295, Math.round(v))); return x; };
+    const armarStbl = (t, stsd, off) => {
+      const stts = []; t.m.forEach(s => { const u = stts[stts.length - 1]; if (u && u[1] === s.dur) u[0]++; else stts.push([1, s.dur]); });
+      const ctts = []; t.m.forEach(s => { const u = ctts[ctts.length - 1]; if (u && u[1] === s.cto) u[0]++; else ctts.push([1, s.cto]); });
+      const claves = t.m.map((s, i) => s.clave ? i + 1 : 0).filter(Boolean);
+      const partes = [stsd,
+        full('stts', 0, 0, u32(stts.length), stts.flatMap(([n, v]) => [...u32(n), ...u32(v)])),
+        ...(ctts.some(c => c[1]) ? [full('ctts', t.m.some(s => s.cto < 0) ? 1 : 0, 0, u32(ctts.length), ctts.flatMap(([n, v]) => [...u32(n), ...u32(v >>> 0)]))] : []),
+        ...(claves.length < t.m.length ? [full('stss', 0, 0, u32(claves.length), claves.flatMap(u32))] : []),
+        full('stsc', 0, 0, u32(1), u32(1), u32(t.m.length), u32(1)),
+        full('stsz', 0, 0, u32(0), u32(t.m.length), t.m.flatMap(s => u32(s.size))),
+        full('co64', 0, 0, u32(1), u64(off))];
+      return caja('stbl', ...partes);
+    };
+    // copia la estructura de moov cambiando duraciones y tablas; saca mvex (lo que la marcaba como fragmentada)
+    const copiar = (b, t) => {
+      if (b.t === 'mvex' || b.t === 'edts') return null;   // mvex marca el archivo como fragmentado; la lista de edición no sirve: se reproduce desde 0
+      if (b.t === 'mvhd') return ponDur(b, 16, 24, durMov);
+      if (b.t === 'tkhd') return ponDur(b, 20, 28, t.dur / t.esc * escalaMov);
+      if (b.t === 'mdhd') return ponDur(b, 16, 24, t.dur);
+      if (b.t === 'stbl') { const sd = hijos(b).find(y => y.t === 'stsd'); return armarStbl(t, d.slice(sd.o, sd.f), t.off); }
+      if (b.t === 'trak') { const tk = traks.find(z => z.b.o === b.o); return caja('trak', ...hijos(b).map(y => copiar(y, tk)).filter(Boolean)); }
+      if (['moov', 'mdia', 'minf'].includes(b.t)) return caja(b.t, ...hijos(b).map(y => copiar(y, t)).filter(Boolean));
+      return d.slice(b.o, b.f);
+    };
+    // dos pasadas: primero con desplazamientos provisorios para saber el tamaño de moov (co64 tiene tamaño fijo)
+    traks.forEach(t => t.off = 0);
+    const largoMoov = copiar(moov).length, mdatH = 16, ini = cabFtyp.length + largoMoov + mdatH;
+    let acc = ini; traks.forEach(t => { t.off = acc; acc += t.m.reduce((a, s) => a + s.size, 0); });
+    const nuevoMoov = copiar(moov); if (nuevoMoov.length !== largoMoov) return blob;
+    const mdat = new Uint8Array(mdatH + totalDatos); mdat.set(u32(1)); mdat.set([109, 100, 97, 116], 4); mdat.set(u64(mdatH + totalDatos), 8);
+    let o = mdatH; datos.forEach(L => L.forEach(s => { mdat.set(d.subarray(s.pos, s.pos + s.size), o); o += s.size; }));
+    return new Blob([cabFtyp, nuevoMoov, mdat], { type:blob.type });
+  } catch(e) { return blob; }
+}
 // Chrome graba WebM sin la duración: los reproductores lo muestran como 0:00. Se le agrega en el encabezado (elemento Duration).
+// Si es MP4, se pasa a MP4 común (ver mp4Progresivo).
 async function webmConDuracion(blob, ms){
+  if (/mp4/.test(blob.type)) return mp4Progresivo(blob);
   try {
     if (!/webm/.test(blob.type) || !(ms > 0)) return blob;
     const buf = new Uint8Array(await blob.arrayBuffer()), lim = Math.min(buf.length - 4, 65536);
@@ -3933,7 +4010,7 @@ async function tecAnalizar(){
   const vid = $('tecVid'), W = vid.videoWidth || 1280, H = vid.videoHeight || 720;
   const M = tm(), A = M.analizar(TEC.cuadros, W, H, TEC.base);
   let blob = null;
-  if (TEC.trozos && TEC.trozos.length) { blob = new Blob(TEC.trozos, { type:(TEC.mr && TEC.mr.mimeType) || 'video/webm' }); if (/webm/.test(blob.type)) { try { blob = await webmConDuracion(blob, TEC_SEG * 1000); } catch(e){} } }
+  if (TEC.trozos && TEC.trozos.length) { blob = new Blob(TEC.trozos, { type:(TEC.mr && TEC.mr.mimeType) || 'video/webm' }); try { blob = await webmConDuracion(blob, TEC_SEG * 1000); } catch(e){} }
   TEC.res = { modo:TEC.modo, espejo:!!TEC.frente, fecha:new Date().toISOString(), nombre:CFG.activo, paladas:A, sem:A.length ? M.semaforo(A) : null, spm:tecProm(A.filter(q => !q.incompleta), q => q.spm), cuadros:TEC.cuadros.length, frames:TEC.cuadros, W, H, blob, lado:TEC.lado, base:TEC.modo === 'frente' && TEC.base ? { ...TEC.base } : null, id:Date.now().toString(36), guardado:false };
   if (A.length >= 2) { try { const H2 = JSON.parse(localStorage.getItem('ergo_tec_h') || '[]'); H2.push({ modo:TEC.modo, fecha:TEC.res.fecha, nombre:CFG.activo, n:A.length, spm:TEC.res.spm, sem:Object.fromEntries(Object.entries(TEC.res.sem).map(([k, x]) => [k, x.v])) }); localStorage.setItem('ergo_tec_h', JSON.stringify(H2.slice(-20))); } catch(e){} }
   tecMostrar();
@@ -4183,12 +4260,29 @@ const FR_REF = {
   codos:v => v >= .9 && v <= 1.5 ? 'v' : v >= .8 && v <= 1.7 ? 'a' : 'r',
   cabeza:v => Math.abs(v) < 12 ? 'v' : Math.abs(v) < 20 ? 'a' : 'r',
 };
+// esqueleto de frente: en vez del cuadrado del torso, un eje cadera → cuello (inclinación de costado) y otro cuello → cabeza
 function frDibujar(x, lm, W, H, col){
   const vis = i => lm[i] && (lm[i].visibility ?? 1) > .5, p = i => [lm[i].x * W, lm[i].y * H], cab = col.cabeza || col.hombros;
-  const seg = [[11, 12, col.hombros], [11, 13, col.brazos], [13, 15, col.brazos], [12, 14, col.brazos], [14, 16, col.brazos], [15, 16, col.manos], [11, 23, col.tronco], [12, 24, col.tronco], [23, 24, col.tronco], [23, 25, col.rodillas], [24, 26, col.rodillas], [25, 27, col.rodillas], [26, 28, col.rodillas], [7, 8, cab]];
-  x.lineWidth = Math.max(4, W / 200); x.lineCap = 'round';
-  seg.forEach(([a, b, c]) => { if (!vis(a) || !vis(b)) return; x.strokeStyle = c; x.beginPath(); x.moveTo(...p(a)); x.lineTo(...p(b)); x.stroke(); });
-  [[0, cab], [11, col.hombros], [12, col.hombros], [13, col.brazos], [14, col.brazos], [15, col.manos], [16, col.manos], [25, col.rodillas], [26, col.rodillas]].forEach(([i, c]) => { if (!vis(i)) return; const [a, b] = p(i); x.fillStyle = c; x.beginPath(); x.arc(a, b, Math.max(6, W / 140), 0, 7); x.fill(); });
+  const med = (a, b) => [(lm[a].x + lm[b].x) / 2 * W, (lm[a].y + lm[b].y) / 2 * H];
+  const linea = (a, b, c) => { x.strokeStyle = c; x.beginPath(); x.moveTo(...a); x.lineTo(...b); x.stroke(); }, punto = (q, c, r) => { x.fillStyle = c; x.beginPath(); x.arc(q[0], q[1], r, 0, 7); x.fill(); };
+  const lw = Math.max(4, W / 200), rp = Math.max(6, W / 140); x.lineCap = 'round'; x.lineWidth = lw;
+  const hayH = vis(11) && vis(12), cuello = hayH ? med(11, 12) : null;
+  // eje del tronco: hasta el medio de la cadera; si la tapan las rodillas, en la dirección que marcan las rodillas (como se mide)
+  if (cuello) {
+    let abajo = null;
+    if (vis(23) && vis(24) && med(23, 24)[1] - cuello[1] > 10) abajo = med(23, 24);
+    else if (vis(25) && vis(26)) { const sw = Math.abs(lm[11].x - lm[12].x) * W, k = med(25, 26), L = 1.4 * sw, dx = k[0] - cuello[0], n = Math.hypot(dx, L); abajo = [cuello[0] + dx / n * L, cuello[1] + L / n * L]; }
+    if (abajo) { x.lineWidth = lw * 1.5; linea(cuello, abajo, col.tronco); punto(abajo, col.tronco, rp); x.lineWidth = lw; }
+  }
+  // piernas desde la cadera (si se ve) y rodillas
+  [[23, 25], [24, 26], [25, 27], [26, 28]].forEach(([a, b]) => { if (vis(a) && vis(b)) linea(p(a), p(b), col.rodillas); });
+  // brazos y manillar
+  [[11, 13], [13, 15], [12, 14], [14, 16]].forEach(([a, b]) => { if (vis(a) && vis(b)) linea(p(a), p(b), col.brazos); });
+  if (vis(15) && vis(16)) linea(p(15), p(16), col.manos);
+  // hombros y eje cuello → cabeza (medio de las orejas, o la nariz si no se ven)
+  if (hayH) linea(p(11), p(12), col.hombros);
+  if (cuello) { const ca = vis(7) && vis(8) ? med(7, 8) : vis(0) ? p(0) : null; if (ca) { x.lineWidth = lw * 1.5; linea(cuello, ca, cab); x.lineWidth = lw; punto(cuello, cab, rp); } }
+  [[0, cab], [11, col.hombros], [12, col.hombros], [13, col.brazos], [14, col.brazos], [15, col.manos], [16, col.manos], [25, col.rodillas], [26, col.rodillas]].forEach(([i, c]) => { if (vis(i)) punto(p(i), c, rp); });
 }
 // colores en vivo de frente: hombros (parejos y sin subir), cabeza, manillar, brazos y tronco todo el tiempo (suavizado); rodillas cerca del ataque
 function frColorVivo(lm){
