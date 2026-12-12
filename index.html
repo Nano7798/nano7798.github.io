@@ -802,7 +802,7 @@ nav button.on svg{stroke:var(--cel)}
 
 <script>
 'use strict';
-const APP_V = 89;
+const APP_V = 90;
 const KEY = 'ergoVivo.v2', KEYH = 'ergoVivo.hist';
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -3916,7 +3916,8 @@ function tecGrabar(){
   tecComponer();
   try {
     const st = TEC.rc.captureStream(30), mime = mimeVideo();
-    TEC.mr = new MediaRecorder(st, mime ? { mimeType:mime, videoBitsPerSecond:4000000 } : { videoBitsPerSecond:4000000 });
+    const op = { videoBitsPerSecond:4000000, videoKeyFrameIntervalDuration:1000 };   // un cuadro clave por segundo: el video se puede recorrer rápido
+    TEC.mr = new MediaRecorder(st, mime ? { mimeType:mime, ...op } : op);
     TEC.mr.ondataavailable = e => { if (e.data && e.data.size) TEC.trozos.push(e.data); };
     TEC.mr.onstop = tecAnalizar;
     TEC.mr.start(1000);
@@ -4100,6 +4101,8 @@ function tecListaGuard(){
   el.querySelectorAll('[data-ver]').forEach(b => b.onclick = async () => {
     let r = null; try { r = await idb.get('tec_' + b.dataset.ver); } catch(e){}
     if (!r) { tecMsg('No encontré ese análisis en el teléfono.'); return; }
+    // videos grabados antes de la v89 (MP4 en pedazos): se pasan a MP4 común para que se puedan recorrer y compartir enteros
+    if (r.blob && /mp4/.test(r.blob.type)) { const nb = await mp4Progresivo(r.blob); if (nb !== r.blob) { r.blob = nb; idb.put('tec_' + r.id, r).catch(() => {}); } }
     TEC.res = r; TEC.lado = r.lado || null; tecMostrar();
   });
   el.querySelectorAll('[data-borrar]').forEach(b => b.onclick = () => {
@@ -4110,11 +4113,21 @@ function tecListaGuard(){
   });
 }
 // saltar a un momento del video (espera a que el video esté listo; un webm sin duración se acomoda primero)
-function tecIrA(v, t){
-  const go = () => { v.pause(); try { v.currentTime = Math.max(0, t); } catch(e){} tecRepro(); };
+// Si el video no se mueve (archivo que el teléfono no deja recorrer), se reintenta recargándolo y, si sigue igual, se avisa con el detalle.
+function tecIrA(v, t, intento = 0){
+  const go = () => { v.pause(); const pedido = Math.max(0, t); try { v.currentTime = pedido; } catch(e){} tecRepro();
+    clearTimeout(TEC.vigila); TEC.vigila = setTimeout(() => { if (Math.abs(v.currentTime - pedido) < .4) return;
+      if (!intento) { const src = v.src; v.addEventListener('loadedmetadata', () => tecIrA(v, t, 1), { once:true }); v.src = src; try { v.load(); } catch(e){} return; }
+      tecDiagVideo(v, pedido); }, 1500); };
   if (v.readyState < 1) { v.addEventListener('loadedmetadata', () => tecIrA(v, t), { once:true }); try { v.load(); } catch(e){} return; }
   if (!isFinite(v.duration)) { v.addEventListener('seeked', go, { once:true }); try { v.currentTime = 1e9; } catch(e){ go(); } return; }
   go();
+}
+async function tecDiagVideo(v, pedido){
+  const b = TEC.res && TEC.res.blob; let frag = '?';
+  try { frag = b ? /moof/.test(new TextDecoder('latin1').decode(new Uint8Array(await b.slice(0, Math.min(b.size, 3000000)).arrayBuffer()))) ? 'sí' : 'no' : '?'; } catch(e){}
+  const sk = v.seekable && v.seekable.length ? v.seekable.end(v.seekable.length - 1).toFixed(1) : '0';
+  tecMsgVid(`El teléfono no deja mover este video (quedó en ${v.currentTime.toFixed(1)} s, se pidió ${pedido.toFixed(1)} s). Mandame una captura de este mensaje. Detalle: ${(b && b.type) || '?'} · duración ${isFinite(v.duration) ? v.duration.toFixed(1) : v.duration} s · recorrible hasta ${sk} s · en pedazos ${frag} · estado ${v.readyState}`);
 }
 function tecMsgVid(txt){ const e = $('tecVer'); if (!e) return; e.textContent = txt || ''; e.classList.toggle('hide', !txt); }
 // palada que se está viendo en el video (−1 antes de la primera)
@@ -4260,13 +4273,26 @@ const FR_REF = {
   codos:v => v >= .9 && v <= 1.5 ? 'v' : v >= .8 && v <= 1.7 ? 'a' : 'r',
   cabeza:v => Math.abs(v) < 12 ? 'v' : Math.abs(v) < 20 ? 'a' : 'r',
 };
+const FR_HOMBRO = .12;   // cuánto más arriba se dibuja el hombro, en anchos de hombros
+// punta de la cabeza: desde el medio de las orejas, hacia arriba y perpendicular a la línea de las orejas (sigue la inclinación de la cabeza)
+function frCoronilla(lm, W, H){
+  const vis = i => lm[i] && (lm[i].visibility ?? 1) > .4, P = i => [lm[i].x * W, lm[i].y * H];
+  if (vis(7) && vis(8)) { const a = P(7), b = P(8), m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], dx = b[0] - a[0], dy = b[1] - a[1], ed = Math.hypot(dx, dy) || 1;
+    let nx = -dy / ed, ny = dx / ed; if (ny > 0) { nx = -nx; ny = -ny; }
+    return { orejas:m, punta:[m[0] + nx * ed * .95, m[1] + ny * ed * .95] }; }
+  if (vis(0) && vis(2) && vis(5)) { const n = P(0), e = [(P(2)[0] + P(5)[0]) / 2, (P(2)[1] + P(5)[1]) / 2], ed = Math.abs(P(2)[0] - P(5)[0]) || 1;
+    return { orejas:n, punta:[e[0], e[1] - ed * 2] }; }
+  return null;
+}
 // esqueleto de frente: en vez del cuadrado del torso, un eje cadera → cuello (inclinación de costado) y otro cuello → cabeza
 function frDibujar(x, lm, W, H, col){
   const vis = i => lm[i] && (lm[i].visibility ?? 1) > .5, p = i => [lm[i].x * W, lm[i].y * H], cab = col.cabeza || col.hombros;
   const med = (a, b) => [(lm[a].x + lm[b].x) / 2 * W, (lm[a].y + lm[b].y) / 2 * H];
   const linea = (a, b, c) => { x.strokeStyle = c; x.beginPath(); x.moveTo(...a); x.lineTo(...b); x.stroke(); }, punto = (q, c, r) => { x.fillStyle = c; x.beginPath(); x.arc(q[0], q[1], r, 0, 7); x.fill(); };
   const lw = Math.max(4, W / 200), rp = Math.max(6, W / 140); x.lineCap = 'round'; x.lineWidth = lw;
-  const hayH = vis(11) && vis(12), cuello = hayH ? med(11, 12) : null;
+  const hayH = vis(11) && vis(12), swp = hayH ? Math.abs(lm[11].x - lm[12].x) * W : 0;
+  // el detector pone el hombro en la articulación: se dibuja un poco más arriba, sobre el hombro que se ve
+  const hs = i => [lm[i].x * W, lm[i].y * H - FR_HOMBRO * swp], cuello = hayH ? [(hs(11)[0] + hs(12)[0]) / 2, (hs(11)[1] + hs(12)[1]) / 2] : null;
   // eje del tronco: hasta el medio de la cadera; si la tapan las rodillas, en la dirección que marcan las rodillas (como se mide)
   if (cuello) {
     let abajo = null;
@@ -4277,12 +4303,13 @@ function frDibujar(x, lm, W, H, col){
   // piernas desde la cadera (si se ve) y rodillas
   [[23, 25], [24, 26], [25, 27], [26, 28]].forEach(([a, b]) => { if (vis(a) && vis(b)) linea(p(a), p(b), col.rodillas); });
   // brazos y manillar
-  [[11, 13], [13, 15], [12, 14], [14, 16]].forEach(([a, b]) => { if (vis(a) && vis(b)) linea(p(a), p(b), col.brazos); });
+  [[11, 13], [13, 15], [12, 14], [14, 16]].forEach(([a, b]) => { if (vis(a) && vis(b)) linea(a === 11 || a === 12 ? hs(a) : p(a), p(b), col.brazos); });
   if (vis(15) && vis(16)) linea(p(15), p(16), col.manos);
   // hombros y eje cuello → cabeza (medio de las orejas, o la nariz si no se ven)
-  if (hayH) linea(p(11), p(12), col.hombros);
-  if (cuello) { const ca = vis(7) && vis(8) ? med(7, 8) : vis(0) ? p(0) : null; if (ca) { x.lineWidth = lw * 1.5; linea(cuello, ca, cab); x.lineWidth = lw; punto(cuello, cab, rp); } }
-  [[0, cab], [11, col.hombros], [12, col.hombros], [13, col.brazos], [14, col.brazos], [15, col.manos], [16, col.manos], [25, col.rodillas], [26, col.rodillas]].forEach(([i, c]) => { if (vis(i)) punto(p(i), c, rp); });
+  if (hayH) linea(hs(11), hs(12), col.hombros);
+  if (cuello) { const co = frCoronilla(lm, W, H); if (co) { x.lineWidth = lw * 1.5; linea(cuello, co.orejas, cab); linea(co.orejas, co.punta, cab); x.lineWidth = lw; punto(cuello, cab, rp); punto(co.punta, cab, rp); } }
+  if (hayH) { punto(hs(11), col.hombros, rp); punto(hs(12), col.hombros, rp); }
+  [[0, cab], [13, col.brazos], [14, col.brazos], [15, col.manos], [16, col.manos], [25, col.rodillas], [26, col.rodillas]].forEach(([i, c]) => { if (vis(i)) punto(p(i), c, rp); });
 }
 // colores en vivo de frente: hombros (parejos y sin subir), cabeza, manillar, brazos y tronco todo el tiempo (suavizado); rodillas cerca del ataque
 function frColorVivo(lm){
@@ -4373,11 +4400,12 @@ function frSemaforo(A0){
 function frMarcas(q, t, c, W, H, R2, pt){
   const d = q.fin - q.ini, cerca = (a, w = .4) => Math.abs(t - a) <= w, enDrive = t >= q.ini - .05 && t <= q.fin + .3, medio = (a, b) => ({ x:(pt(a).x + pt(b).x) / 2, y:(pt(a).y + pt(b).y) / 2 });
   const vis = (i, u = .5) => c.lm[i] && c.lm[i][2] > u, e = q.est, M2 = [], mal = k => e[k] && e[k] !== 'v';
-  if (mal('hombros') && enDrive && vis(11) && vis(12)) M2.push([pt(q.hombros > 0 ? 11 : 12), e.hombros, FR_FALLA.hombros(q)]);
-  if (mal('elev') && t >= q.ini - .05 && t <= q.ini + d * .8 && vis(11) && vis(12)) { M2.push([pt(11), e.elev, FR_FALLA.elev(q)]); M2.push([pt(12), e.elev, '']); }
+  const sw = vis(11) && vis(12) ? Math.abs(pt(11).x - pt(12).x) : 0, ph = i => ({ x:pt(i).x, y:pt(i).y - FR_HOMBRO * sw }), medH = () => ({ x:(ph(11).x + ph(12).x) / 2, y:(ph(11).y + ph(12).y) / 2 });
+  if (mal('hombros') && enDrive && vis(11) && vis(12)) M2.push([ph(q.hombros > 0 ? 11 : 12), e.hombros, FR_FALLA.hombros(q)]);
+  if (mal('elev') && t >= q.ini - .05 && t <= q.ini + d * .8 && vis(11) && vis(12)) { M2.push([ph(11), e.elev, FR_FALLA.elev(q)]); M2.push([ph(12), e.elev, '']); }
   if (mal('cabBaja') && t >= q.fin - .15 && t <= q.fin + .5 && vis(0)) M2.push([pt(0), e.cabBaja, FR_FALLA.cabBaja(q)]);
   if (mal('pera') && cerca(q.ini, .35) && vis(0)) M2.push([pt(0), e.pera, FR_FALLA.pera(q)]);
-  if (mal('tronco') && enDrive && vis(11) && vis(12)) M2.push([medio(11, 12), e.tronco, FR_FALLA.tronco(q)]);
+  if (mal('tronco') && enDrive && vis(11) && vis(12)) M2.push([medH(), e.tronco, FR_FALLA.tronco(q)]);
   if (mal('manos') && cerca(q.fin) && vis(15, .75) && vis(16, .75)) M2.push([pt(q.manos > 0 ? 15 : 16), e.manos, FR_FALLA.manos(q)]);
   if (mal('brazos') && t >= q.ini + d * .5 && t <= q.fin + .3 && [11, 12, 13, 14, 15, 16].every(i => vis(i, .8))) { const m = frMedidas(c.lm.map(z => ({ x:z[0], y:z[1], visibility:z[2] })), W, H); if (m && m.codoI != null) M2.push([pt(m.codoI < m.codoD ? 13 : 14), e.brazos, FR_FALLA.brazos(q)]); }
   if (mal('rodillas') && cerca(q.ini) && vis(25) && vis(26)) { M2.push([pt(25), e.rodillas, FR_FALLA.rodillas(q)]); M2.push([pt(26), e.rodillas, '']); }
