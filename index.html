@@ -25,6 +25,7 @@ button.pri{background:var(--acc);border-color:var(--acc);color:#fff}
 button.sec{background:#fff;color:var(--navy);border-color:var(--navy);padding:9px 10px}
 button.chip{padding:6px 10px;font-size:14px;font-weight:500}
 button:disabled{opacity:.45}
+.iaB{display:inline-flex;align-items:center;gap:8px}.iaB svg{width:18px;height:18px;flex:none}.iaC{border-color:#c97a5a !important}.iaG{border-color:#4fa58a !important}
 .sinobj #tbPlan td:nth-child(2) input{visibility:hidden}.sinobj #tbPlan td:nth-child(3),.sinobj #totPlan,.sinobj #tbPlan~thead th:nth-child(2),#vPlan.sinobj thead th:nth-child(2),#vPlan.sinobj thead th:nth-child(3){color:transparent}
 button{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:manipulation}
 #csvHoja{position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.6);display:flex;align-items:flex-end}
@@ -750,7 +751,7 @@ nav button.on svg{stroke:var(--cel)}
 
 <script>
 'use strict';
-const APP_V = 77;
+const APP_V = 79;
 const KEY = 'ergoVivo.v2', KEYH = 'ergoVivo.hist';
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -1783,7 +1784,7 @@ function iaTextoRemada(rec, S, P){
   t += '\nPOR PARCIAL\n';
   tr.forEach((x, k) => { const g = iaGrupo((P || []).filter(q => { const v = T ? q.t : q.d; return v > x.a && v <= x.b + (k === tr.length - 1 ? 1e9 : 0); }));
     t += iaFila(`${eje(tr, x.b)}${T ? '' : ' m'}`, g, ritmoTramo(rec.cross, k, tr)) + '\n'; });
-  if (!P || !P.length) t += '(Esta remada no tiene datos por palada: solo hay parciales.)\n';
+  if (!P || !P.length) t += '(Esta remada no tiene datos por palada: se hizo con una versión anterior de la app o el PM5 no los mandó. Analizá solo con lo que hay y no pidas CSV.)\n';
   return t;
 }
 function iaTextoSeries(s, S, P){
@@ -1996,7 +1997,7 @@ function renderHist(){
         <div class="row">
           <button data-act="ant">Usar como anterior</button>
           <button data-act="lb">Logbook</button>
-          <button data-act="csv">CSV</button><button data-act="ez">CSV ErgZone</button><button data-act="ia" data-ia="claude">Analizar con Claude</button><button data-act="ia" data-ia="gpt">Analizar con ChatGPT</button>
+          <button data-act="csv">CSV</button><button data-act="ez">CSV ErgZone</button><button class="iaB iaC" data-act="ia" data-ia="claude"><svg viewBox="0 0 24 24"><path d="M12 2l2.2 6.6L21 11l-6.8 2.4L12 20l-2.2-6.6L3 11l6.8-2.4z" fill="#c97a5a"/></svg><span>Analizar con Claude</span></button><button class="iaB iaG" data-act="ia" data-ia="gpt"><svg viewBox="0 0 24 24" fill="none" stroke="#4fa58a" stroke-width="2" stroke-linejoin="round"><path d="M4 5h16v11H9l-5 4z"/><path d="M8 9.5h8M8 12.5h5"/></svg><span>Analizar con ChatGPT</span></button>
           <button data-act="del">${borrarId === r.id ? '¿Borrar? Tocá de nuevo' : 'Borrar'}</button>
         </div>
       </div></details>`;
@@ -2026,9 +2027,11 @@ $('hLista').addEventListener('toggle', async e => {
 }, true);
 $('hLista').addEventListener('toggle', e => { const d = e.target; if (d.open && d.dataset && d.dataset.id) iaPrecargar(d.dataset.id, d.dataset.id + '_s', d.dataset.id + '_p'); }, true);
 $('hLista').addEventListener('click', async e => {
-  const act = e.target.dataset && e.target.dataset.act; if (!act) return;
+  const bt = e.target.closest && e.target.closest('[data-act]'), act = bt && bt.dataset.act; if (!act) return;
   const id = e.target.closest('details').dataset.id, H = loadHist(), r = H.find(x => x.id === id); if (!r) return;
-  if (act === 'ia') { const c = IA_CACHE[r.id] || {}; iaAbrir(iaTextoRemada(r, c.S, c.P), e.target.dataset.ia); return; }
+  if (act === 'ia') { let c = IA_CACHE[r.id] || {};
+    if (r.pal && !(c.P && c.P.length)) { delete IA_CACHE[r.id]; await iaPrecargar(r.id, r.id + '_s', r.id + '_p'); c = IA_CACHE[r.id] || {}; }   // por si la precarga no había terminado
+    iaAbrir(iaTextoRemada(r, c.S, c.P), bt.dataset.ia); return; }
   if (act === 'wa') waDirecto(textoDe(r));
   else if (act === 'share') { let b = null; if (r.collage) { try { b = await idb.get(r.id); } catch(e){} } compartir(b, `${r.fecha.slice(0,10)}_${r.nombre}_resumen.jpg`, textoDe(r)); }
   else if (act === 'ant') usarComoAnterior(r);
@@ -3334,7 +3337,7 @@ function ivRenderHist(){
     const f = new Date(s.fecha), ps = s.res.filter(x => x.pace && !x.parcial), medio = ps.length ? ps.reduce((a, b) => a + b.pace, 0) / ps.length : null;
     return `<div class="card" style="margin-top:8px"><div class="lbl">${f.toLocaleDateString('es-AR')} ${f.toLocaleTimeString('es-AR', { hour12:false, hour:'2-digit', minute:'2-digit' })}</div>
       <div class="sub">${esc(ivResumen(s.rows))}</div><div class="sub">${s.res.length} series hechas${medio ? ' · ritmo medio ' + fmt(medio) + '/500' : ''}</div>
-      <div class="row"><button class="sec" data-wa="${s.id}">WhatsApp</button><button class="sec" data-csv="${s.id}">CSV</button><button class="sec" data-ez="${s.id}">CSV ErgZone</button><button class="sec" data-ia="claude" data-ivid="${s.id}">Analizar con Claude</button><button class="sec" data-ia="gpt" data-ivid="${s.id}">Analizar con ChatGPT</button>${s.collage ? `<button class="sec" data-col="${s.id}">Collage</button>` : ''}<button class="sec" data-borra="${s.id}">Borrar</button></div></div>`;
+      <div class="row"><button class="sec" data-wa="${s.id}">WhatsApp</button><button class="sec" data-csv="${s.id}">CSV</button><button class="sec" data-ez="${s.id}">CSV ErgZone</button><button class="sec iaB iaC" data-ia="claude" data-ivid="${s.id}"><svg viewBox="0 0 24 24"><path d="M12 2l2.2 6.6L21 11l-6.8 2.4L12 20l-2.2-6.6L3 11l6.8-2.4z" fill="#c97a5a"/></svg>Analizar con Claude</button><button class="sec iaB iaG" data-ia="gpt" data-ivid="${s.id}"><svg viewBox="0 0 24 24" fill="none" stroke="#4fa58a" stroke-width="2" stroke-linejoin="round"><path d="M4 5h16v11H9l-5 4z"/><path d="M8 9.5h8M8 12.5h5"/></svg>Analizar con ChatGPT</button>${s.collage ? `<button class="sec" data-col="${s.id}">Collage</button>` : ''}<button class="sec" data-borra="${s.id}">Borrar</button></div></div>`;
   }).join('');
   H.slice(0, 10).forEach(s => iaPrecargar('iv' + s.id, 'ivs' + s.id, 'ivp' + s.id));
 }
