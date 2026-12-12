@@ -52,6 +52,9 @@ button:disabled{opacity:.45}
 .tecSem div{background:#232a33;border-radius:10px;padding:10px;border-left:6px solid #6b7684}
 .tecSem div.v{border-left-color:#2f9e6a}.tecSem div.a{border-left-color:#d6a43a}.tecSem div.r{border-left-color:#c4574f}
 .tecSem b{display:block;font-size:22px}.tecSem small{color:var(--muted)}
+.tecSem div.toca{cursor:pointer}.tecSem div.toca:active{filter:brightness(1.25)}.tecSem .verF{color:#8ec5ff;font-size:13px}
+#tecAhora .falla{cursor:pointer;display:inline-block;margin:3px 8px 3px 0;text-decoration:underline dotted}#tecAhora .falla.foco{text-decoration:underline solid;font-weight:700}
+#tecVer{margin-top:6px;padding:8px 10px;border-radius:8px;background:#1d3550;color:#d9ecff;font-size:14px}
 #tecTabla{width:100%;border-collapse:collapse;margin-top:10px;font-size:14px}#tecTabla td,#tecTabla th{padding:5px 4px;border-bottom:1px solid #2a323c;text-align:right}#tecTabla td:first-child,#tecTabla th:first-child{text-align:left}
 .tecChk{display:flex;align-items:center;gap:10px;padding:7px 0;border-bottom:1px solid #2a323c;font-size:16px}
 .tecChk i{width:22px;height:22px;border-radius:50%;flex:none;background:#3a4350;display:flex;align-items:center;justify-content:center;font-style:normal;font-size:14px;color:#fff}
@@ -799,7 +802,7 @@ nav button.on svg{stroke:var(--cel)}
 
 <script>
 'use strict';
-const APP_V = 87;
+const APP_V = 88;
 const KEY = 'ergoVivo.v2', KEYH = 'ergoVivo.hist';
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -3781,6 +3784,7 @@ function tecCiclo(){
   TEC.ultLm = lm;
   if (TEC.fase === 'cuenta' || TEC.fase === 'listo') { tecDibujar(lm, { ok:true }); return; }
   const ev = tm().evaluar(lm, vid.videoWidth, vid.videoHeight, tecLuz(vid)); TEC.ultEval = ev;
+  if (TEC.modo === 'frente' && ev.ok) frBase(ev.m);   // postura de referencia para la cabeza y los hombros
   tecDibujar(lm, ev); tecLista(ev);
   const ok = $('tecOk'), ahora = Date.now();
   if (ev.ok) {
@@ -3927,10 +3931,10 @@ function tecSemaforo(A0){
 }
 async function tecAnalizar(){
   const vid = $('tecVid'), W = vid.videoWidth || 1280, H = vid.videoHeight || 720;
-  const M = tm(), A = M.analizar(TEC.cuadros, W, H);
+  const M = tm(), A = M.analizar(TEC.cuadros, W, H, TEC.base);
   let blob = null;
   if (TEC.trozos && TEC.trozos.length) { blob = new Blob(TEC.trozos, { type:(TEC.mr && TEC.mr.mimeType) || 'video/webm' }); if (/webm/.test(blob.type)) { try { blob = await webmConDuracion(blob, TEC_SEG * 1000); } catch(e){} } }
-  TEC.res = { modo:TEC.modo, espejo:!!TEC.frente, fecha:new Date().toISOString(), nombre:CFG.activo, paladas:A, sem:A.length ? M.semaforo(A) : null, spm:tecProm(A.filter(q => !q.incompleta), q => q.spm), cuadros:TEC.cuadros.length, frames:TEC.cuadros, W, H, blob, lado:TEC.lado, id:Date.now().toString(36), guardado:false };
+  TEC.res = { modo:TEC.modo, espejo:!!TEC.frente, fecha:new Date().toISOString(), nombre:CFG.activo, paladas:A, sem:A.length ? M.semaforo(A) : null, spm:tecProm(A.filter(q => !q.incompleta), q => q.spm), cuadros:TEC.cuadros.length, frames:TEC.cuadros, W, H, blob, lado:TEC.lado, base:TEC.modo === 'frente' && TEC.base ? { ...TEC.base } : null, id:Date.now().toString(36), guardado:false };
   if (A.length >= 2) { try { const H2 = JSON.parse(localStorage.getItem('ergo_tec_h') || '[]'); H2.push({ modo:TEC.modo, fecha:TEC.res.fecha, nombre:CFG.activo, n:A.length, spm:TEC.res.spm, sem:Object.fromEntries(Object.entries(TEC.res.sem).map(([k, x]) => [k, x.v])) }); localStorage.setItem('ergo_tec_h', JSON.stringify(H2.slice(-20))); } catch(e){} }
   tecMostrar();
   tecHablar(A.length >= 2 ? `Listo: ${A.length} paladas analizadas.` : 'No pude detectar las paladas.');
@@ -3945,6 +3949,7 @@ function tecMostrar(){
   const A = R2.paladas, ok = A.length >= 2;
   let h = `<div class="secTit" style="font-size:22px;margin-top:14px">Resultado · ${M.nombre.toLowerCase()}</div>`;
   if (R2.blob) h += `<div id="tecRepro"><video id="tecVideo" controls playsinline preload="auto" src="${URL.createObjectURL(R2.blob)}"></video><canvas id="tecMarc"></canvas></div>
+    <div id="tecVer" class="hide"></div>
     <div id="tecAhora" class="note">Reproducí el video o tocá una palada: acá ves los datos de ese momento.</div>
     ${ok ? `<div id="tecLinea">${A.map((q, k) => `<button data-p="${k}" class="${q.incompleta ? 'inc' : q.peor}" title="Palada ${q.n}">${q.n}</button>`).join('')}</div>` : ''}
     <div class="row"><button data-salto="-1">‹ Palada anterior</button><button data-salto="1">Palada siguiente ›</button></div>
@@ -3952,35 +3957,48 @@ function tecMostrar(){
   if (!ok) {
     h += `<div class="note">No pude detectar las paladas (${R2.cuadros} cuadros analizados). ${M.sinPaladas}</div>`;
   } else {
-    const S2 = R2.sem, dec = Object.fromEntries(M.tarjetas.map(z => [z[0], z[3]])), dif = (k, v) => ant && ant.sem && ant.sem[k] != null && v != null ? ` <small>(antes ${u(ant.sem[k], dec[k] || 0)})</small>` : '';
+    const S2 = R2.sem, TJ = Object.fromEntries(M.tarjetas.map(z => [z[0], z])), fmt = (k, v) => { const z = TJ[k]; return z[5] ? z[5](v) : u(v == null ? v : z[4] ? z[4](v) : v, z[3] || 0) + z[2]; };
+    const dif = (k, v) => ant && ant.sem && ant.sem[k] != null && v != null ? ` <small>(antes ${fmt(k, ant.sem[k])})</small>` : '';
     // el promedio puede esconder fallas que aparecen en pocas paladas: se cuentan aparte y suben el color de la tarjeta
     const Ac = A.filter(q => !q.incompleta), orden = { v:0, a:1, r:2, '':0 };
-    const tarj = (k, tit, uni) => { const n = Ac.filter(q => q.est[k] && q.est[k] !== 'v').length, pc = uni.trim() === '%' ? 0 : n / Math.max(1, Ac.length);
+    // las tarjetas con paladas mal se pueden tocar: el video salta a cada una, en el momento en que se ve la falla
+    const tarj = (k, tit) => { const n = Ac.filter(q => q.est[k] && q.est[k] !== 'v').length, pc = modo === 'lado' && (k === 'brazos' || k === 'espalda') ? 0 : n / Math.max(1, Ac.length);
       const cf = pc === 0 ? 'v' : pc <= .2 ? 'a' : 'r', cl = orden[cf] > orden[S2[k].c] ? cf : S2[k].c;
       const txt = n && pc && S2[k].c === 'v' ? 'En promedio bien, pero hay paladas con falla.' : S2[k].txt;
-      return `<div class="${cl}"><small>${tit}</small><b>${u(S2[k].v, dec[k] || 0)}${uni}</b>${txt}${n && pc ? `<br><span style="color:${TEC_COLOR[cf]}">${n} de ${Ac.length} paladas con falla: tocalas en la barra de números.</span>` : ''}${dif(k, S2[k].v)}</div>`; };
+      return `<div class="${cl}${n && R2.blob ? ' toca' : ''}" ${n && R2.blob ? `data-tarj="${k}"` : ''}><small>${tit}</small><b>${S2[k].v == null ? '–' : fmt(k, S2[k].v)}</b>${txt}${n && pc ? `<br><span style="color:${TEC_COLOR[cf]}">${n} de ${Ac.length} paladas con falla.</span>` : ''}${n && R2.blob ? `<br><span class="verF">▶ Tocá para ver${n > 1 ? 'las una por una' : 'la'} en el video</span>` : ''}${dif(k, S2[k].v)}</div>`; };
     h += `<div class="sub">${A.filter(q => !q.incompleta).length} paladas analizadas · ${u(R2.spm)} paladas por minuto (medido en el video)</div><div class="tecSem">
-      ${M.tarjetas.filter(z => S2[z[0]]).map(z => tarj(z[0], z[1], z[2])).join('')}</div>
+      ${M.tarjetas.filter(z => S2[z[0]]).map(z => tarj(z[0], z[1])).join('')}</div>
       <div class="note">Referencias orientativas para remo indoor: sirven para comparar tus remadas entre sí, no son reglas fijas. ${M.nota} Las paladas en gris quedaron cortadas al empezar o terminar la grabación y no cuentan en los promedios.</div>
       <table id="tecTabla"><tr><th>Palada</th>${M.columnas(u).map(z => `<th>${z[0]}</th>`).join('')}</tr>
       ${A.map((q, k) => { const c = x => q.incompleta || !x || !q.est[x] ? '' : `class="c${q.est[x]}"`; return `<tr data-p="${k}" class="${q.incompleta ? 'inc' : ''}"><td>${q.n}</td>${M.columnas(u).map(z => `<td ${c(z[2])}>${z[1](q)}</td>`).join('')}</tr>`; }).join('')}</table>
-      <div class="note">Tocá una palada (en la tabla o en la barra de números) y el video salta a ese momento. En el video se marca con un círculo la parte del cuerpo que falla.</div>`;
+      <div class="note">Tocá una palada (en la tabla o en la barra de números), una tarjeta o una falla escrita debajo del video, y el video salta a ese momento. En el video se marca con un círculo la parte del cuerpo que falla.</div>`;
   }
   h += `<div class="row" style="margin-top:12px">${R2.blob ? '<button class="pri" id="tecShare">Compartir video</button><button id="tecBajar">Guardar video</button>' : ''}${ok ? `<button class="iaB iaC" id="tecIaC">${IC_C}Analizar con Claude</button><button class="iaB iaG" id="tecIaG">${IC_G}Analizar con ChatGPT</button>` : ''}<button id="tecRep">Repetir</button></div>
     ${ok && !R2.guardado ? '<div class="row"><button class="pri" id="tecGuardar">Guardar análisis</button></div>' : R2.guardado ? '<div class="note">Análisis guardado en este teléfono.</div>' : ''}`;
   el.innerHTML = h;
   if ($('tecGuardar')) $('tecGuardar').onclick = tecGuardar;
   const v = $('tecVideo');
-  const ir = k => { if (!v || !A[k]) return; v.pause(); v.currentTime = Math.max(0, A[k].ini); TEC.pSel = k; tecRepro(); };   // salta al ataque de esa palada
+  const ir = (k, t) => { if (!v || !A[k]) return; TEC.pSel = k; tecIrA(v, t != null ? t : A[k].ini); };   // salta al ataque de esa palada (o al momento de la falla)
+  const momento = (f, q) => Math.max(q.ini, Math.min(q.prox - .05, M.momento ? M.momento(f, q) : q.ini));
+  TEC.irFalla = (f, k) => { const q = A[k]; if (!q) return; TEC.foco = f; ir(k, momento(f, q)); };
+  // tarjeta: cada toque va a la siguiente palada con esa falla
+  el.querySelectorAll('[data-tarj]').forEach(b => b.onclick = () => {
+    const f = b.dataset.tarj, L = A.map((q, i) => i).filter(i => !A[i].incompleta && A[i].est[f] && A[i].est[f] !== 'v'); if (!L.length) return;
+    const pos = TEC.cicloF && TEC.cicloF.f === f ? (TEC.cicloF.i + 1) % L.length : 0; TEC.cicloF = { f, i:pos };
+    TEC.irFalla(f, L[pos]); tecMsgVid(`${M.falla[f](A[L[pos]])} · palada ${A[L[pos]].n} (${pos + 1} de ${L.length})${L.length > 1 ? ' · tocá de nuevo la tarjeta para ver la siguiente' : ''}`);
+    $('tecRepro').scrollIntoView({ behavior:'smooth', block:'start' });
+  });
+  // fallas escritas debajo del video
+  $('tecAhora').onclick = e => { const s = e.target.closest('[data-f]'); if (!s) return; TEC.irFalla(s.dataset.f, +s.dataset.k); };
   el.querySelectorAll('[data-v]').forEach(b => b.onclick = () => { v.playbackRate = +b.dataset.v; v.play(); });
-  el.querySelectorAll('[data-p]').forEach(b => b.onclick = () => { ir(+b.dataset.p); $('tecRepro').scrollIntoView({ behavior:'smooth', block:'start' }); });
-  el.querySelectorAll('[data-salto]').forEach(b => b.onclick = () => { const k = tecPaladaEn(v ? v.currentTime : 0); ir(Math.max(0, Math.min(A.length - 1, (k < 0 ? -1 : k) + +b.dataset.salto))); });
+  el.querySelectorAll('[data-p]').forEach(b => b.onclick = () => { TEC.foco = null; tecMsgVid(''); ir(+b.dataset.p); $('tecRepro').scrollIntoView({ behavior:'smooth', block:'start' }); });
+  el.querySelectorAll('[data-salto]').forEach(b => b.onclick = () => { TEC.foco = null; const k = tecPaladaEn(v ? v.currentTime : 0); ir(Math.max(0, Math.min(A.length - 1, (k < 0 ? -1 : k) + +b.dataset.salto))); });
   const nom = () => `IndoorIRT_tecnica_${R2.nombre}_${R2.fecha.slice(0, 10)}.${/mp4/.test(R2.blob.type) ? 'mp4' : 'webm'}`;
   if ($('tecShare')) $('tecShare').onclick = () => compartirVideo(R2.blob, nom());
   if ($('tecBajar')) $('tecBajar').onclick = () => bajar({ blob:R2.blob, name:nom() });
   if ($('tecIaC')) $('tecIaC').onclick = () => iaAbrir(M.ia(R2), 'claude');
   if ($('tecIaG')) $('tecIaG').onclick = () => iaAbrir(M.ia(R2), 'gpt');
-  $('tecRep').onclick = () => { cancelAnimationFrame(TEC.reproLoop); el.classList.add('hide'); TEC.okDicho = false; TEC.okDesde = 0; TEC.fase = 'encuadre'; TEC.dijo = ''; window.scrollTo(0, 0); };
+  $('tecRep').onclick = () => { cancelAnimationFrame(TEC.reproLoop); el.classList.add('hide'); TEC.okDicho = false; TEC.okDesde = 0; TEC.fase = 'encuadre'; TEC.dijo = ''; TEC.base = null; window.scrollTo(0, 0); };
   if (v) { ['seeked', 'loadeddata', 'pause'].forEach(ev => v.addEventListener(ev, tecRepro)); cancelAnimationFrame(TEC.reproLoop); const loop = () => { TEC.reproLoop = requestAnimationFrame(loop); if (!v.paused) tecRepro(); }; loop(); }
   el.scrollIntoView({ behavior:'smooth', block:'start' });
 }
@@ -4014,6 +4032,14 @@ function tecListaGuard(){
     tecListaGuard();
   });
 }
+// saltar a un momento del video (espera a que el video esté listo; un webm sin duración se acomoda primero)
+function tecIrA(v, t){
+  const go = () => { v.pause(); try { v.currentTime = Math.max(0, t); } catch(e){} tecRepro(); };
+  if (v.readyState < 1) { v.addEventListener('loadedmetadata', () => tecIrA(v, t), { once:true }); try { v.load(); } catch(e){} return; }
+  if (!isFinite(v.duration)) { v.addEventListener('seeked', go, { once:true }); try { v.currentTime = 1e9; } catch(e){ go(); } return; }
+  go();
+}
+function tecMsgVid(txt){ const e = $('tecVer'); if (!e) return; e.textContent = txt || ''; e.classList.toggle('hide', !txt); }
 // palada que se está viendo en el video (−1 antes de la primera)
 function tecPaladaEn(t){ const A = TEC.res.paladas; let k = -1; A.forEach((q, i) => { if (t >= q.ini - .03) k = i; }); return k; }
 // cuadro guardado más cercano a un tiempo del video
@@ -4030,24 +4056,46 @@ function tecRepro(){
   if (!q) { $('tecAhora').textContent = 'Antes de la primera palada.'; return; }
   const fase = t < q.fin ? 'drive (empuje)' : 'recobro', ang = c ? M.ahora(c, W, H, R2) : '';
   const fallas = q.incompleta ? [] : Object.keys(q.est).filter(f => q.est[f] !== 'v');
-  $('tecAhora').innerHTML = `<b>Palada ${q.n}</b> · ${fase}${ang}<br>${q.incompleta ? 'Palada cortada por la grabación: no se evalúa.' : fallas.length ? fallas.map(f => `<span style="color:${TEC_COLOR[q.est[f]]}">● ${M.falla[f](q)}</span>`).join(' &nbsp; ') : `<span style="color:${TEC_V}">● Palada sin fallas</span>`}`;
+  $('tecAhora').innerHTML = `<b>Palada ${q.n}</b> · ${fase}${ang}<br>${q.incompleta ? 'Palada cortada por la grabación: no se evalúa.' : fallas.length ? fallas.map(f => `<span class="falla${TEC.foco === f ? ' foco' : ''}" data-f="${f}" data-k="${k}" style="color:${TEC_COLOR[q.est[f]]}">● ${M.falla[f](q)}</span>`).join(' ') + '<br><small>Tocá una falla para ver el momento.</small>' : `<span style="color:${TEC_V}">● Palada sin fallas</span>`}`;
   if (!c || q.incompleta) return;
-  const marcas = M.marcas(q, t, c, W, H, R2, pt);
+  const marcas = M.marcas(q, t, c, W, H, R2, pt); if (!marcas.length) return;
   // tamaños pensados para cómo se ve en la pantalla (el video se muestra achicado)
-  const esk = (cv.clientWidth || 360) / W, fs = 13 / esk, rr = 15 / esk, lw = 2.5 / esk, pad = 4 / esk, usados = [];
+  const esk = (cv.clientWidth || 360) / W, fs = 13 / esk, rr = 15 / esk, lw = 2.5 / esk, pad = 4 / esk, sep = 6 / esk, usados = [];
   x.font = `bold ${fs}px sans-serif`; x.textBaseline = 'middle';
+  // zona del cuerpo (todos los puntos que se ven, con margen): los carteles van afuera, para no tapar lo que se marca
+  const vis = c.lm.map((z, i) => z[2] > .5 ? pt(i) : null).filter(Boolean);
+  const bx0 = Math.max(0, Math.min(...vis.map(p => p.x)) - rr), bx1 = Math.min(W, Math.max(...vis.map(p => p.x)) + rr);
+  const by0 = Math.max(0, Math.min(...vis.map(p => p.y)) - rr), by1 = Math.min(H, Math.max(...vis.map(p => p.y)) + rr), top = H * .075;
+  const lineas = (txt, ancho) => { const w0 = x.measureText(txt).width; if (w0 <= ancho) return [txt];
+    const pal = txt.split(' '); let best = null; for (let i = 1; i < pal.length; i++) { const l = [pal.slice(0, i).join(' '), pal.slice(i).join(' ')], w = Math.max(...l.map(z => x.measureText(z).width)); if (!best || w < best.w) best = { l, w }; }
+    return best ? best.l : [txt]; };
+  const choca = r => usados.some(u => r.x < u.x + u.w && r.x + r.w > u.x && r.y < u.y + u.h && r.y + r.h > u.y);
+  const ubicar = (p0, txt) => {
+    // lugares posibles: columna izquierda, columna derecha, franja de arriba, franja de abajo
+    const zonas = [{ x0:4, x1:bx0 - sep, y0:top, y1:H - 4 }, { x0:bx1 + sep, x1:W - 4, y0:top, y1:H - 4 }, { x0:4, x1:W - 4, y0:top, y1:by0 - sep }, { x0:4, x1:W - 4, y0:by1 + sep, y1:H - 4 }];
+    const orden = p0.x - bx0 < bx1 - p0.x ? [0, 1, 2, 3] : [1, 0, 2, 3];
+    for (const zi of orden) { const z = zonas[zi], ancho = z.x1 - z.x0 - pad * 2; if (ancho < fs * 3) continue;
+      const L = lineas(txt, ancho), tw = Math.max(...L.map(l => x.measureText(l).width)); if (tw > ancho) continue;
+      const w = tw + pad * 2, h = fs * 1.2 * L.length + pad * 2; if (z.y1 - z.y0 < h) continue;
+      const bx = zi === 0 ? z.x1 - w : zi === 1 ? z.x0 : Math.max(z.x0, Math.min(z.x1 - w, p0.x - w / 2));
+      const y0 = Math.max(z.y0, Math.min(z.y1 - h, p0.y - h / 2));
+      for (let n = 0; n < 24; n++) { const dy = (n % 2 ? 1 : -1) * Math.ceil(n / 2) * (h + 4 / esk), r = { x:bx, y:y0 + dy, w, h, L };
+        if (r.y >= z.y0 && r.y + r.h <= z.y1 && !choca(r)) return r; }
+    }
+    // sin lugar libre (cuerpo que llena la imagen): arriba de todo, apilado
+    const L = [txt], w = x.measureText(txt).width + pad * 2, h = fs * 1.2 + pad * 2; let r = { x:4, y:top, w, h, L };
+    while (choca(r) && r.y < H - h) r.y += h + 4 / esk; return r;
+  };
   marcas.forEach(([p0, cl, txt]) => {
     const col = TEC_COLOR[cl];
     x.lineWidth = lw; x.strokeStyle = col; x.beginPath(); x.arc(p0.x, p0.y, rr, 0, 7); x.stroke();
     if (!txt) return;
-    const tw = x.measureText(txt).width, bw = tw + pad * 2, bh = fs + pad * 2;
-    // cartel al costado del círculo (del lado que haya lugar), sin pisar otros carteles
-    let bx = p0.x + rr + 8 / esk; if (bx + bw > W - 4) bx = p0.x - rr - 8 / esk - bw; bx = Math.max(4, bx);
-    let by = p0.y - bh / 2; const choca = () => usados.some(u => bx < u.x + u.w && bx + bw > u.x && by < u.y + u.h && by + bh > u.y);
-    for (let n = 0; n < 8 && choca(); n++) by += bh + 4 / esk;
-    by = Math.max(4, Math.min(H - bh - 4, by)); usados.push({ x:bx, y:by, w:bw, h:bh });
-    x.beginPath(); x.moveTo(p0.x + (bx > p0.x ? rr : -rr), p0.y); x.lineTo(bx > p0.x ? bx : bx + bw, by + bh / 2); x.stroke();
-    x.fillStyle = 'rgba(0,0,0,.72)'; x.fillRect(bx, by, bw, bh); x.fillStyle = col; x.fillText(txt, bx + pad, by + bh / 2);
+    const r = ubicar(p0, txt); usados.push(r);
+    // línea del círculo al cartel
+    const cx = Math.max(r.x, Math.min(r.x + r.w, p0.x)), cy = Math.max(r.y, Math.min(r.y + r.h, p0.y)), d = Math.hypot(cx - p0.x, cy - p0.y);
+    if (d > rr) { x.beginPath(); x.moveTo(p0.x + (cx - p0.x) / d * rr, p0.y + (cy - p0.y) / d * rr); x.lineTo(cx, cy); x.stroke(); }
+    x.fillStyle = 'rgba(0,0,0,.72)'; x.fillRect(r.x, r.y, r.w, r.h); x.fillStyle = col;
+    r.L.forEach((l, i) => x.fillText(l, r.x + pad, r.y + pad + fs * .6 + i * fs * 1.2));
   });
 }
 // Compartir un video: el tipo va sin el códec (si no, Android e iPhone no lo aceptan) y sin texto (WhatsApp descarta el archivo si va con texto)
@@ -4070,19 +4118,28 @@ function tecTextoIA(){
 }
 // ================= vista de frente (teléfono en el soporte del monitor) =================
 // Puntos del remero de los dos lados. «Izquierda/derecha» son las del remero, no las de la pantalla.
+// Desde el soporte, en el final los codos y a veces las manos quedan tapados por el cuerpo: esas medidas solo se usan si se ven claro.
 const grados = r => r * 180 / Math.PI;
 function frInclin(lm, i, d, W, H){ const dy = (lm[i].y - lm[d].y) * H, dx = Math.abs(lm[i].x - lm[d].x) * W; return dx > 1 ? grados(Math.atan2(dy, dx)) : null; }   // positivo = el lado izquierdo más bajo
+// cabeza: cuánto baja la nariz respecto de las orejas, pasado a grados aproximados (la nariz está ~2/3 del ancho de la cabeza por delante de las orejas)
+const frGrados = (d, b) => d == null || b == null ? null : grados(Math.asin(Math.max(-1, Math.min(1, (d - b) / .67))));   // positivo = cabeza más baja que en el encuadre
 function frMedidas(lm, W, H){
-  const vis = i => lm[i] && (lm[i].visibility ?? 1) > .5, P = i => ({ x:lm[i].x * W, y:lm[i].y * H });
+  const vv = (i, u = .5) => lm[i] && (lm[i].visibility ?? 1) > u, vis = i => vv(i), P = i => ({ x:lm[i].x * W, y:lm[i].y * H });
   if (!vis(11) || !vis(12)) return null;
   const sw = Math.abs(lm[11].x - lm[12].x) * W, mS = { x:(P(11).x + P(12).x) / 2, y:(P(11).y + P(12).y) / 2 };
   const m = { sc:sw, hombros:frInclin(lm, 11, 12, W, H) };
-  if (vis(15) && vis(16)) m.manos = frInclin(lm, 15, 16, W, H);
-  if (vis(13) && vis(14)) m.codos = Math.abs(lm[13].x - lm[14].x) * W / (sw || 1);
-  if ([13, 14, 15, 16].every(vis)) { m.codoI = tecAng(P(11), P(13), P(15)); m.codoD = tecAng(P(12), P(14), P(16)); m.brazos = Math.abs(m.codoI - m.codoD); }
+  if (vv(15, .75) && vv(16, .75)) m.manos = frInclin(lm, 15, 16, W, H);
+  if ([11, 12, 13, 14, 15, 16].every(i => vv(i, .8))) { m.codoI = tecAng(P(11), P(13), P(15)); m.codoD = tecAng(P(12), P(14), P(16)); m.brazos = Math.abs(m.codoI - m.codoD); }
   if ([25, 26, 27, 28].every(vis)) { const aa = Math.abs(lm[27].x - lm[28].x); if (aa > .01) m.rodillas = Math.abs(lm[25].x - lm[26].x) / aa; }
-  if (vis(23) && vis(24)) { const mH = { x:(P(23).x + P(24).x) / 2, y:(P(23).y + P(24).y) / 2 }; if (mH.y - mS.y > 10) m.tronco = grados(Math.atan2(mS.x - mH.x, mH.y - mS.y)); }   // positivo = hacia la izquierda del remero
-  if (vis(0)) m.cabeza = (P(0).x - mS.x) / (sw || 1) * 100;   // % del ancho de hombros; positivo = hacia la izquierda del remero
+  // tronco de costado: con la cadera si se ve; si no, contra el medio de las rodillas (largo del tronco ≈ 1,4 anchos de hombros)
+  if (vis(23) && vis(24) && (P(23).y + P(24).y) / 2 - mS.y > 10) { const mH = { x:(P(23).x + P(24).x) / 2, y:(P(23).y + P(24).y) / 2 }; m.tronco = grados(Math.atan2(mS.x - mH.x, mH.y - mS.y)); }
+  else if (vis(25) && vis(26)) m.tronco = grados(Math.atan2(mS.x - (P(25).x + P(26).x) / 2, 1.4 * sw));   // positivo = hacia la izquierda del remero
+  // cuello (orejas → hombros) y cabeza (nariz → orejas)
+  if (vv(7, .4) && vv(8, .4)) {
+    const mE = { x:(P(7).x + P(8).x) / 2, y:(P(7).y + P(8).y) / 2 }, ed = Math.abs(P(7).x - P(8).x);
+    if (sw > 1) m.cuello = (mS.y - mE.y) / sw;
+    if (vis(0) && ed > 5) m.cab = (P(0).y - mE.y) / ed;
+  }
   return m;
 }
 function frEvaluar(lm, vw, vh, luz){
@@ -4090,46 +4147,59 @@ function frEvaluar(lm, vw, vh, luz){
   add('luz', luz == null || luz >= 55, 'Luz suficiente', luz != null && luz < 55 ? 'Hay poca luz: prendé una lámpara o abrí la cortina.' : '');
   if (!lm) { add('cuerpo', false, 'Se ve una persona', 'No encuentro a nadie: sentate en el ergómetro, de frente al teléfono.'); return { chk, ok:false }; }
   const dentro = i => lm[i] && (lm[i].visibility ?? 1) > .5 && lm[i].x > .02 && lm[i].x < .98 && lm[i].y > .02 && lm[i].y < .98;
+  // las manos y los codos no se exigen: desde el soporte muchas veces no se ven
   const falta = [];
   if (!dentro(0)) falta.push('la cabeza');
   if (!dentro(11) || !dentro(12)) falta.push('los hombros');
-  if (!dentro(13) || !dentro(14)) falta.push('los codos');
-  if (!dentro(15) || !dentro(16)) falta.push('las manos');
   if (!dentro(25) || !dentro(26)) falta.push('las rodillas');
   add('cuerpo', !falta.length, 'Cuerpo en cuadro', falta.length ? `No se ve${falta.length > 1 || /^l(os|as) /.test(falta[0]) ? 'n' : ''} ${falta.join(', ')}.` : '');
-  if (!lm[11] || !lm[12] || !lm[13] || !lm[14]) return { chk, ok:false };
-  const P = i => ({ x:lm[i].x * vw, y:lm[i].y * vh }), sw = Math.abs(lm[11].x - lm[12].x) * vw;
-  const brazo = (Math.hypot(P(11).x - P(13).x, P(11).y - P(13).y) + Math.hypot(P(12).x - P(14).x, P(12).y - P(14).y)) / 2 || 1;
-  add('frente', sw / brazo > .7, 'De frente al teléfono', sw / brazo <= .7 ? 'Estás de costado o en diagonal: poné el teléfono en el soporte del monitor, mirando hacia vos.' : '');
+  if (!lm[11] || !lm[12]) return { chk, ok:false };
+  const P = i => ({ x:lm[i].x * vw, y:lm[i].y * vh }), sw = Math.abs(lm[11].x - lm[12].x) * vw, vis = i => lm[i] && (lm[i].visibility ?? 1) > .5;
+  // de frente los hombros se ven anchos: contra el largo del brazo, o si no se ven los codos, contra el ancho de la cabeza
+  let frente = true;
+  if (vis(13) && vis(14)) { const brazo = (Math.hypot(P(11).x - P(13).x, P(11).y - P(13).y) + Math.hypot(P(12).x - P(14).x, P(12).y - P(14).y)) / 2 || 1; frente = sw / brazo > .7; }
+  else if (vis(7) && vis(8)) frente = sw / (Math.abs(P(7).x - P(8).x) || 1) > 1.5;
+  add('frente', frente, 'De frente al teléfono', frente ? '' : 'Estás de costado o en diagonal: poné el teléfono en el soporte del monitor, mirando hacia vos.');
   const cx = (lm[11].x + lm[12].x) / 2;
   add('centro', cx > .3 && cx < .7, 'Centrado', cx <= .3 || cx >= .7 ? 'Girá un poco el teléfono para quedar en el medio de la imagen.' : '');
   return { chk, ok:chk.every(c => c.ok), m:frMedidas(lm, vw, vh) };
 }
+// postura de referencia: la del encuadre (sentado, mirando el monitor). La cabeza y el cuello se comparan contra ella.
+function frBase(m){
+  if (!m) return; const B = TEC.base || (TEC.base = {}), ema = (k, v) => { if (v != null && isFinite(v)) B[k] = B[k] == null ? v : B[k] * .8 + v * .2; };
+  ema('cuello', m.cuello); ema('cab', m.cab);
+}
 const FR_REF = {
   hombros:v => Math.abs(v) < 3 ? 'v' : Math.abs(v) < 6 ? 'a' : 'r',
+  elev:v => v < 18 ? 'v' : v < 28 ? 'a' : 'r',
+  cabBaja:v => v < 12 ? 'v' : v < 20 ? 'a' : 'r',
+  pera:v => v < 12 ? 'v' : v < 20 ? 'a' : 'r',
+  tronco:v => Math.abs(v) < 4 ? 'v' : Math.abs(v) < 8 ? 'a' : 'r',
   manos:v => Math.abs(v) < 3 ? 'v' : Math.abs(v) < 6 ? 'a' : 'r',
-  codos:v => v >= .9 && v <= 1.5 ? 'v' : v >= .8 && v <= 1.7 ? 'a' : 'r',
   brazos:v => v < 10 ? 'v' : v < 18 ? 'a' : 'r',
   rodillas:v => v >= .8 && v <= 1.6 ? 'v' : v >= .65 && v <= 1.9 ? 'a' : 'r',
-  tronco:v => Math.abs(v) < 4 ? 'v' : Math.abs(v) < 8 ? 'a' : 'r',
-  cabeza:v => Math.abs(v) < 12 ? 'v' : Math.abs(v) < 20 ? 'a' : 'r',
   relacion:v => TEC_REF.relacion(v),
+  // de la v87 (análisis guardados)
+  codos:v => v >= .9 && v <= 1.5 ? 'v' : v >= .8 && v <= 1.7 ? 'a' : 'r',
+  cabeza:v => Math.abs(v) < 12 ? 'v' : Math.abs(v) < 20 ? 'a' : 'r',
 };
 function frDibujar(x, lm, W, H, col){
-  const vis = i => lm[i] && (lm[i].visibility ?? 1) > .5, p = i => [lm[i].x * W, lm[i].y * H];
-  const seg = [[11, 12, col.hombros], [11, 13, col.brazos], [13, 15, col.brazos], [12, 14, col.brazos], [14, 16, col.brazos], [15, 16, col.manos], [11, 23, col.tronco], [12, 24, col.tronco], [23, 24, col.tronco], [23, 25, col.rodillas], [24, 26, col.rodillas], [25, 27, col.rodillas], [26, 28, col.rodillas]];
+  const vis = i => lm[i] && (lm[i].visibility ?? 1) > .5, p = i => [lm[i].x * W, lm[i].y * H], cab = col.cabeza || col.hombros;
+  const seg = [[11, 12, col.hombros], [11, 13, col.brazos], [13, 15, col.brazos], [12, 14, col.brazos], [14, 16, col.brazos], [15, 16, col.manos], [11, 23, col.tronco], [12, 24, col.tronco], [23, 24, col.tronco], [23, 25, col.rodillas], [24, 26, col.rodillas], [25, 27, col.rodillas], [26, 28, col.rodillas], [7, 8, cab]];
   x.lineWidth = Math.max(4, W / 200); x.lineCap = 'round';
   seg.forEach(([a, b, c]) => { if (!vis(a) || !vis(b)) return; x.strokeStyle = c; x.beginPath(); x.moveTo(...p(a)); x.lineTo(...p(b)); x.stroke(); });
-  [[0, col.hombros], [11, col.hombros], [12, col.hombros], [13, col.brazos], [14, col.brazos], [15, col.manos], [16, col.manos], [25, col.rodillas], [26, col.rodillas]].forEach(([i, c]) => { if (!vis(i)) return; const [a, b] = p(i); x.fillStyle = c; x.beginPath(); x.arc(a, b, Math.max(6, W / 140), 0, 7); x.fill(); });
+  [[0, cab], [11, col.hombros], [12, col.hombros], [13, col.brazos], [14, col.brazos], [15, col.manos], [16, col.manos], [25, col.rodillas], [26, col.rodillas]].forEach(([i, c]) => { if (!vis(i)) return; const [a, b] = p(i); x.fillStyle = c; x.beginPath(); x.arc(a, b, Math.max(6, W / 140), 0, 7); x.fill(); });
 }
-// colores en vivo de frente: hombros, manillar, brazos y tronco todo el tiempo (suavizado); rodillas cerca del ataque
+// colores en vivo de frente: hombros (parejos y sin subir), cabeza, manillar, brazos y tronco todo el tiempo (suavizado); rodillas cerca del ataque
 function frColorVivo(lm){
   const vid = $('tecVid'), W = vid.videoWidth || 1280, H = vid.videoHeight || 720, m = lm && frMedidas(lm, W, H);
-  const C = TEC.col || (TEC.col = { hombros:TEC_V, brazos:TEC_V, manos:TEC_V, tronco:TEC_V, rodillas:TEC_V });
+  const C = TEC.col || (TEC.col = { hombros:TEC_V, brazos:TEC_V, manos:TEC_V, tronco:TEC_V, rodillas:TEC_V, cabeza:TEC_V });
   if (!m) return C;
-  const S = TEC.frS || (TEC.frS = {}), ema = (k, v) => v == null ? null : (S[k] = S[k] == null ? v : S[k] * .7 + v * .3);
-  const h = ema('h', m.hombros), mn = ema('m', m.manos), b = ema('b', m.brazos), t = ema('t', m.tronco);
-  if (h != null) C.hombros = TEC_COLOR[FR_REF.hombros(h)];
+  const S = TEC.frS || (TEC.frS = {}), ema = (k, v) => v == null ? null : (S[k] = S[k] == null ? v : S[k] * .7 + v * .3), B = TEC.base || {}, peor = (a, b) => [a, b].includes('r') ? 'r' : [a, b].includes('a') ? 'a' : 'v';
+  const h = ema('h', m.hombros), mn = ema('m', m.manos), b = ema('b', m.brazos), t = ema('t', m.tronco), cu = ema('c', m.cuello), cb = ema('k', m.cab);
+  const el = cu != null && B.cuello ? (1 - cu / B.cuello) * 100 : null, g = frGrados(cb, B.cab);
+  if (h != null) C.hombros = TEC_COLOR[peor(FR_REF.hombros(h), el != null ? FR_REF.elev(el) : 'v')];
+  if (g != null) C.cabeza = TEC_COLOR[FR_REF.cabBaja(Math.abs(g))];
   if (mn != null) C.manos = TEC_COLOR[FR_REF.manos(mn)];
   if (b != null) C.brazos = TEC_COLOR[FR_REF.brazos(b)];
   if (t != null) C.tronco = TEC_COLOR[FR_REF.tronco(t)];
@@ -4150,15 +4220,22 @@ function tecCiclos(S, val, umbral){
   for (let n = 0; n < at.length - 1; n++) { const a = at[n], b = at[n + 1], f = fi.find(i => i > a && i < b); if (f != null) out.push({ a, f, b }); }
   return out;
 }
-function frAnalizar(F, W, H){
+function frAnalizar(F, W, H, base){
   const S = F.filter(c => c.lm).map(c => { const m = frMedidas(c.lm.map(z => ({ x:z[0], y:z[1], visibility:z[2] })), W, H); return m ? { t:c.t, ...m } : null; }).filter(Boolean);
   if (S.length < 20) return [];
-  const med = S.map(q => q.sc).sort((a, b) => a - b)[Math.floor(S.length / 2)] || 1;
+  const mediana = a => { const v = a.filter(x => x != null && isFinite(x)).sort((x, y) => x - y); return v.length ? v[Math.floor(v.length / 2)] : null; };
+  const med = mediana(S.map(q => q.sc)) || 1;
+  // referencia de cabeza y cuello: la del encuadre; si no hay (análisis sin encuadre), la postura típica del video
+  const B = { cuello:base && base.cuello || mediana(S.map(q => q.cuello)), cab:base && base.cab != null ? base.cab : mediana(S.map(q => q.cab)) };
+  S.forEach(q => { q.elev = q.cuello != null && B.cuello ? (1 - q.cuello / B.cuello) * 100 : null; q.gr = frGrados(q.cab, B.cab); });
   // de frente, el remero se acerca a la cámara en el ataque (se ve más grande) y se aleja en el final
-  const C = tecCiclos(S, q => -q.sc / med, .08), m = (a, b, k) => tecProm(S.slice(Math.max(0, a), Math.min(S.length, b + 1)), q => q[k]);
-  const A = C.map(({ a, f, b }, n) => ({ n:n + 1, ini:S[a].t, fin:S[f].t, prox:S[b].t, drive:S[f].t - S[a].t, recobro:S[b].t - S[f].t, spm:60 / (S[b].t - S[a].t),
-    hombros:m(a, f, 'hombros'), manos:m(f - 3, f + 3, 'manos'), codos:m(f - 2, f + 2, 'codos'), brazos:m(Math.round(a + (f - a) * .5), f + 2, 'brazos'),
-    rodillas:m(a - 2, a + 2, 'rodillas'), tronco:m(a, f, 'tronco'), cabeza:m(a, b, 'cabeza') }));
+  const C = tecCiclos(S, q => -q.sc / med, .08);
+  const en = (t0, t1, f, min = 1) => { const v = S.filter(q => q.t >= t0 && q.t <= t1).map(f).filter(x => x != null && isFinite(x)); return v.length >= min ? v.reduce((a, b) => a + b, 0) / v.length : null; };
+  const A = C.map(({ a, f, b }, n) => { const ini = S[a].t, fin = S[f].t, d = fin - ini;
+    return { n:n + 1, ini, fin, prox:S[b].t, drive:d, recobro:S[b].t - fin, spm:60 / (S[b].t - ini),
+      hombros:en(ini, fin, q => q.hombros), elev:en(ini, ini + d * .7, q => q.elev), tronco:en(ini, fin, q => q.tronco),
+      cabBaja:en(fin - .1, fin + .4, q => q.gr), pera:en(ini - .3, ini + .15, q => q.gr == null ? null : -q.gr),
+      manos:en(fin - .15, fin + .15, q => q.manos), brazos:en(ini + d * .5, fin + .1, q => q.brazos, 3), rodillas:en(ini - .1, ini + .1, q => q.rodillas) }; });
   return frEstados(A);
 }
 function tecIncompletas(A){
@@ -4170,7 +4247,7 @@ function tecIncompletas(A){
 function frEstados(A){
   tecIncompletas(A);
   A.forEach(q => {
-    q.est = {}; ['hombros', 'manos', 'codos', 'brazos', 'rodillas', 'tronco', 'cabeza'].forEach(k => { if (q[k] != null && isFinite(q[k])) q.est[k] = FR_REF[k](q[k]); });
+    q.est = {}; ['hombros', 'elev', 'cabBaja', 'pera', 'tronco', 'manos', 'brazos', 'rodillas'].forEach(k => { if (q[k] != null && isFinite(q[k])) q.est[k] = FR_REF[k](q[k]); });
     q.est.relacion = FR_REF.relacion(q.recobro / q.drive);
     const vals = Object.values(q.est); q.peor = vals.includes('r') ? 'r' : vals.includes('a') ? 'a' : 'v';
   });
@@ -4178,47 +4255,55 @@ function frEstados(A){
 }
 const frLado = v => v > 0 ? 'izquierdo' : 'derecho', frLada = v => v > 0 ? 'izquierda' : 'derecha';
 const FR_FALLA = {
-  hombros:q => `Hombro ${frLado(q.hombros)} más bajo`, manos:q => `Manillar torcido (mano ${frLada(q.manos)} más baja)`,
-  codos:q => q.codos > 1.5 ? 'Codos muy abiertos' : 'Codos muy cerrados', brazos:() => 'Brazos desparejos',
-  rodillas:q => q.rodillas > 1.6 ? 'Rodillas abiertas' : 'Rodillas cerradas', tronco:q => `Tronco inclinado a tu ${frLada(q.tronco)}`,
-  cabeza:q => `Cabeza corrida a tu ${frLada(q.cabeza)}`, relacion:() => 'Recobro apurado',
+  hombros:q => `Hombro ${frLado(q.hombros)} más bajo`, elev:() => 'Hombros suben', cabBaja:() => 'Cabeza baja en el final', pera:() => 'Pera arriba en el ataque',
+  tronco:q => `Tronco inclinado a tu ${frLada(q.tronco)}`, manos:q => `Manillar torcido (mano ${frLada(q.manos)} más baja)`, brazos:() => 'Un brazo dobla distinto',
+  rodillas:q => q.rodillas > 1.6 ? 'Rodillas abiertas' : 'Rodillas cerradas', relacion:() => 'Recobro apurado',
+  codos:q => q.codos > 1.5 ? 'Codos muy abiertos' : 'Codos muy cerrados', cabeza:q => `Cabeza corrida a tu ${frLada(q.cabeza)}`,
 };
+// momento de la palada en el que se ve cada falla (para saltar ahí desde las tarjetas o la lista)
+function frMomento(k, q){ const d = q.fin - q.ini; return { manos:q.fin, cabBaja:q.fin + .1, codos:q.fin, pera:q.ini, rodillas:q.ini, brazos:q.ini + d * .85, relacion:q.fin + q.recobro * .5 }[k] ?? q.ini + d * .4; }
 function frSemaforo(A0){
   const A = A0.filter(q => !q.incompleta).length >= 2 ? A0.filter(q => !q.incompleta) : A0, r = {};
-  const f = (k, txt) => { const v = tecProm(A, q => k === 'relacion' ? q.recobro / q.drive : q[k]); r[k] = { v, c:v == null ? '' : FR_REF[k](v), txt:v == null ? 'Sin datos suficientes: no se vio bien en el video.' : txt(v, FR_REF[k](v)) }; };
-  f('hombros', (v, c) => c === 'v' ? 'Hombros parejos.' : `El hombro ${frLado(v)} va más bajo que el otro.`);
-  f('manos', (v, c) => c === 'v' ? 'Manillar parejo en el final.' : `El manillar llega torcido: la mano ${frLada(v)} más baja.`);
-  f('codos', (v, c) => c === 'v' ? 'Codos bien en el final.' : v > 1.5 ? 'Codos muy abiertos en el final: llevalos más cerca del cuerpo.' : 'Codos muy cerrados en el final.');
-  f('brazos', (v, c) => c === 'v' ? 'Los dos brazos tiran parejo.' : `Un brazo se dobla distinto que el otro (${Math.round(v)}° de diferencia en el codo).`);
-  f('rodillas', (v, c) => c === 'v' ? 'Rodillas alineadas en el ataque.' : v > 1.6 ? 'Las rodillas se abren en el ataque.' : 'Las rodillas se juntan en el ataque.');
-  f('tronco', (v, c) => c === 'v' ? 'Tronco derecho, sin inclinarse de costado.' : `El tronco se inclina hacia tu ${frLada(v)}.`);
-  f('cabeza', (v, c) => c === 'v' ? 'Cabeza centrada.' : `La cabeza va corrida hacia tu ${frLada(v)}.`);
+  const f = (k, txt, nada) => { const v = tecProm(A, q => k === 'relacion' ? q.recobro / q.drive : q[k]); r[k] = { v, c:v == null ? '' : FR_REF[k](v), txt:v == null ? (nada || 'Sin datos suficientes: no se vio bien en el video.') : txt(v, FR_REF[k](v)) }; };
+  f('hombros', (v, c) => c === 'v' ? 'Hombros parejos: ninguno cae.' : `El hombro ${frLado(v)} va más bajo que el otro.`);
+  f('elev', (v, c) => c === 'v' ? 'Los hombros se quedan abajo al empujar.' : `Al empujar subís los hombros hacia las orejas: el cuello se acorta un ${Math.round(v)} %.`, 'No se ven bien las orejas: no puedo medir si suben los hombros.');
+  f('cabBaja', (v, c) => c === 'v' ? 'La cabeza se mantiene en el final.' : `En el final bajás la cabeza unos ${Math.round(v)}° (mirada al piso o al manillar).`, 'No se ven bien la cara y las orejas.');
+  f('pera', (v, c) => c === 'v' ? 'La pera no se levanta en el ataque.' : `En el ataque levantás la pera unos ${Math.round(v)}°.`, 'No se ven bien la cara y las orejas.');
+  f('tronco', (v, c) => c === 'v' ? 'Tronco derecho, sin irse de costado.' : `El tronco se va hacia tu ${frLada(v)} unos ${Math.round(Math.abs(v))}°.`);
+  f('manos', (v, c) => c === 'v' ? 'Manillar parejo en el final.' : `El manillar llega torcido: la mano ${frLada(v)} más baja.`, 'Las manos no se ven claro desde el soporte (normal): para esto conviene que te filme otra persona.');
+  f('brazos', (v, c) => c === 'v' ? 'Los dos brazos doblan parejo.' : `Un brazo dobla distinto que el otro (${Math.round(v)}° de diferencia en el codo).`, 'Los codos quedan tapados por el cuerpo al final (normal desde el soporte): no se evalúa.');
+  f('rodillas', (v, c) => c === 'v' ? 'Rodillas alineadas con los pies en el ataque.' : v > 1.6 ? 'En el ataque las rodillas se abren más que los pies.' : 'En el ataque las rodillas se juntan más que los pies.');
   f('relacion', (v, c) => v < 1.7 ? 'El recobro es apurado comparado con el drive.' : 'Buen ritmo: recobro más lento que el drive.');
   return r;
 }
 function frMarcas(q, t, c, W, H, R2, pt){
-  const cerca = (a, w = .4) => Math.abs(t - a) <= w, enDrive = t >= q.ini - .05 && t <= q.fin + .3, medio = (a, b) => ({ x:(pt(a).x + pt(b).x) / 2, y:(pt(a).y + pt(b).y) / 2 });
-  const vis = i => c.lm[i] && c.lm[i][2] > .5, e = q.est, M2 = [];
-  if (e.hombros && e.hombros !== 'v' && enDrive && vis(11) && vis(12)) M2.push([pt(q.hombros > 0 ? 11 : 12), e.hombros, FR_FALLA.hombros(q)]);
-  if (e.manos && e.manos !== 'v' && cerca(q.fin) && vis(15) && vis(16)) M2.push([pt(q.manos > 0 ? 15 : 16), e.manos, FR_FALLA.manos(q)]);
-  if (e.codos && e.codos !== 'v' && cerca(q.fin) && vis(13) && vis(14)) { M2.push([pt(13), e.codos, FR_FALLA.codos(q)]); M2.push([pt(14), e.codos, '']); }
-  if (e.brazos && e.brazos !== 'v' && t >= q.ini + (q.fin - q.ini) * .5 && t <= q.fin + .3 && [11, 12, 13, 14, 15, 16].every(vis)) { const m = frMedidas(c.lm.map(z => ({ x:z[0], y:z[1], visibility:z[2] })), W, H); if (m && m.codoI != null) M2.push([pt(m.codoI < m.codoD ? 13 : 14), e.brazos, FR_FALLA.brazos(q)]); }
-  if (e.rodillas && e.rodillas !== 'v' && cerca(q.ini) && vis(25) && vis(26)) { M2.push([pt(25), e.rodillas, FR_FALLA.rodillas(q)]); M2.push([pt(26), e.rodillas, '']); }
-  if (e.tronco && e.tronco !== 'v' && enDrive && vis(11) && vis(12)) M2.push([medio(11, 12), e.tronco, FR_FALLA.tronco(q)]);
-  if (e.cabeza && e.cabeza !== 'v' && enDrive && vis(0)) M2.push([pt(0), e.cabeza, FR_FALLA.cabeza(q)]);
+  const d = q.fin - q.ini, cerca = (a, w = .4) => Math.abs(t - a) <= w, enDrive = t >= q.ini - .05 && t <= q.fin + .3, medio = (a, b) => ({ x:(pt(a).x + pt(b).x) / 2, y:(pt(a).y + pt(b).y) / 2 });
+  const vis = (i, u = .5) => c.lm[i] && c.lm[i][2] > u, e = q.est, M2 = [], mal = k => e[k] && e[k] !== 'v';
+  if (mal('hombros') && enDrive && vis(11) && vis(12)) M2.push([pt(q.hombros > 0 ? 11 : 12), e.hombros, FR_FALLA.hombros(q)]);
+  if (mal('elev') && t >= q.ini - .05 && t <= q.ini + d * .8 && vis(11) && vis(12)) { M2.push([pt(11), e.elev, FR_FALLA.elev(q)]); M2.push([pt(12), e.elev, '']); }
+  if (mal('cabBaja') && t >= q.fin - .15 && t <= q.fin + .5 && vis(0)) M2.push([pt(0), e.cabBaja, FR_FALLA.cabBaja(q)]);
+  if (mal('pera') && cerca(q.ini, .35) && vis(0)) M2.push([pt(0), e.pera, FR_FALLA.pera(q)]);
+  if (mal('tronco') && enDrive && vis(11) && vis(12)) M2.push([medio(11, 12), e.tronco, FR_FALLA.tronco(q)]);
+  if (mal('manos') && cerca(q.fin) && vis(15, .75) && vis(16, .75)) M2.push([pt(q.manos > 0 ? 15 : 16), e.manos, FR_FALLA.manos(q)]);
+  if (mal('brazos') && t >= q.ini + d * .5 && t <= q.fin + .3 && [11, 12, 13, 14, 15, 16].every(i => vis(i, .8))) { const m = frMedidas(c.lm.map(z => ({ x:z[0], y:z[1], visibility:z[2] })), W, H); if (m && m.codoI != null) M2.push([pt(m.codoI < m.codoD ? 13 : 14), e.brazos, FR_FALLA.brazos(q)]); }
+  if (mal('rodillas') && cerca(q.ini) && vis(25) && vis(26)) { M2.push([pt(25), e.rodillas, FR_FALLA.rodillas(q)]); M2.push([pt(26), e.rodillas, '']); }
   return M2;
 }
-function frAhora(c, W, H){
+function frAhora(c, W, H, R2){
   const m = frMedidas(c.lm.map(z => ({ x:z[0], y:z[1], visibility:z[2] })), W, H); if (!m) return '';
-  const g = v => v == null ? '–' : Math.round(Math.abs(v)) + '°';
-  return ` · hombros ${g(m.hombros)}${m.manos != null ? ' · manillar ' + g(m.manos) : ''}${m.codoI != null ? ` · codos ${Math.round(m.codoI)}° / ${Math.round(m.codoD)}°` : ''}`;
+  const B = R2.base || {}, g = frGrados(m.cab, B.cab), el = m.cuello != null && B.cuello ? (1 - m.cuello / B.cuello) * 100 : null;
+  let s = ` · hombros ${m.hombros == null ? '–' : Math.round(Math.abs(m.hombros)) + '°' + (Math.abs(m.hombros) >= 3 ? ' (cae el ' + frLado(m.hombros) + ')' : ' de diferencia')}`;
+  if (el != null) s += el >= 10 ? ` · hombros subidos ${Math.round(el)} %` : ' · hombros abajo';
+  if (g != null) s += Math.abs(g) < 5 ? ' · cabeza normal' : ` · cabeza ${g > 0 ? 'baja' : 'arriba'} ${Math.round(Math.abs(g))}°`;
+  if (m.tronco != null) s += ` · tronco ${Math.abs(m.tronco) < 2 ? 'derecho' : Math.round(Math.abs(m.tronco)) + '° a tu ' + frLada(m.tronco)}`;
+  return s;
 }
 function frTextoIA(R2){
-  const S2 = R2.sem, u = (v, d = 0) => v == null ? '–' : (Math.round(v * 10 ** d) / 10 ** d).toFixed(d).replace('.', ','), A = R2.paladas.filter(q => !q.incompleta);
-  let t = `Sos entrenador/a de remo indoor (Concept2 RowErg). Analicé mi técnica con un video de frente (teléfono en el soporte del monitor) de ${TEC_SEG} segundos y detección de postura (ángulos en 2D, aproximados). Explicame en lenguaje simple qué está bien, qué corregir primero y con qué ejercicio o consigna, sin repetir los números. Respondé en español.\n\n`;
+  const S2 = R2.sem, u = (v, d = 0) => v == null ? '–' : (Math.round(v * 10 ** d) / 10 ** d).toFixed(d).replace('.', ','), A = R2.paladas.filter(q => !q.incompleta), s = k => S2[k] ? S2[k].v : null;
+  let t = `Sos entrenador/a de remo indoor (Concept2 RowErg). Analicé mi técnica con un video de frente (teléfono en el soporte del monitor) de ${TEC_SEG} segundos y detección de postura (medidas en 2D, aproximadas). Explicame en lenguaje simple qué está bien, qué corregir primero y con qué ejercicio o consigna, sin repetir los números. Respondé en español.\n\n`;
   t += `Remero/a: ${R2.nombre} · ${new Date(R2.fecha).toLocaleString('es-AR', { hour12:false })} · ${A.length} paladas · ${u(R2.spm)} paladas/min\n`;
-  t += `Promedios: inclinación de hombros ${u(S2.hombros.v, 1)}° (positivo = hombro izquierdo más bajo) · inclinación del manillar en el final ${u(S2.manos.v, 1)}° · separación de codos en el final ${u(S2.codos.v, 2)} veces el ancho de hombros · diferencia entre codos izquierdo y derecho ${u(S2.brazos.v)}° · separación de rodillas en el ataque ${u(S2.rodillas.v, 2)} veces la de los tobillos · inclinación lateral del tronco ${u(S2.tronco.v, 1)}° · cabeza corrida ${u(S2.cabeza.v)} % del ancho de hombros · recobro/drive ${u(S2.relacion.v, 1)}\n\nPor palada (hombros °, manillar °, codos, diferencia de codos °, rodillas, drive s, recobro s):\n`;
-  A.forEach(q => { const f = Object.keys(q.est).filter(k => q.est[k] !== 'v').map(k => FR_FALLA[k](q)); t += `${q.n}: ${u(q.hombros, 1)}, ${u(q.manos, 1)}, ${u(q.codos, 2)}, ${u(q.brazos)}, ${u(q.rodillas, 2)}, ${u(q.drive, 2)}, ${u(q.recobro, 2)}${f.length ? ' · ' + f.join(', ') : ''}\n`; });
+  t += `Promedios: diferencia de altura entre hombros ${u(s('hombros'), 1)}° (positivo = hombro izquierdo más bajo) · hombros que suben al empujar (cuello más corto que sentado quieto) ${u(s('elev'))} % · cabeza que baja en el final ${u(s('cabBaja'))}° · pera que sube en el ataque ${u(s('pera'))}° · tronco inclinado de costado ${u(s('tronco'), 1)}° (positivo = hacia la izquierda) · manillar torcido en el final ${u(s('manos'), 1)}° · recobro/drive ${u(s('relacion'), 1)}\n\nPor palada (hombros °, hombros suben %, cabeza baja °, pera arriba °, tronco de costado °, drive s, recobro s):\n`;
+  A.forEach(q => { const f = Object.keys(q.est).filter(k => q.est[k] !== 'v').map(k => FR_FALLA[k](q)); t += `${q.n}: ${u(q.hombros, 1)}, ${u(q.elev)}, ${u(q.cabBaja)}, ${u(q.pera)}, ${u(q.tronco, 1)}, ${u(q.drive, 2)}, ${u(q.recobro, 2)}${f.length ? ' · ' + f.join(', ') : ''}\n`; });
   return t;
 }
 // ---- vista de costado: lo que antes estaba fijo en el reproductor ----
@@ -4249,15 +4334,16 @@ const TEC_MODOS = {
     tarjetas:[['tibia', 'Tibia en el ataque', '°', 0], ['adelante', 'Tronco adelante (ataque)', '°', 0], ['atras', 'Tronco atrás (final)', '°', 0], ['relacion', 'Recobro / drive', '', 1], ['brazos', 'Brazos', ' %', 0], ['espalda', 'Espalda', ' %', 0]],
     columnas:u => [['Rodilla', q => u(q.rod) + '°'], ['Tibia', q => u(q.tibia) + '°', 'tibia'], ['Adel.', q => u(q.adelante) + '°', 'adelante'], ['Atrás', q => u(-q.atras) + '°', 'atras'], ['Drive', q => u(q.drive, 2) + ' s'], ['Recobro', q => u(q.recobro, 2) + ' s', 'relacion']],
     nota:'Ángulos medidos en el video, de perfil (pueden variar unos grados).', sinPaladas:'Revisá que se vea todo el cuerpo de perfil durante la remada y que estés remando, no quieto.',
-    ahora:ladoAhora, marcas:ladoMarcas, ia:() => tecTextoIA() },
+    ahora:ladoAhora, marcas:ladoMarcas, ia:() => tecTextoIA(),
+    momento:(k, q) => ({ tibia:q.ini, adelante:q.ini, atras:q.fin, relacion:q.fin + q.recobro * .5 })[k] ?? q.ini + (q.fin - q.ini) * .6 },
   frente:{ nombre:'De frente', camFrente:true,
-    ubic:'Poné el teléfono en el soporte del monitor, con la pantalla hacia vos (usa la cámara de adelante). Encuadrá sentado en la posición final: piernas estiradas y manillar en el pecho. Tienen que verse la cabeza, los hombros, los codos, las manos y las rodillas.',
-    evaluar:frEvaluar, okTexto:ev => ev.m ? `hombros ${Math.round(Math.abs(ev.m.hombros || 0))}°${ev.m.manos != null ? ' · manillar ' + Math.round(Math.abs(ev.m.manos)) + '°' : ''}` : '',
-    colUno:c => ({ hombros:c, brazos:c, manos:c, tronco:c, rodillas:c }), dibujar:(x, lm, W, H, col) => frDibujar(x, lm, W, H, col),
-    colorVivo:frColorVivo, analizar:frAnalizar, semaforo:frSemaforo, falla:FR_FALLA,
-    tarjetas:[['hombros', 'Hombros', '°', 1], ['manos', 'Manillar (final)', '°', 1], ['codos', 'Codos (final)', ' × hombros', 1], ['brazos', 'Simetría de brazos', '°', 0], ['rodillas', 'Rodillas (ataque)', ' × tobillos', 1], ['tronco', 'Tronco de costado', '°', 1], ['cabeza', 'Cabeza', ' %', 0], ['relacion', 'Recobro / drive', '', 1]],
-    columnas:u => [['Hombros', q => u(Math.abs(q.hombros), 1) + '°', 'hombros'], ['Manillar', q => u(Math.abs(q.manos), 1) + '°', 'manos'], ['Codos', q => u(q.codos, 1), 'codos'], ['Rodillas', q => u(q.rodillas, 1), 'rodillas'], ['Drive', q => u(q.drive, 2) + ' s'], ['Recobro', q => u(q.recobro, 2) + ' s', 'relacion']],
-    nota:'Medidas de frente, en el video (pueden variar unos grados). Izquierda y derecha son las tuyas, no las de la pantalla.', sinPaladas:'Revisá que el teléfono esté firme en el soporte, que se vean los hombros durante toda la remada y que estés remando, no quieto.',
+    ubic:'Poné el teléfono en el soporte del monitor, con la pantalla hacia vos (usa la cámara de adelante). Encuadrá sentado en la posición final, tranquilo y mirando el monitor como cuando remás: esa postura queda de referencia para la cabeza y los hombros. Tienen que verse la cabeza, los hombros y las rodillas (las manos y los codos no hace falta).',
+    evaluar:frEvaluar, okTexto:ev => ev.m ? `hombros ${Math.round(Math.abs(ev.m.hombros || 0))}°${ev.m.cab != null ? ' · cara y orejas a la vista' : ''}` : '',
+    colUno:c => ({ hombros:c, brazos:c, manos:c, tronco:c, rodillas:c, cabeza:c }), dibujar:(x, lm, W, H, col) => frDibujar(x, lm, W, H, col),
+    colorVivo:frColorVivo, analizar:frAnalizar, semaforo:frSemaforo, falla:FR_FALLA, momento:frMomento,
+    tarjetas:[['hombros', 'Hombros parejos', '°', 1], ['elev', 'Hombros que suben', ' %', 0], ['cabBaja', 'Cabeza en el final', '°', 0], ['pera', 'Pera en el ataque', '°', 0], ['tronco', 'Tronco de costado', '°', 1, v => Math.abs(v)], ['relacion', 'Recobro / drive', '', 1], ['manos', 'Manillar (final)', '°', 1, v => Math.abs(v)], ['brazos', 'Simetría de brazos', '°', 0], ['rodillas', 'Rodillas (ataque)', '', 0, null, v => v == null ? '–' : (v >= 1 ? '+' : '−') + Math.round(Math.abs(v - 1) * 100) + ' %']],
+    columnas:u => [['Hombros', q => u(Math.abs(q.hombros), 1) + '°', 'hombros'], ['Suben', q => u(q.elev) + ' %', 'elev'], ['Cabeza', q => u(q.cabBaja) + '°', 'cabBaja'], ['Pera', q => u(q.pera) + '°', 'pera'], ['Tronco', q => u(Math.abs(q.tronco), 1) + '°', 'tronco'], ['Recobro', q => u(q.recobro, 2) + ' s', 'relacion']],
+    nota:'Medidas de frente, en el video (aproximadas). Hombros que suben, cabeza y pera se comparan con tu postura del encuadre. Izquierda y derecha son las tuyas, no las de la pantalla. Si los brazos se doblan antes de terminar de empujar con las piernas se ve de costado (vista De costado).', sinPaladas:'Revisá que el teléfono esté firme en el soporte, que se vean los hombros durante toda la remada y que estés remando, no quieto.',
     ahora:frAhora, marcas:frMarcas, ia:frTextoIA },
 };
 const tm = () => TEC_MODOS[TEC.modo] || TEC_MODOS.lado, rm = R2 => TEC_MODOS[R2.modo] || TEC_MODOS.lado;
@@ -4267,7 +4353,7 @@ function tecModo(m){
   $('tecUbic').textContent = tm().ubic;
   const fr = tm().camFrente;
   if (TEC.frente !== fr) { TEC.frente = fr; if (TEC.stream) tecCamara().catch(() => tecMsg('No se pudo cambiar de cámara.')); }
-  TEC.okDicho = false; TEC.okDesde = 0; TEC.dijo = ''; TEC.suave = null; TEC.lado = null;
+  TEC.okDicho = false; TEC.okDesde = 0; TEC.dijo = ''; TEC.suave = null; TEC.lado = null; TEC.base = null;
 }
 document.querySelectorAll('[data-modo]').forEach(b => b.onclick = () => { if (TEC.fase === 'grabando' || TEC.fase === 'cuenta') return; tecModo(b.dataset.modo); });
 tecModo(CFG.tecModo || 'lado');
