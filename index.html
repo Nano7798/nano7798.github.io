@@ -30,6 +30,21 @@ button:disabled{opacity:.45}
 #tecVis.espejo video,#tecVis.espejo canvas{transform:scaleX(-1)}
 #tecOk{position:absolute;left:0;right:0;bottom:0;padding:10px 12px;font-weight:700;font-size:18px;background:rgba(0,0,0,.55);color:#fff}
 #tecOk.ok{background:rgba(34,140,90,.85)}
+#tecChips{position:absolute;left:8px;top:8px;display:flex;flex-direction:column;gap:5px;pointer-events:none}
+#tecChips span{display:flex;align-items:center;gap:6px;background:rgba(0,0,0,.6);color:#fff;border-radius:16px;padding:3px 10px 3px 4px;font-size:14px;font-weight:600;width:max-content}
+#tecChips b{width:20px;height:20px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:13px;background:#c4574f}
+#tecChips span.si b{background:#2f9e6a}
+#tecFull{position:absolute;right:8px;top:8px;background:rgba(0,0,0,.6);color:#fff;border:0;border-radius:10px;padding:6px 12px;font-size:15px}
+#tecVis.full{position:fixed;inset:0;z-index:9998;border-radius:0;margin:0;aspect-ratio:auto}
+#tecVis.full #tecOk{font-size:22px;padding:14px 16px}
+#tecVis.full #tecChips span{font-size:17px}
+#tecRec{position:absolute;right:8px;bottom:56px;background:#c4574f;color:#fff;border-radius:8px;padding:4px 10px;font-weight:700;font-size:16px}
+#tecRes video{width:100%;border-radius:12px;background:#000;margin-top:10px}
+.tecSem{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+.tecSem div{background:#232a33;border-radius:10px;padding:10px;border-left:6px solid #6b7684}
+.tecSem div.v{border-left-color:#2f9e6a}.tecSem div.a{border-left-color:#d6a43a}.tecSem div.r{border-left-color:#c4574f}
+.tecSem b{display:block;font-size:22px}.tecSem small{color:var(--muted)}
+#tecTabla{width:100%;border-collapse:collapse;margin-top:10px;font-size:14px}#tecTabla td,#tecTabla th{padding:5px 4px;border-bottom:1px solid #2a323c;text-align:right}#tecTabla td:first-child,#tecTabla th:first-child{text-align:left}
 .tecChk{display:flex;align-items:center;gap:10px;padding:7px 0;border-bottom:1px solid #2a323c;font-size:16px}
 .tecChk i{width:22px;height:22px;border-radius:50%;flex:none;background:#3a4350;display:flex;align-items:center;justify-content:center;font-style:normal;font-size:14px;color:#fff}
 .tecChk.si i{background:#2f9e6a}.tecChk.no i{background:#c4574f}
@@ -446,11 +461,12 @@ nav button.on svg{stroke:var(--cel)}
 <section id="vTec" class="hide">
   <div class="atras" data-atras="1">‹ Atrás</div><div class="secTit">Técnica <small style="font-size:16px;color:var(--muted)">beta</small></div>
   <div class="card">
-    <div class="sub">Primera etapa: la app te ayuda a ubicar el teléfono y te avisa por voz cuando la posición está bien. La grabación y el análisis de cada palada vienen en la próxima versión.</div>
+    <div class="sub">La app te guía por voz para ubicar el teléfono. Cuando la posición está bien, cuenta 3, 2, 1, graba 30 segundos de remada y analiza cada palada. El video no sale del teléfono, salvo que lo compartas.</div>
     <div class="note" style="margin-top:8px">Teléfono fijo y horizontal, de costado al ergómetro, a la altura de la cadera y a unos 2 o 3 metros. Sentate en el carro, con las manos en el manillar.</div>
     <div class="row"><button class="pri" id="tecOn">Encender cámara</button><button id="tecGira" class="hide">Cambiar cámara</button><button id="tecOff" class="hide">Apagar</button></div>
-    <div id="tecVis" class="hide"><video id="tecVid" playsinline muted autoplay></video><canvas id="tecCan"></canvas><div id="tecOk">Buscando…</div></div>
+    <div id="tecVis" class="hide"><video id="tecVid" playsinline muted autoplay></video><canvas id="tecCan"></canvas><div id="tecChips"></div><button id="tecFull">Pantalla completa</button><div id="tecRec" class="hide"></div><div id="tecOk">Buscando…</div></div>
     <div id="tecLista" class="hide" style="margin-top:8px"></div>
+    <div id="tecRes" class="hide"></div>
     <div class="note" id="tecMsg"></div>
   </div>
 </section>
@@ -772,7 +788,7 @@ nav button.on svg{stroke:var(--cel)}
 
 <script>
 'use strict';
-const APP_V = 80;
+const APP_V = 84;
 const KEY = 'ergoVivo.v2', KEYH = 'ergoVivo.hist';
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -982,7 +998,7 @@ function renderPlan(){
 function cambioDistancia(){
   if (typeof IV !== 'undefined' && !IV.activo && typeof IVC !== 'undefined') IVC.enPM5 = false;   // el remero eligió otra cosa: las series cargadas ya no cuentan
   resetRun(); renderPlan(); renderVivo();
-  if (dev && dev.gatt.connected && CFG.autoProg) programarPM5();
+  if (dev && dev.gatt.connected && CFG.autoProg) programarPM5(true);
 }
 $('tbPlan').addEventListener('change', e => {
   const el = e.target; if (!el.dataset.k) return;
@@ -1047,7 +1063,9 @@ $('btnBorrar').onclick = () => {
 };
 
 /* ================= pestañas ================= */
+let TAB = 'inicio';
 function tab(w){
+  TAB = w;
   ['inicio','aju','plan','vivo','hist','comp','iv'].forEach(x => {
     $({ inicio:'vInicio', aju:'vAju', plan:'vPlan', vivo:'vVivo', hist:'vHist', comp:'vComp', iv:'vIv' }[x]).classList.toggle('hide', w !== x);
     $({ inicio:'tabInicio', aju:'tabAju', plan:'tabPlan', vivo:'tabVivo', hist:'tabHist', comp:'tabComp', iv:'tabIv' }[x]).classList.toggle('on', w === x || (x === 'inicio' && (w === 'plan' || w === 'iv' || w === 'tec')));
@@ -1331,7 +1349,8 @@ $('btnShareAll').onclick = async () => {
 /* ================= estado de la remada ================= */
 let R, REC = null;
 function resetRun(){
-  R = { running:false, finished:false, tarde:false, t:0, d:0, lastT:0, lastD:0, pace:null, avg:null, spm:null, hr:null, w:null, sw:null, wAvg:null, cal:null, calh:null, dl:null, ratio:null, peak:null, strokes:null, fc:null, drag:null, wstate:0, cross:[], samples:[], spc:[], pal:[] };
+  const wt = R && R.wtype;
+  R = { wtype:wt, running:false, finished:false, tarde:false, t:0, d:0, lastT:0, lastD:0, pace:null, avg:null, spm:null, hr:null, w:null, sw:null, wAvg:null, cal:null, calh:null, dl:null, ratio:null, peak:null, strokes:null, fc:null, drag:null, wstate:0, cross:[], samples:[], spc:[], pal:[] };
   REC = null;
   $('fin').classList.add('hide'); $('lbVivo').innerHTML = ''; $('finDlg').classList.add('hide');
   resetEv(); EV.finalP = null;
@@ -1387,8 +1406,19 @@ function finalizar(t, d){
   R.finished = true; R.running = false; R.t = t; R.d = d; R.lastT = t; R.lastD = d;
   terminar(); if (typeof compFin === 'function') compFin(); schedule();
 }
-function ingestGeneral(t, d, wstate, drag){
+const WT_SERIES = [6, 7, 8, 9, 12];   // tipos de entrenamiento del PM5 que son por intervalos
+function ingestGeneral(t, d, wstate, drag, wtype){
+  if (wtype != null) R.wtype = wtype;
   if (typeof IV !== 'undefined' && IV.activo) { ivTick(t, d, wstate, drag); schedule(); return; }
+  // series cargadas en el PM5 y el remero arrancó sin tocar Empezar: la app pasa sola a contar las series
+  if (typeof IVC !== 'undefined' && IVC.enPM5 && d > 2 && !(wstate >= 10 && wstate <= 12)) {
+    ivEmpezar(); if (IV.activo) { IV.pt = 0; IV.pd = 0; IV.t0 = 0; IV.d0 = 0; IV.dRef = 0; if (TAB !== 'iv' && TAB !== 'vivo') tab('iv'); ivTick(t, d, wstate, drag); schedule(); return; }
+  }
+  // el PM5 está haciendo series que la app no conoce: no se cuenta como una remada única
+  if (!R.running && WT_SERIES.includes(R.wtype) && d > 0) {
+    if (!R.avisoSeries) { R.avisoSeries = true; aviso('El PM5 está haciendo series cargadas en el monitor: esta pantalla no las cuenta. Para registrarlas, armalas en Inicio → Series y pasalas al PM5 desde la app.'); }
+    R.lastT = t; R.lastD = d; R.t = t; R.d = d; R.wstate = wstate; schedule(); return;
+  }
   if (typeof compMov === 'function') compMov(d, R.lastD);
   if (drag) R.drag = drag;
   if (R.finished) {
@@ -1745,7 +1775,8 @@ function csvDe(rec, samples, pal){
 function ergZone(S, P, ini, real){
   const lb = 4.448, n2 = v => v == null || !isFinite(v) ? '' : String(Math.round(v * 100) / 100), n1 = v => v == null || !isFinite(v) ? '' : String(Math.round(v * 10) / 10);
   const T = q => real ? (q.ms - ini) / 1000 : q.t;   // segundos desde el inicio
-  P = (P || []).slice(); S = (S || []).slice();
+  P = (P || []).map(q => ({ ...q })); S = (S || []).slice();
+  const dg0 = (P.find(q => q.dg) || {}).dg; if (dg0) P.forEach(q => { if (!q.dg) q.dg = dg0; });
   // datos de cada palada: número dentro del intervalo, metros por palada, fuerza media y pico en N
   const cnt = {}; let dAnt = null;
   const PP = P.map(q => { const k = q.k || 1; cnt[k] = (cnt[k] || 0) + 1; const sd = q.sd != null ? q.sd : (dAnt != null && q.d >= dAnt ? q.d - dAnt : null); dAnt = q.d;
@@ -1783,6 +1814,7 @@ async function bajarErgZone(S, P, ini, real, base){
 }
 // ---- Analizar con IA: arma un resumen y abre Claude o ChatGPT con el texto cargado ----
 const IA_CACHE = {};
+const IC_C = '<svg viewBox="0 0 24 24"><path d="M12 2l2.2 6.6L21 11l-6.8 2.4L12 20l-2.2-6.6L3 11l6.8-2.4z" fill="#c97a5a"/></svg>', IC_G = '<svg viewBox="0 0 24 24" fill="none" stroke="#4fa58a" stroke-width="2" stroke-linejoin="round"><path d="M4 5h16v11H9l-5 4z"/><path d="M8 9.5h8M8 12.5h5"/></svg>';
 async function iaPrecargar(clave, kS, kP){ if (IA_CACHE[clave]) return; const c = { S:null, P:null }; IA_CACHE[clave] = c;
   try { c.S = muestrasDe(await idb.get(kS)); } catch(e){} try { c.P = palDe(await idb.get(kP)); } catch(e){} }
 const iaN = v => v == null || !isFinite(v) ? '–' : String(Math.round(v));
@@ -1792,16 +1824,22 @@ function iaGrupo(P){
   const lb = 4.448, m = f => { const v = P.map(f).filter(x => x != null && isFinite(x) && x > 0); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null; };
   const cs = P.filter(q => q.fc && q.fc.length > 5).map(q => q.fc);
   let curva = '', pico = null;
-  if (cs.length) { const N = 10, prom = Array.from({ length:N }, (_, i) => cs.reduce((a, c) => a + c[Math.min(c.length - 1, Math.round(i * (c.length - 1) / (N - 1)))], 0) / cs.length * lb);
+  if (cs.length) { const N = 20, prom = Array.from({ length:N }, (_, i) => cs.reduce((a, c) => a + c[Math.min(c.length - 1, Math.round(i * (c.length - 1) / (N - 1)))], 0) / cs.length * lb);
     curva = prom.map(v => Math.round(v)).join(' '); pico = cs.reduce((a, c) => a + c.indexOf(Math.max(...c)) / (c.length - 1), 0) / cs.length * 100; }
-  return { n:P.length, spm:m(q => q.spm), w:m(q => q.w), dl:m(q => q.dl), dt:m(q => q.dt), rc:m(q => q.rc), pk:m(q => q.pk ? q.pk * lb : null),
+  // f75: fuerza que queda al 75 % del drive, relativa al pico; regularidad: desvío de la curva normalizada
+  let f75 = null, regu = null;
+  if (cs.length) { const v = cs.map(c => { const mx = Math.max(...c); return mx ? c[Math.round(.75 * (c.length - 1))] / mx : null; }).filter(x => x != null); f75 = v.length ? v.reduce((a, b) => a + b, 0) / v.length : null;
+    const N = 20, nor = cs.map(c => { const mx = Math.max(...c) || 1; return Array.from({ length:N }, (_, i) => c[Math.round(i * (c.length - 1) / (N - 1))] / mx); }), pr = Array.from({ length:N }, (_, i) => nor.reduce((a, x) => a + x[i], 0) / nor.length);
+    regu = nor.length > 1 ? nor.reduce((a, x) => a + Math.sqrt(x.reduce((b, v, i) => b + (v - pr[i]) ** 2, 0) / N), 0) / nor.length : null; }
+  const cv = f => { const v = P.map(f).filter(x => x != null && isFinite(x) && x > 0); if (v.length < 3) return null; const mu = v.reduce((a, b) => a + b, 0) / v.length; return Math.sqrt(v.reduce((a, b) => a + (b - mu) ** 2, 0) / v.length) / mu * 100; };
+  return { f75, regu, cvW:cv(q => q.w), cvDl:cv(q => q.dl), n:P.length, spm:m(q => q.spm), w:m(q => q.w), dl:m(q => q.dl), dt:m(q => q.dt), rc:m(q => q.rc), pk:m(q => q.pk ? q.pk * lb : null),
     af:m(q => q.af ? q.af * lb : (q.fc && q.fc.length ? q.fc.reduce((a, b) => a + b, 0) / q.fc.length * lb : null)), sd:m(q => q.sd), hr:m(q => q.hr), dg:m(q => q.dg), curva, pico };
 }
-const iaFila = (nom, g, ritmo) => `${nom}: ritmo ${ritmo ? fmt(ritmo) : '–'} · ${iaN(g.spm)} s/m · ${iaN(g.w)} W · FC ${iaN(g.hr)} · drive ${iaD(g.dl)} m en ${iaD(g.dt)} s · recobro ${iaD(g.rc)} s · ${iaD(g.sd, 1)} m/palada · fuerza media ${iaN(g.af)} N, pico ${iaN(g.pk)} N${g.pico != null ? ` · pico de la curva al ${iaN(g.pico)}% del drive` : ''}${g.curva ? ` · curva media (10 puntos, N): ${g.curva}` : ''} · ${g.n} paladas`;
+const iaFila = (nom, g, ritmo) => `${nom}: ritmo ${ritmo ? fmt(ritmo) : '–'} · ${iaN(g.spm)} s/m · ${iaN(g.w)} W · FC ${iaN(g.hr)} · drive ${iaD(g.dl)} m en ${iaD(g.dt)} s · recobro ${iaD(g.rc)} s · ${iaD(g.sd, 1)} m/palada · fuerza media ${iaN(g.af)} N, pico ${iaN(g.pk)} N${g.pico != null ? ` · pico de la curva al ${iaN(g.pico)}% del drive` : ''}${g.f75 != null ? ` · f75 ${iaD(g.f75)} (fuerza al 75% del drive / pico)` : ''}${g.regu != null ? ` · regularidad de la curva ${iaD(g.regu, 3)} (más bajo, más pareja)` : ''}${g.cvW != null ? ` · variación entre paladas: vatios ${iaN(g.cvW)}%, largo de drive ${iaN(g.cvDl)}%` : ''} · DF ${iaN(g.dg)}${g.curva ? ` · curva media (20 puntos, N): ${g.curva}` : ''} · ${g.n} paladas`;
 const IA_CONSIGNA = 'Sos entrenador/a de remo indoor (Concept2 RowErg, monitor PM5). Analizá este entrenamiento que registré con la app IndoorIRT. Decime en lenguaje simple: 1) cómo estuvo el reparto del esfuerzo y el ritmo, 2) qué muestra la técnica (largo y tiempo de drive, relación recobro/drive, metros por palada, forma y posición del pico de la curva de fuerza), 3) dos o tres cosas concretas para mejorar en la próxima. Si te adjunto los CSV (por segundo y curva de fuerza por palada), usalos para el detalle. Respondé en español.';
 function iaTextoRemada(rec, S, P){
   const tr = tramosDe(rec.dist, rec.split, rec.modo), T = esT(rec), pt = cumDe(rec.plan, tr, rec.dist);
-  let t = `${IA_CONSIGNA}\n\nDATOS\nRemero/a: ${rec.nombre} · ${new Date(rec.fecha).toLocaleString('es-AR', { hour12:false })}\nEntrenamiento: ${T ? 'tiempo fijo ' + fmt(rec.dist, 0) : 'distancia fija ' + rec.dist + ' m'}\nResultado: ${fmt(rec.tiempo)} · ${rec.distReal} m · media ${fmt(rec.tiempo / Math.max(1, rec.distReal) * 500)}/500 · ${rec.spm ?? '–'} s/m · ${rec.wAvg ?? '–'} W · FC ${rec.hrAvg ?? '–'}/${rec.hrMax ?? '–'} · drag ${rec.drag ?? '–'}\n`;
+  let t = `${IA_CONSIGNA}\n\nDATOS\nRemero/a: ${rec.nombre} · ${new Date(rec.fecha).toLocaleString('es-AR', { hour12:false })}\nEntrenamiento: ${T ? 'tiempo fijo ' + fmt(rec.dist, 0) : 'distancia fija ' + rec.dist + ' m'}\nResultado: ${fmt(rec.tiempo)} · ${rec.distReal} m · media ${fmt(rec.tiempo / Math.max(1, rec.distReal) * 500)}/500 · ${rec.spm ?? '–'} s/m · ${rec.wAvg ?? '–'} W · FC ${rec.hrAvg ?? '–'}/${rec.hrMax ?? '–'} · drag ${rec.drag ?? '–'} · ${(P && P.length) || rec.strokes || '–'} paladas en total\n`;
   if (!rec.sinObj) t += `Objetivo: ${res(tr, pt)} (${difRes(tr, resultado(rec), pt)})\n`;
   t += '\nPOR PARCIAL\n';
   tr.forEach((x, k) => { const g = iaGrupo((P || []).filter(q => { const v = T ? q.t : q.d; return v > x.a && v <= x.b + (k === tr.length - 1 ? 1e9 : 0); }));
@@ -1810,7 +1848,7 @@ function iaTextoRemada(rec, S, P){
   return t;
 }
 function iaTextoSeries(s, S, P){
-  let t = `${IA_CONSIGNA}\n\nDATOS\nRemero/a: ${s.nombre || CFG.activo} · ${new Date(s.fecha).toLocaleString('es-AR', { hour12:false })}\nEntrenamiento: series · ${ivResumen(s.rows)}\n\nPOR SERIE\n`;
+  let t = `${IA_CONSIGNA}\n\nDATOS\nRemero/a: ${s.nombre || CFG.activo} · ${new Date(s.fecha).toLocaleString('es-AR', { hour12:false })}\nEntrenamiento: series · ${ivResumen(s.rows)} · ${(P && P.length) || '–'} paladas en total\n\nPOR SERIE\n`;
   s.rows.forEach((r, i) => { const x = s.res.find(y => y.k === i), g = iaGrupo((P || []).filter(q => q.k === i + 1 && q.fase !== 'descanso'));
     t += iaFila(`Serie ${i + 1} (${r.m === 'd' ? r.v + ' m' : fmt(r.v, 0)}, descanso ${r.r ? fmt(r.r, 0) : '0:00'}${r.o ? ', objetivo ' + fmt(r.o) : ''})${x ? ` → ${fmt(x.tiempo)} · ${Math.round(x.dist)} m${x.parcial ? ' (incompleta)' : ''}` : ' → no hecha'}`, g, x && x.pace) + '\n'; });
   if (!P || !P.length) t += '(Esta sesión no tiene datos por palada.)\n';
@@ -1818,7 +1856,7 @@ function iaTextoSeries(s, S, P){
 }
 function iaAbrir(txt, cual){
   const MAX = 5500; let q = txt.length > MAX ? txt.slice(0, MAX) + '\n(recortado: el detalle completo está en los CSV)' : txt;
-  try { navigator.clipboard.writeText(txt); } catch(e){}
+  try { navigator.clipboard.writeText(txt).catch(() => {}); } catch(e){}
   const url = (cual === 'gpt' ? 'https://chatgpt.com/?q=' : 'https://claude.ai/new?q=') + encodeURIComponent(q);
   const w = window.open(url, '_blank'); if (!w) location.href = url;
   aviso(`Se abrió ${cual === 'gpt' ? 'ChatGPT' : 'Claude'} con el resumen (también quedó copiado: si no aparece, pegalo). Para más detalle, adjuntá los CSV ErgZone en el mismo chat.`);
@@ -1877,7 +1915,7 @@ function usarComoAnterior(rec){
   save(); renderPlan(); renderVivo(); aviso(`Guardado como anterior de ${rec.nombre}.`);
 }
 $('btnAnt').onclick = () => { if (REC) usarComoAnterior(REC); };
-$('btnNuevo').onclick = () => { resetRun(); aviso(''); renderVivo(); };
+$('btnNuevo').onclick = async () => { await liberarPM5(); resetRun(); aviso(''); renderVivo(); if (dev && dev.gatt.connected && CFG.autoProg) setTimeout(() => programarPM5(true), 900); };
 /* ---- diálogo al terminar ---- */
 function abrirMenu(){
   abrirFin(`${CFG.activo} · ${tituloDe(prof())}`, `${$('estado').textContent} · Drag factor ${R.drag ?? '–'}`);
@@ -1893,7 +1931,7 @@ $('fdVer').onclick = () => { cerrarFin(); tab('hist'); const d = document.queryS
 $('fdDesc').onclick = async () => { await desconectarPM5(); $('fdDesc').classList.add('hide'); };
 $('fdNuevo').onclick = async () => {
   cerrarFin(); await liberarPM5(); resetRun(); aviso(''); tab('plan'); window.scrollTo(0, 0);
-  if (dev && dev.gatt.connected && CFG.autoProg) setTimeout(programarPM5, 900);
+  if (dev && dev.gatt.connected && CFG.autoProg) setTimeout(() => programarPM5(true), 900);
 };
 /* ---- girar la pantalla aunque el celular tenga la rotación apagada ---- */
 async function girarPantalla(aLand){
@@ -2091,7 +2129,7 @@ const SVC_ROW = U('0030'), SVC_CTRL = U('0020');
 let dev = null, ctrlCh = null, intentos = 0, manual = false;
 const u16 = (v, o) => v.getUint8(o) | (v.getUint8(o+1) << 8);
 const u24 = (v, o) => v.getUint8(o) | (v.getUint8(o+1) << 8) | (v.getUint8(o+2) << 16);
-function onGeneral(v){ if (v.byteLength >= 10) ingestGeneral(u24(v,0)/100, u24(v,3)/10, v.getUint8(8), v.byteLength > 18 ? v.getUint8(18) : null); }
+function onGeneral(v){ if (v.byteLength >= 10) ingestGeneral(u24(v,0)/100, u24(v,3)/10, v.getUint8(8), v.byteLength > 18 ? v.getUint8(18) : null, v.getUint8(6)); }
 function onAdd1(v){ if (v.byteLength >= 11) ingestAdd1(u16(v,7)/100, u16(v,9)/100, v.getUint8(5), v.getUint8(6)); }
 function onAdd2(v){ if (v.byteLength >= 6) ingestAdd2(u16(v,4), v.byteLength >= 8 ? u16(v,6) : null); }
 function onStroke(v){ if (v.byteLength >= 20) ingestStroke(v.getUint8(6)/100, v.getUint8(7)/100, u16(v,8)/100, u16(v,12)/10, u16(v,18), u16(v,14)/10, u16(v,10)/100); }
@@ -2150,16 +2188,22 @@ function frameTiempo(seg, split){
 async function escribirPM5(f){ for (let i = 0; i < f.length; i += 20) await ctrlCh.writeValue(f.slice(i, i + 20)); }
 // El PM5 está en medio de un entrenamiento (remando, en pausa entre series o con series cargadas): no se le manda nada
 const WS_LIBRE = [0, 10, 11, 12, 13];
-function pm5Ocupado(){
+// explicito: el remero eligió el entrenamiento a propósito (cambió la distancia, tocó Programar o Nueva remada).
+// Lo automático (al conectar o reconectar) nunca pisa lo que tenga el monitor.
+function pm5Ocupado(explicito){
   if (typeof IV !== 'undefined' && IV.activo) return 'hay series en curso';
-  if (typeof IVC !== 'undefined' && IVC.enPM5) return 'el PM5 tiene las series cargadas';
   if (typeof R.wstate === 'number' && !WS_LIBRE.includes(R.wstate)) return 'el PM5 está en medio de un entrenamiento';
+  if (explicito) return '';
+  if (typeof IVC !== 'undefined' && IVC.enPM5) return 'el PM5 tiene las series cargadas';
+  if (TAB === 'iv') return 'estás armando series: pasalas con el botón Pasar las series al PM5';
+  if (WT_SERIES.includes(R.wtype) && R.wstate === 0) return 'el PM5 tiene series cargadas en el monitor (si querés otra cosa, elegila en la app)';
   return '';
 }
-async function programarPM5(){
+async function programarPM5(explicito){
+  explicito = explicito === true;
   if (!dev || !dev.gatt.connected) return;
   if (R.running) { pmEst('No se puede programar con la remada en curso.'); return; }
-  const oc = pm5Ocupado(); if (oc) { pmEst(`No se tocó el PM5: ${oc}.`); return; }
+  const oc = pm5Ocupado(explicito); if (oc) { pmEst(`No se tocó el PM5: ${oc}.`); return; }
   if (!ctrlCh) { pmEst('Este PM5 no aceptó control remoto: programá el entrenamiento a mano.'); return; }
   const P = prof(), T = esT(P);
   let sp = P.split;
@@ -2188,7 +2232,7 @@ function onFin(v){   // resumen de fin de entrenamiento: trae el drag factor med
   if (REC && !REC.drag) { REC.drag = df; const H = loadHist(), i = H.findIndex(x => x.id === REC.id); if (i >= 0) { H[i].drag = df; saveHist(H); } }
   schedule();
 }
-$('btnProg').onclick = programarPM5;
+$('btnProg').onclick = () => programarPM5(true);
 
 const BTD = { sub:{}, n:{}, ult:{}, hueco:0, desde:0 };   // diagnóstico: qué datos llegan del PM5 y cada cuánto
 const BT_NOM = { '0031':'estado', '0032':'ritmo', '0033':'parcial', '0035':'palada', '0036':'palada 2', '003d':'curva', '0039':'final', '0080':'todo junto' };
@@ -2223,7 +2267,7 @@ async function abrirGatt(){
   estado('Conectado · ' + (dev.name || 'PM5'));
   $('btnCon').textContent = 'Desconectar'; $('pmBar').classList.remove('hide'); pmEst('PM5 conectado');
   pedirWakeLock();
-  if (CFG.autoProg && !R.running) setTimeout(() => { if (typeof R.wstate === 'number' || !(typeof IV !== 'undefined' && IV.activo)) programarPM5(); }, 2000);   // espera el primer estado del PM5
+  if (CFG.autoProg && !R.running) setTimeout(() => programarPM5(false), 2000);   // espera el primer estado del PM5
 }
 const esIOS = () => /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 const MSG_IOS = 'En iPhone, Safari y Chrome no permiten Bluetooth desde una página web. Instalá el navegador Bluefy (gratis en la App Store), abrí la app desde ahí y conectá el PM5.';
@@ -2236,11 +2280,12 @@ async function conectar(){
   }
   pararDemo();
   try {
-    dev = await navigator.bluetooth.requestDevice({ filters:[{ namePrefix:'PM5' }], optionalServices:[SVC_ROW, SVC_CTRL] });
+    dev = await navigator.bluetooth.requestDevice({ filters:[{ namePrefix:'PM5' }], optionalServices:[SVC_ROW, SVC_CTRL, U('0010')] });
     manual = false;
+    if (typeof IVC !== 'undefined' && !(typeof IV !== 'undefined' && IV.activo)) IVC.enPM5 = false;   // conexión nueva: lo que haya en el monitor se vuelve a leer
     dev.addEventListener('gattserverdisconnected', alDesconectar);
     await abrirGatt();
-    if ($('vInicio').classList.contains('hide')) tab('vivo'); else renderInicio();
+    if (TAB === 'inicio') renderInicio(); else if (TAB === 'hist') tab('vivo'); else { try { chkRender(); } catch(e){} }   // se queda en la pantalla que está armando
   } catch(e) {
     estado('Desconectado');
     if (e.name !== 'NotFoundError') aviso('No se pudo conectar: ' + e.message + '. Verificá que ErgData esté cerrado y el PM5 encendido.');
@@ -2419,7 +2464,7 @@ function compAplica(s){   // la prueba de la sala pasa a ser el plan activo (se 
   const P = prof();
   COMP.prev = { nombre:CFG.activo, modo:P.modo, dist:P.dist, split:P.split };
   P.modo = s.modo; P.dist = s.dist; P.split = Math.min(s.split || 500, s.dist); normaliza(P); save(); cambioDistancia();
-  if (pmOn() && CFG.autoProg && !R.running) programarPM5();
+  if (pmOn() && CFG.autoProg && !R.running) programarPM5(true);
 }
 async function compUnir(code, mirar){
   code = (code || '').trim().toUpperCase(); compMsg('');
@@ -3043,7 +3088,8 @@ let IVC = (() => {
   try { const j = JSON.parse(localStorage.getItem(KEYIV)); if (j && Array.isArray(j.rows) && j.rows.length) return j; } catch(e){}
   return { rows: Array.from({ length:8 }, () => ({ m:'d', v:200, o:null, r:60 })) };
 })();
-const ivSave = () => { try { localStorage.setItem(KEYIV, JSON.stringify(IVC)); } catch(e){} };
+IVC.enPM5 = false;   // «series cargadas en el PM5» vale solo para esta conexión: no se guarda entre aperturas de la app
+const ivSave = () => { try { const { enPM5, ...guardar } = IVC; localStorage.setItem(KEYIV, JSON.stringify(guardar)); } catch(e){} };
 const ivLoadH = () => { try { return JSON.parse(localStorage.getItem(KEYIVH)) || []; } catch(e){ return []; } };
 const ivSaveH = H => { try { localStorage.setItem(KEYIVH, JSON.stringify(H.slice(-30))); } catch(e){} };
 
@@ -3197,7 +3243,8 @@ function ivTerminar(parcial){
   ivRender(); ivRenderSetup();
 }
 function ivCancelar(){
-  if (IV.activo) { try { liberarPM5(); } catch(e){} }   // cancelar también corta el entrenamiento en el PM5
+  if (IV.activo || IVC.enPM5 || (typeof R.wstate === 'number' && !WS_LIBRE.includes(R.wstate))) { try { liberarPM5(); } catch(e){} }   // cancelar también corta (o descarga) el entrenamiento en el PM5
+  IVC.enPM5 = false;
   IV.activo = false; IV.cam = false; IV.ses = null; resetEv(); IV.estado = null; R.running = false; R.tarde = true; IV.res = []; clearInterval(IV.tm); IV.tm = null; soltarWakeLock(); pararIvDemo(); ivRender();
 }
 
@@ -3437,8 +3484,9 @@ $('ivCerrar').onclick = () => { if (IV.activo) { if (!confirm('¿Cancelar las se
 $('ivWa').onclick = () => { if (!IV.res.length) return; compartir(null, null, ivTexto({ fecha:new Date(IV.id).toISOString(), rows:IV.rows, res:IV.res })); };
 async function ivProgramarPM5(){
   IVC.enPM5 = false;
-  if (!dev || !dev.gatt.connected) { aviso('Conectá el PM5 primero (pestaña En vivo).'); return; }
+  if (!dev || !dev.gatt.connected) { aviso('Conectá el PM5 primero: botón Conectar en Antes de empezar.'); return; }
   if (!ctrlCh) { aviso('Este PM5 no aceptó control remoto: programá a mano un entrenamiento largo por tiempo.'); return; }
+  { const oc = pm5Ocupado(true); if (oc) { aviso(`No se puede programar: ${oc}.`); return; } }
   try { await escribirPM5(frameTiempo(7200, 600)); aviso('PM5 programado: 2 horas por tiempo, para que el reloj siga corriendo durante los descansos.'); }
   catch(e){ aviso('El PM5 no aceptó la programación: programá a mano un entrenamiento largo por tiempo.'); }
 }
@@ -3472,9 +3520,10 @@ function ivSeriesOk(rows){
   return null;
 }
 async function ivProgSeries(){
-  if (!dev || !dev.gatt.connected) { aviso('Conectá el PM5 primero (pestaña En vivo).'); return; }
+  if (!dev || !dev.gatt.connected) { aviso('Conectá el PM5 primero: botón Conectar en Antes de empezar.'); return; }
   if (!ctrlCh) { aviso('Este PM5 no aceptó control remoto: cargá las series a mano en el monitor.'); return; }
   if (R.running || IV.activo) { aviso('Terminá la remada o las series en curso antes de programar.'); return; }
+  { const oc = pm5Ocupado(true); if (oc) { aviso(`No se pueden pasar las series: ${oc}. Terminalo en el PM5 (botón Menu) o tocá Cancelar.`); return; } }
   const err = ivSeriesOk(IVC.rows); if (err) { aviso(err); return; }
   try {
     for (const f of ivFramesPM5(IVC.rows)) { await escribirPM5(f); await new Promise(r => setTimeout(r, 200)); }
@@ -3578,8 +3627,9 @@ document.addEventListener('click', e => { if (e.target.closest('[data-atras]')) 
 // ================= TÉCNICA (beta): encuadre con detección de postura =================
 // Detector de postura de Google (MediaPipe), corre en el teléfono: el video no sale del equipo.
 const TEC_LIB = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14';
-const TEC_MODELO = 'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task';
-const TEC = { det:null, stream:null, frente:false, loop:0, tUlt:0, okDesde:0, okDicho:false, malDesde:0, ultEval:null, luzCv:null };
+const TEC_MODELO = 'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/1/pose_landmarker_full.task';   // el «full» marca mejor brazos y manos
+const TEC_MODELO_LIV = 'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task';
+const TEC = { fase:'encuadre', det:null, stream:null, frente:false, loop:0, tUlt:0, okDesde:0, okDicho:false, malDesde:0, ultEval:null, luzCv:null };
 const LM = { nariz:0, hI:11, hD:12, cI:13, cD:14, mI:15, mD:16, kI:23, kD:24, rI:25, rD:26, tI:27, tD:28, pI:31, pD:32 };
 function tecMsg(t){ $('tecMsg').textContent = t; }
 function tecHablar(t){
@@ -3594,8 +3644,9 @@ async function tecCargar(){
   tecMsg('Cargando el detector de postura (la primera vez baja unos MB)…');
   const v = await import(TEC_LIB + '/vision_bundle.mjs');
   const fs = await v.FilesetResolver.forVisionTasks(TEC_LIB + '/wasm');
-  const crear = delegate => v.PoseLandmarker.createFromOptions(fs, { baseOptions:{ modelAssetPath:TEC_MODELO, delegate }, runningMode:'VIDEO', numPoses:1 });
-  try { TEC.det = await crear('GPU'); } catch(e) { TEC.det = await crear('CPU'); }
+  const crear = (modelo, delegate) => v.PoseLandmarker.createFromOptions(fs, { baseOptions:{ modelAssetPath:modelo, delegate }, runningMode:'VIDEO', numPoses:1, minPoseDetectionConfidence:.6, minPosePresenceConfidence:.6, minTrackingConfidence:.6 });
+  for (const [m, dl] of [[TEC_MODELO, 'GPU'], [TEC_MODELO, 'CPU'], [TEC_MODELO_LIV, 'GPU'], [TEC_MODELO_LIV, 'CPU']]) { try { TEC.det = await crear(m, dl); TEC.modelo = m === TEC_MODELO ? 'preciso' : 'liviano'; break; } catch(e){ TEC.err = e; } }
+  if (!TEC.det) throw TEC.err;
   return TEC.det;
 }
 async function tecCamara(){
@@ -3605,7 +3656,9 @@ async function tecCamara(){
   $('tecVis').classList.toggle('espejo', TEC.frente);
 }
 function tecApagar(){
-  cancelAnimationFrame(TEC.loop); TEC.loop = 0;
+  if (TEC.fase === 'grabando') { clearInterval(TEC.tmr); TEC.fase = 'encuadre'; try { TEC.mr && TEC.mr.state !== 'inactive' && (TEC.mr.onstop = null, TEC.mr.stop()); } catch(e){} }
+  TEC.fase = 'encuadre'; $('tecRec').classList.add('hide');
+  cancelAnimationFrame(TEC.loop); TEC.loop = 0; $('tecVis').classList.remove('full'); $('tecFull').textContent = 'Pantalla completa'; TEC.suave = null; TEC.dijo = ''; try { speechSynthesis.cancel(); } catch(e){}
   if (TEC.stream) { TEC.stream.getTracks().forEach(t => t.stop()); TEC.stream = null; }
   ['tecVis', 'tecLista', 'tecGira', 'tecOff'].forEach(id => $(id).classList.add('hide')); $('tecOn').classList.remove('hide');
   TEC.okDesde = 0; TEC.okDicho = false;
@@ -3626,7 +3679,7 @@ function tecEvaluar(lm, vw, vh, luz){
   add('hor', vw >= vh, 'Teléfono horizontal', vw >= vh ? '' : 'Girá el teléfono a lo ancho.');
   add('luz', luz == null || luz >= 55, 'Luz suficiente', luz != null && luz < 55 ? 'Hay poca luz: prendé una lámpara o abrí la cortina.' : '');
   if (!lm) { add('cuerpo', false, 'Se ve una persona', 'No encuentro a nadie: ponete en el ergómetro, de costado a la cámara.'); return { chk, ok:false, lado:null }; }
-  const vis = i => lm[i] && (lm[i].visibility ?? 1) > .5, dentro = i => vis(i) && lm[i].x > .02 && lm[i].x < .98 && lm[i].y > .02 && lm[i].y < .98;
+  const vis = i => lm[i] && (lm[i].visibility ?? 1) > ([27, 28, 29, 30, 31, 32].includes(i) ? .65 : .5), dentro = i => vis(i) && lm[i].x > .02 && lm[i].x < .98 && lm[i].y > .02 && lm[i].y < .98;
   const izq = [LM.hI, LM.cI, LM.mI, LM.kI, LM.rI, LM.tI].reduce((a, i) => a + (lm[i].visibility ?? 1), 0), der = [LM.hD, LM.cD, LM.mD, LM.kD, LM.rD, LM.tD].reduce((a, i) => a + (lm[i].visibility ?? 1), 0);
   const L = izq >= der ? { h:LM.hI, c:LM.cI, m:LM.mI, k:LM.kI, r:LM.rI, t:LM.tI, p:LM.pI } : { h:LM.hD, c:LM.cD, m:LM.mD, k:LM.kD, r:LM.rD, t:LM.tD, p:LM.pD };
   const falta = [];
@@ -3660,15 +3713,28 @@ function tecDibujar(lm, ev){
   [[L.h, L.c], [L.c, L.m], [L.h, L.k], [L.k, L.r], [L.r, L.t], [L.t, L.p]].forEach(([a, b]) => { x.beginPath(); x.moveTo(...p(a)); x.lineTo(...p(b)); x.stroke(); });
   x.fillStyle = col; [LM.nariz, L.h, L.c, L.m, L.k, L.r, L.t, L.p].forEach(i => { const [a, b] = p(i); x.beginPath(); x.arc(a, b, Math.max(5, W / 160), 0, 7); x.fill(); });
 }
+const TEC_CORTO = { hor:'Horizontal', luz:'Luz', cuerpo:'Cuerpo entero', perfil:'De perfil', dist:'Distancia', centro:'Centrado' };
+// frase corta para decir en voz alta
+function tecFrase(c){
+  if (c.id === 'cuerpo') return c.ayuda.replace(/\.$/, '');
+  return { hor:'Girá el teléfono a lo ancho', luz:'Falta luz', perfil:'Poné el teléfono justo al costado', dist:/lejos/.test(c.ayuda) ? 'Acercá el teléfono' : 'Alejá el teléfono', centro:'Centrá el teléfono' }[c.id] || c.ayuda;
+}
 function tecLista(ev){
+  $('tecChips').innerHTML = ev.chk.map(c => `<span class="${c.ok ? 'si' : ''}"><b>${c.ok ? '✓' : '!'}</b>${TEC_CORTO[c.id] || c.txt}</span>`).join('');
   $('tecLista').innerHTML = ev.chk.map(c => `<div class="tecChk ${c.ok ? 'si' : 'no'}"><i>${c.ok ? '✓' : '!'}</i><div>${c.txt}${c.ok ? '' : `<small>${esc(c.ayuda)}</small>`}</div></div>`).join('');
 }
 function tecCiclo(){
   TEC.loop = requestAnimationFrame(tecCiclo);
   const vid = $('tecVid'), t = performance.now();
-  if (!TEC.det || vid.readyState < 2 || t - TEC.tUlt < 120) return;   // unas 8 veces por segundo alcanza
+  if (TEC.fase === 'grabando' || TEC.fase === 'cuenta') tecComponer();   // cuadro del video con el esqueleto, para la grabación
+  if (!TEC.det || vid.readyState < 2 || t - TEC.tUlt < (TEC.fase === 'grabando' ? 30 : 120)) return;   // grabando: todos los cuadros que dé el teléfono
   TEC.tUlt = t;
   let lm = null; try { const r = TEC.det.detectForVideo(vid, t); lm = r && r.landmarks && r.landmarks[0] || null; } catch(e){}
+  if (lm && TEC.suave) lm = lm.map((q, i) => { const o = TEC.suave[i]; return o && (q.visibility ?? 1) > .5 ? { x:o.x * .4 + q.x * .6, y:o.y * .4 + q.y * .6, z:q.z, visibility:q.visibility } : q; });
+  TEC.suave = lm;
+  if (TEC.fase === 'grabando') { TEC.cuadros.push({ t:(performance.now() - TEC.t0) / 1000, lm:lm ? lm.map(q => [q.x, q.y, q.visibility ?? 1]) : null }); TEC.ultLm = lm; tecDibujar(lm, { ok:true, lado:tecLadoFijo(lm) }); return; }
+  TEC.ultLm = lm;
+  if (TEC.fase === 'cuenta' || TEC.fase === 'listo') { tecDibujar(lm, { ok:true, lado:lm ? tecLadoFijo(lm) : null }); return; }
   const ev = tecEvaluar(lm, vid.videoWidth, vid.videoHeight, tecLuz(vid)); TEC.ultEval = ev;
   tecDibujar(lm, ev); tecLista(ev);
   const ok = $('tecOk'), ahora = Date.now();
@@ -3677,10 +3743,12 @@ function tecCiclo(){
     const falta = 2000 - (ahora - TEC.okDesde);
     if (falta > 0) { ok.className = ''; ok.textContent = 'Quedate quieto…'; }
     else { ok.className = 'ok'; ok.textContent = `Posición OK · rodilla ${Math.round(ev.rodilla)}° · tronco ${Math.round(ev.tronco)}°`;
-      if (!TEC.okDicho) { TEC.okDicho = true; tecPitido(988); tecHablar('Posición correcta. En la próxima versión, acá empieza la grabación.'); } }
+      if (!TEC.okDicho) { TEC.okDicho = true; tecPitido(988); tecCuenta(); } }
   } else {
     TEC.okDesde = 0; const pri = ev.chk.find(c => !c.ok);
     ok.className = ''; ok.textContent = pri ? pri.ayuda : 'Buscando…';
+    // guía por voz: dice qué corregir cuando cambia, y lo repite cada 5 s si sigue igual
+    if (pri && !TEC.okDicho) { const f = tecFrase(pri); if (f !== TEC.dijo || ahora - TEC.dijoEn > 5000) { if (ahora - (TEC.dijoEn || 0) > 1800) { TEC.dijo = f; TEC.dijoEn = ahora; tecPitido(520, 90); setTimeout(() => tecHablar(f), 120); } } }
     if (TEC.okDicho) { if (!TEC.malDesde) TEC.malDesde = ahora; if (ahora - TEC.malDesde > 3000) { TEC.okDicho = false; tecPitido(440); tecHablar('Se perdió la posición.'); } }
   }
 }
@@ -3696,6 +3764,159 @@ $('tecOn').onclick = async () => {
 };
 $('tecGira').onclick = async () => { TEC.frente = !TEC.frente; try { await tecCamara(); } catch(e){ tecMsg('No se pudo cambiar de cámara.'); } };
 $('tecOff').onclick = tecApagar;
+
+// ---------- grabación ----------
+const TEC_SEG = 30;
+function tecLadoFijo(lm){ if (!TEC.lado && lm) TEC.lado = tecEvaluar(lm, 1, 1, null).lado; return TEC.lado || (lm ? tecEvaluar(lm, 1, 1, null).lado : null); }
+function tecComponer(){   // dibuja el cuadro de la cámara + el esqueleto + el reloj, para grabar el video ya marcado
+  const vid = $('tecVid'), W = vid.videoWidth, H = vid.videoHeight; if (!W) return;
+  const c = TEC.rc || (TEC.rc = document.createElement('canvas')); if (c.width !== W) { c.width = W; c.height = H; }
+  const x = c.getContext('2d'); x.save(); if (TEC.frente) { x.translate(W, 0); x.scale(-1, 1); } x.drawImage(vid, 0, 0, W, H);
+  const lm = TEC.ultLm, L = lm && tecLadoFijo(lm);
+  if (lm && L) { const p = i => [lm[i].x * W, lm[i].y * H]; x.lineWidth = Math.max(4, W / 200); x.strokeStyle = '#3ddc84'; x.lineCap = 'round';
+    [[L.h, L.c], [L.c, L.m], [L.h, L.k], [L.k, L.r], [L.r, L.t], [L.t, L.p]].forEach(([a, b]) => { x.beginPath(); x.moveTo(...p(a)); x.lineTo(...p(b)); x.stroke(); });
+    x.fillStyle = '#3ddc84'; [L.h, L.c, L.m, L.k, L.r, L.t, L.p].forEach(i => { const [a, b] = p(i); x.beginPath(); x.arc(a, b, Math.max(6, W / 140), 0, 7); x.fill(); }); }
+  x.restore();
+  if (TEC.fase === 'grabando') { const s = Math.max(0, (performance.now() - TEC.t0) / 1000); x.fillStyle = 'rgba(0,0,0,.55)'; x.fillRect(0, 0, W, H * .07);
+    x.fillStyle = '#fff'; x.font = `bold ${Math.round(H * .045)}px sans-serif`; x.textBaseline = 'middle'; x.fillText(`IndoorIRT · ${CFG.activo} · ${hoyStr()} · ${s.toFixed(1).replace('.', ',')} s`, W * .02, H * .035); }
+}
+async function tecCuenta(){
+  TEC.fase = 'cuenta'; TEC.lado = null; $('tecOk').className = 'ok';
+  tecHablar('Posición correcta. Empezá a remar en tres, dos, uno');
+  for (const n of [3, 2, 1]) { $('tecOk').textContent = `Empezá a remar en ${n}…`; await new Promise(r => setTimeout(r, 1000)); if (TEC.fase !== 'cuenta') return; }
+  tecPitido(1100, 400); tecGrabar();
+}
+function tecGrabar(){
+  TEC.cuadros = []; TEC.trozos = []; TEC.t0 = performance.now(); TEC.fase = 'grabando'; TEC.lado = tecLadoFijo(TEC.ultLm);
+  $('tecChips').innerHTML = ''; $('tecRec').classList.remove('hide');
+  tecComponer();
+  try {
+    const st = TEC.rc.captureStream(30), mime = mimeVideo();
+    TEC.mr = new MediaRecorder(st, mime ? { mimeType:mime, videoBitsPerSecond:4000000 } : { videoBitsPerSecond:4000000 });
+    TEC.mr.ondataavailable = e => { if (e.data && e.data.size) TEC.trozos.push(e.data); };
+    TEC.mr.onstop = tecAnalizar;
+    TEC.mr.start(1000);
+  } catch(e) { TEC.mr = null; tecMsg('Este teléfono no permite grabar el video, pero igual se analiza la remada.'); }
+  TEC.dijo10 = false;
+  TEC.tmr = setInterval(() => {
+    const s = (performance.now() - TEC.t0) / 1000;
+    $('tecRec').textContent = `● Grabando ${Math.ceil(TEC_SEG - s)} s`; $('tecOk').textContent = 'Remá normal, a tu ritmo de entrenamiento';
+    if (!TEC.dijo10 && s >= TEC_SEG - 10) { TEC.dijo10 = true; tecHablar('Diez segundos'); }
+    if (s >= TEC_SEG) tecCortar();
+  }, 250);
+}
+function tecCortar(){
+  clearInterval(TEC.tmr); if (TEC.fase !== 'grabando') return;
+  TEC.fase = 'listo'; $('tecRec').classList.add('hide'); tecPitido(700, 500); tecHablar('Listo, podés parar. Analizando.');
+  $('tecOk').className = ''; $('tecOk').textContent = 'Analizando…';
+  if (TEC.mr && TEC.mr.state !== 'inactive') TEC.mr.stop(); else tecAnalizar();
+}
+
+// ---------- análisis de cada palada ----------
+// Ángulos en grados, de perfil. Tronco: 0 = vertical, positivo = inclinado hacia los pies, negativo = hacia atrás.
+function tecSerie(cuadros, W, H){
+  const vis = (q, i) => q[i][2] > .5;
+  let si = 0, sd = 0; cuadros.forEach(c => { if (!c.lm) return; [11, 13, 15, 23, 25, 27].forEach(i => si += c.lm[i][2]); [12, 14, 16, 24, 26, 28].forEach(i => sd += c.lm[i][2]); });
+  const L = si >= sd ? { h:11, c:13, m:15, k:23, r:25, t:27 } : { h:12, c:14, m:16, k:24, r:26, t:28 };
+  const P = (q, i) => ({ x:q[i][0] * W, y:q[i][1] * H });
+  const fil = cuadros.filter(c => c.lm && [L.h, L.k, L.r, L.t].every(i => vis(c.lm, i)));
+  if (fil.length < 20) return null;
+  const pie = fil.reduce((a, c) => a + P(c.lm, L.t).x, 0) / fil.length, cad = fil.reduce((a, c) => a + P(c.lm, L.k).x, 0) / fil.length, dir = pie >= cad ? 1 : -1;
+  return fil.map(c => { const q = c.lm, h = P(q, L.h), k = P(q, L.k), r = P(q, L.r), t = P(q, L.t), co = P(q, L.c), m = P(q, L.m);
+    return { t:c.t, hip:k, sep:Math.abs(t.x - k.x) / (Math.hypot(h.x - k.x, h.y - k.y) || 1),   // separación cadera-tobillo, en largos de tronco
+      rod:tecAng(k, r, t), tronco:Math.atan2((h.x - k.x) * dir, k.y - h.y) * 180 / Math.PI, tibia:Math.atan2((r.x - t.x) * dir, t.y - r.y) * 180 / Math.PI,
+      codo:vis(q, L.c) && vis(q, L.m) ? tecAng(h, co, m) : null }; });
+}
+function tecSuav(a, f, n = 2){ return a.map((_, i) => { let s = 0, c = 0; for (let j = Math.max(0, i - n); j <= Math.min(a.length - 1, i + n); j++) { const v = f(a[j]); if (v != null) { s += v; c++; } } return c ? s / c : null; }); }
+function tecPaladas(S){
+  const sep = tecSuav(S, q => q.sep), mn = Math.min(...sep), mx = Math.max(...sep), rango = mx - mn;
+  if (!(rango > .3)) return [];
+  // ataques: mínimos de la separación (carro adelante); finales: máximos (piernas estiradas)
+  const ext = (esMin) => { const r = []; for (let i = 2; i < S.length - 2; i++) { const v = sep[i];
+      if (esMin ? v > mn + rango * .35 : v < mx - rango * .35) continue;
+      if (sep.slice(i - 2, i + 3).every(w => esMin ? v <= w : v >= w)) { const u = r[r.length - 1]; if (u != null && S[i].t - S[u].t < .7) { if (esMin ? v < sep[u] : v > sep[u]) r[r.length - 1] = i; } else r.push(i); } }
+    return r; };
+  const at = ext(true), fi = ext(false), out = [];
+  for (let n = 0; n < at.length - 1; n++) {
+    const a = at[n], b = at[n + 1], f = fi.find(i => i > a && i < b); if (f == null) continue;
+    const drv = S.slice(a, f + 1), ciclo = S.slice(a, b + 1);
+    const tA = S[a].t, tF = S[f].t, sA = sep[a], sF = sep[f];
+    // secuencia: cuándo las piernas llegan al 60 %, cuándo el tronco abre un 30 % y cuándo se doblan los brazos
+    const tPiernas = (drv.find((q, j) => sep[a + j] >= sA + (sF - sA) * .6) || S[f]).t;
+    const trA = S[a].tronco, trMin = Math.min(...ciclo.map(q => q.tronco)), tTronco = (drv.find(q => q.tronco <= trA - (trA - trMin) * .3) || S[f]).t;
+    const cod = drv.filter(q => q.codo != null), tBrazos = cod.length ? (cod.find(q => q.codo < 155) || S[f]).t : null;
+    out.push({ n:out.length + 1, ini:tA, drive:tF - tA, recobro:S[b].t - tF, rod:Math.min(...S.slice(Math.max(0, a - 2), a + 3).map(q => q.rod)),
+      tibia:S[a].tibia, adelante:trA, atras:trMin, tronco30:(tTronco - tA) / Math.max(.05, tF - tA), piernas60:(tPiernas - tA) / Math.max(.05, tF - tA),
+      brazos:tBrazos == null ? null : (tBrazos - tA) / Math.max(.05, tF - tA), spm:60 / (S[b].t - tA) });
+  }
+  return out;
+}
+const tecProm = (A, f) => { const v = A.map(f).filter(x => x != null && isFinite(x)); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null; };
+// Referencias orientativas para remo indoor (no son reglas fijas: cada remero tiene su técnica)
+function tecSemaforo(A){
+  const r = {}, f = (k, v, vd, am, txt) => { r[k] = { v, c:v == null ? '' : vd(v) ? 'v' : am(v) ? 'a' : 'r', txt:v == null ? 'Sin datos suficientes.' : txt(v) }; };
+  f('tibia', tecProm(A, q => q.tibia), v => v >= -5 && v <= 12, v => v >= -12 && v <= 20, v => v > 12 ? 'En el ataque la tibia pasa la vertical: llegás demasiado adelante.' : v < -5 ? 'En el ataque la tibia no llega a vertical: podés comprimir un poco más.' : 'Tibia vertical en el ataque.');
+  f('adelante', tecProm(A, q => q.adelante), v => v >= 15 && v <= 35, v => v >= 8 && v <= 42, v => v < 15 ? 'Poco tronco hacia adelante en el ataque.' : v > 35 ? 'Mucho tronco hacia adelante en el ataque.' : 'Buena inclinación adelante en el ataque.');
+  f('atras', tecProm(A, q => -q.atras), v => v >= 10 && v <= 30, v => v >= 4 && v <= 38, v => v < 10 ? 'Poca inclinación atrás en el final.' : v > 30 ? 'Te acostás demasiado atrás en el final.' : 'Buena inclinación atrás en el final.');
+  f('relacion', tecProm(A, q => q.recobro / q.drive), v => v >= 1.7, v => v >= 1.3, v => v < 1.7 ? 'El recobro es apurado comparado con el drive.' : 'Buen ritmo: recobro más lento que el drive.');
+  const tempB = A.filter(q => q.brazos != null && q.brazos < q.piernas60).length / Math.max(1, A.filter(q => q.brazos != null).length) * 100;
+  const tempT = A.filter(q => q.tronco30 < q.piernas60 - .1).length / Math.max(1, A.length) * 100;
+  f('brazos', tempB, v => v <= 15, v => v <= 40, v => v > 15 ? `En el ${Math.round(v)} % de las paladas doblás los brazos antes de terminar de empujar con las piernas.` : 'Los brazos entran después de las piernas.');
+  f('espalda', tempT, v => v <= 15, v => v <= 40, v => v > 15 ? `En el ${Math.round(v)} % de las paladas abrís la espalda antes de tiempo.` : 'La espalda abre después de las piernas.');
+  return r;
+}
+async function tecAnalizar(){
+  const vid = $('tecVid'), W = vid.videoWidth || 1280, H = vid.videoHeight || 720;
+  const S = tecSerie(TEC.cuadros, W, H), A = S ? tecPaladas(S) : [];
+  let blob = null;
+  if (TEC.trozos && TEC.trozos.length) { blob = new Blob(TEC.trozos, { type:(TEC.mr && TEC.mr.mimeType) || 'video/webm' }); if (/webm/.test(blob.type)) { try { blob = await webmConDuracion(blob, TEC_SEG * 1000); } catch(e){} } }
+  TEC.res = { fecha:new Date().toISOString(), nombre:CFG.activo, paladas:A, sem:A.length ? tecSemaforo(A) : null, spm:tecProm(A, q => q.spm), cuadros:TEC.cuadros.length, blob };
+  if (A.length >= 2) { try { const H2 = JSON.parse(localStorage.getItem('ergo_tec_h') || '[]'); H2.push({ fecha:TEC.res.fecha, nombre:CFG.activo, n:A.length, spm:TEC.res.spm, sem:Object.fromEntries(Object.entries(TEC.res.sem).map(([k, x]) => [k, x.v])) }); localStorage.setItem('ergo_tec_h', JSON.stringify(H2.slice(-20))); } catch(e){} }
+  tecMostrar();
+  tecHablar(A.length >= 2 ? `Listo: ${A.length} paladas analizadas.` : 'No pude detectar las paladas.');
+  TEC.fase = 'encuadre'; TEC.okDicho = true;   // no vuelve a grabar solo: para otra prueba se toca Repetir
+}
+function tecMostrar(){
+  const R2 = TEC.res, el = $('tecRes'); el.classList.remove('hide');
+  $('tecVis').classList.remove('full'); $('tecFull').textContent = 'Pantalla completa';
+  const ant = (() => { try { const H2 = JSON.parse(localStorage.getItem('ergo_tec_h') || '[]').filter(x => x.nombre === R2.nombre); return H2.length > 1 ? H2[H2.length - 2] : null; } catch(e){ return null; } })();
+  let h = `<div class="secTit" style="font-size:22px;margin-top:14px">Resultado</div>`;
+  if (R2.blob) h += `<video id="tecVideo" controls playsinline src="${URL.createObjectURL(R2.blob)}"></video><div class="row"><button data-v=".25">Lento ×0,25</button><button data-v=".5">×0,5</button><button data-v="1">Normal</button></div>`;
+  if (!R2.paladas.length || R2.paladas.length < 2) {
+    h += `<div class="note">No pude detectar las paladas (${R2.cuadros} cuadros analizados). Revisá que se vea todo el cuerpo de perfil durante la remada y que estés remando, no quieto.</div>`;
+  } else {
+    const S2 = R2.sem, u = (v, d = 0) => v == null ? '–' : (Math.round(v * 10 ** d) / 10 ** d).toFixed(d).replace('.', ','), dif = (k, v) => ant && ant.sem && ant.sem[k] != null && v != null ? ` <small>(antes ${u(ant.sem[k])})</small>` : '';
+    h += `<div class="sub">${R2.paladas.length} paladas · ${u(R2.spm)} paladas por minuto (medido en el video)</div><div class="tecSem">
+      <div class="${S2.tibia.c}"><small>Tibia en el ataque</small><b>${u(S2.tibia.v)}°</b>${S2.tibia.txt}${dif('tibia', S2.tibia.v)}</div>
+      <div class="${S2.adelante.c}"><small>Tronco adelante (ataque)</small><b>${u(S2.adelante.v)}°</b>${S2.adelante.txt}${dif('adelante', S2.adelante.v)}</div>
+      <div class="${S2.atras.c}"><small>Tronco atrás (final)</small><b>${u(S2.atras.v)}°</b>${S2.atras.txt}${dif('atras', S2.atras.v)}</div>
+      <div class="${S2.relacion.c}"><small>Recobro / drive</small><b>${u(S2.relacion.v, 1)}</b>${S2.relacion.txt}${dif('relacion', S2.relacion.v)}</div>
+      <div class="${S2.brazos.c}"><small>Brazos</small><b>${u(S2.brazos.v)} %</b>${S2.brazos.txt}</div>
+      <div class="${S2.espalda.c}"><small>Espalda</small><b>${u(S2.espalda.v)} %</b>${S2.espalda.txt}</div></div>
+      <div class="note">Referencias orientativas para remo indoor: sirven para comparar tus remadas entre sí, no son reglas fijas. Ángulos medidos en el video, de perfil (pueden variar unos grados).</div>
+      <table id="tecTabla"><tr><th>Palada</th><th>Rodilla</th><th>Tibia</th><th>Adel.</th><th>Atrás</th><th>Drive</th><th>Recobro</th></tr>
+      ${R2.paladas.map(q => `<tr><td>${q.n}</td><td>${u(q.rod)}°</td><td>${u(q.tibia)}°</td><td>${u(q.adelante)}°</td><td>${u(-q.atras)}°</td><td>${u(q.drive, 2)} s</td><td>${u(q.recobro, 2)} s</td></tr>`).join('')}</table>`;
+  }
+  h += `<div class="row" style="margin-top:12px">${R2.blob ? '<button class="pri" id="tecShare">Compartir video</button><button id="tecBajar">Guardar video</button>' : ''}${R2.paladas.length >= 2 ? `<button class="iaB iaC" id="tecIaC">${IC_C}Analizar con Claude</button><button class="iaB iaG" id="tecIaG">${IC_G}Analizar con ChatGPT</button>` : ''}<button id="tecRep">Repetir</button></div>`;
+  el.innerHTML = h;
+  el.querySelectorAll('[data-v]').forEach(b => b.onclick = () => { const v = $('tecVideo'); v.playbackRate = +b.dataset.v; v.play(); });
+  const nom = () => `IndoorIRT_tecnica_${R2.nombre}_${R2.fecha.slice(0, 10)}.${/mp4/.test(R2.blob.type) ? 'mp4' : 'webm'}`;
+  if ($('tecShare')) $('tecShare').onclick = () => compartir(R2.blob, nom(), `Técnica · ${R2.nombre} · ${R2.paladas.length} paladas`);
+  if ($('tecBajar')) $('tecBajar').onclick = () => bajar({ blob:R2.blob, name:nom() });
+  if ($('tecIaC')) $('tecIaC').onclick = () => iaAbrir(tecTextoIA(), 'claude');
+  if ($('tecIaG')) $('tecIaG').onclick = () => iaAbrir(tecTextoIA(), 'gpt');
+  $('tecRep').onclick = () => { el.classList.add('hide'); TEC.okDicho = false; TEC.okDesde = 0; TEC.fase = 'encuadre'; TEC.dijo = ''; window.scrollTo(0, 0); };
+  el.scrollIntoView({ behavior:'smooth', block:'start' });
+}
+function tecTextoIA(){
+  const R2 = TEC.res, S2 = R2.sem, u = (v, d = 0) => v == null ? '–' : (Math.round(v * 10 ** d) / 10 ** d).toFixed(d).replace('.', ',');
+  let t = `Sos entrenador/a de remo indoor (Concept2 RowErg). Analicé mi técnica con un video de costado de ${TEC_SEG} segundos y detección de postura (ángulos en 2D, aproximados). Explicame en lenguaje simple qué está bien, qué corregir primero y con qué ejercicio o consigna, sin repetir los números. Respondé en español.\n\n`;
+  t += `Remero/a: ${R2.nombre} · ${new Date(R2.fecha).toLocaleString('es-AR', { hour12:false })} · ${R2.paladas.length} paladas · ${u(R2.spm)} paladas/min\n`;
+  t += `Promedios: tibia en el ataque ${u(S2.tibia.v)}° (0 = vertical, positivo = pasa hacia los pies) · tronco adelante en el ataque ${u(S2.adelante.v)}° · tronco atrás en el final ${u(S2.atras.v)}° · recobro/drive ${u(S2.relacion.v, 1)} · brazos que se doblan antes de terminar las piernas: ${u(S2.brazos.v)} % de las paladas · espalda que abre antes de tiempo: ${u(S2.espalda.v)} %\n\nPor palada (rodilla en el ataque, tibia, tronco adelante, tronco atrás, drive s, recobro s):\n`;
+  R2.paladas.forEach(q => { t += `${q.n}: ${u(q.rod)}°, ${u(q.tibia)}°, ${u(q.adelante)}°, ${u(-q.atras)}°, ${u(q.drive, 2)}, ${u(q.recobro, 2)}\n`; });
+  return t;
+}
+$('tecFull').onclick = () => { const v = $('tecVis'), on = !v.classList.contains('full'); v.classList.toggle('full', on); $('tecFull').textContent = on ? 'Salir ✕' : 'Pantalla completa'; if (on) { try { screen.orientation.lock('landscape').catch(() => {}); } catch(e){} } };
 $('ivSetup').after($('ivCamSlot'));   // en Series, la cámara va debajo de las series
 (() => {   // Ajustes: remero, WhatsApp, programar el PM5, nuevo remero y guía
   const A = $('vAju');
