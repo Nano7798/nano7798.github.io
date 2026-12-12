@@ -25,6 +25,15 @@ button.pri{background:var(--acc);border-color:var(--acc);color:#fff}
 button.sec{background:#fff;color:var(--navy);border-color:var(--navy);padding:9px 10px}
 button.chip{padding:6px 10px;font-size:14px;font-weight:500}
 button:disabled{opacity:.45}
+#tecVis{position:relative;background:#000;border-radius:12px;overflow:hidden;margin-top:10px;aspect-ratio:16/9}
+#tecVis video,#tecVis canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+#tecVis.espejo video,#tecVis.espejo canvas{transform:scaleX(-1)}
+#tecOk{position:absolute;left:0;right:0;bottom:0;padding:10px 12px;font-weight:700;font-size:18px;background:rgba(0,0,0,.55);color:#fff}
+#tecOk.ok{background:rgba(34,140,90,.85)}
+.tecChk{display:flex;align-items:center;gap:10px;padding:7px 0;border-bottom:1px solid #2a323c;font-size:16px}
+.tecChk i{width:22px;height:22px;border-radius:50%;flex:none;background:#3a4350;display:flex;align-items:center;justify-content:center;font-style:normal;font-size:14px;color:#fff}
+.tecChk.si i{background:#2f9e6a}.tecChk.no i{background:#c4574f}
+.tecChk small{display:block;color:var(--muted);font-size:13px}
 .iaB{display:inline-flex;align-items:center;gap:8px}.iaB svg{width:18px;height:18px;flex:none}.iaC{border-color:#c97a5a !important}.iaG{border-color:#4fa58a !important}
 .sinobj #tbPlan td:nth-child(2) input{visibility:hidden}.sinobj #tbPlan td:nth-child(3),.sinobj #totPlan,.sinobj #tbPlan~thead th:nth-child(2),#vPlan.sinobj thead th:nth-child(2),#vPlan.sinobj thead th:nth-child(3){color:transparent}
 button{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:manipulation}
@@ -430,8 +439,20 @@ nav button.on svg{stroke:var(--cel)}
     <div class="opc" data-go="t"><div class="ic"><svg viewBox="0 0 24 24"><circle cx="12" cy="13" r="7"/><path d="M12 13l3-3M10 3h4M12 3v3"/></svg></div><span>Tiempo<small>Un tramo por minutos</small></span><i>›</i></div>
     <div class="opc" data-go="c"><div class="ic"><svg viewBox="0 0 24 24"><path d="M4 4v16h16M8 16V9M11 16V9M14 16V9M17 16V9"/></svg></div><span>Series iguales<small>Mismo tramo y descanso</small></span><i>›</i></div>
     <div class="opc" data-go="v"><div class="ic"><svg viewBox="0 0 24 24"><path d="M4 4v16h16M8 16V8M11 16v-4M14 16V6M17 16v-6"/></svg></div><span>Series a medida<small>Cada serie distinta</small></span><i>›</i></div>
+    <div class="opc" data-go="tec"><div class="ic"><svg viewBox="0 0 24 24"><circle cx="9" cy="5" r="2"/><path d="M9 7l-1 6 5 2 2 6M8 13l-4 4M13 15h7M6 21h14"/></svg></div><span>Técnica (beta)<small>Te filmás de costado y la app analiza la palada</small></span><i>›</i></div>
   </div>
   <div id="hListaRec" class="hide"></div>
+</section>
+<section id="vTec" class="hide">
+  <div class="atras" data-atras="1">‹ Atrás</div><div class="secTit">Técnica <small style="font-size:16px;color:var(--muted)">beta</small></div>
+  <div class="card">
+    <div class="sub">Primera etapa: la app te ayuda a ubicar el teléfono y te avisa por voz cuando la posición está bien. La grabación y el análisis de cada palada vienen en la próxima versión.</div>
+    <div class="note" style="margin-top:8px">Teléfono fijo y horizontal, de costado al ergómetro, a la altura de la cadera y a unos 2 o 3 metros. Sentate en el carro, con las manos en el manillar.</div>
+    <div class="row"><button class="pri" id="tecOn">Encender cámara</button><button id="tecGira" class="hide">Cambiar cámara</button><button id="tecOff" class="hide">Apagar</button></div>
+    <div id="tecVis" class="hide"><video id="tecVid" playsinline muted autoplay></video><canvas id="tecCan"></canvas><div id="tecOk">Buscando…</div></div>
+    <div id="tecLista" class="hide" style="margin-top:8px"></div>
+    <div class="note" id="tecMsg"></div>
+  </div>
 </section>
 <section id="vAju" class="hide"><div class="secTit">Ajustes</div>
   <div class="card">
@@ -751,7 +772,7 @@ nav button.on svg{stroke:var(--cel)}
 
 <script>
 'use strict';
-const APP_V = 79;
+const APP_V = 80;
 const KEY = 'ergoVivo.v2', KEYH = 'ergoVivo.hist';
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -1029,8 +1050,9 @@ $('btnBorrar').onclick = () => {
 function tab(w){
   ['inicio','aju','plan','vivo','hist','comp','iv'].forEach(x => {
     $({ inicio:'vInicio', aju:'vAju', plan:'vPlan', vivo:'vVivo', hist:'vHist', comp:'vComp', iv:'vIv' }[x]).classList.toggle('hide', w !== x);
-    $({ inicio:'tabInicio', aju:'tabAju', plan:'tabPlan', vivo:'tabVivo', hist:'tabHist', comp:'tabComp', iv:'tabIv' }[x]).classList.toggle('on', w === x || (x === 'inicio' && (w === 'plan' || w === 'iv')));
+    $({ inicio:'tabInicio', aju:'tabAju', plan:'tabPlan', vivo:'tabVivo', hist:'tabHist', comp:'tabComp', iv:'tabIv' }[x]).classList.toggle('on', w === x || (x === 'inicio' && (w === 'plan' || w === 'iv' || w === 'tec')));
   });
+  $('vTec').classList.toggle('hide', w !== 'tec'); if (w !== 'tec' && typeof tecApagar === 'function') tecApagar();
   if (w === 'inicio') renderInicio();
   if (w === 'plan' || w === 'iv' || w === 'comp') { try { chkRender(); camRecordada(); } catch(e){} }
   window.scrollTo(0, 0);
@@ -3549,9 +3571,131 @@ $('hListaCrear').onclick = e => {
     const quiere = g === 't' ? 'tiempo' : 'dist';
     if ((esT(prof()) ? 'tiempo' : 'dist') !== quiere) { $('modo').value = quiere; $('modo').onchange({ target:$('modo') }); }
     $('planTit').textContent = g === 't' ? 'Tiempo' : 'Distancia'; tab('plan');
-  } else { tab('iv'); setTimeout(() => { const c = g === 'c' ? $('ivGen') : $('ivTb'); c.scrollIntoView({ block:'center' }); }, 50); }
+  } else if (g === 'tec') { tab('tec'); } else { tab('iv'); setTimeout(() => { const c = g === 'c' ? $('ivGen') : $('ivTb'); c.scrollIntoView({ block:'center' }); }, 50); }
 };
 document.addEventListener('click', e => { if (e.target.closest('[data-atras]')) tab('inicio'); });
+
+// ================= TÉCNICA (beta): encuadre con detección de postura =================
+// Detector de postura de Google (MediaPipe), corre en el teléfono: el video no sale del equipo.
+const TEC_LIB = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14';
+const TEC_MODELO = 'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task';
+const TEC = { det:null, stream:null, frente:false, loop:0, tUlt:0, okDesde:0, okDicho:false, malDesde:0, ultEval:null, luzCv:null };
+const LM = { nariz:0, hI:11, hD:12, cI:13, cD:14, mI:15, mD:16, kI:23, kD:24, rI:25, rD:26, tI:27, tD:28, pI:31, pD:32 };
+function tecMsg(t){ $('tecMsg').textContent = t; }
+function tecHablar(t){
+  try { const u = new SpeechSynthesisUtterance(t); u.lang = 'es-AR';
+    const v = speechSynthesis.getVoices().find(x => /^es[-_]AR/i.test(x.lang)) || speechSynthesis.getVoices().find(x => /^es/i.test(x.lang)); if (v) u.voice = v;
+    u.rate = 1.05; speechSynthesis.cancel(); speechSynthesis.speak(u); } catch(e){}
+}
+function tecPitido(f = 880, ms = 180){ try { const a = TEC.ac || (TEC.ac = new (window.AudioContext || window.webkitAudioContext)()), o = a.createOscillator(), g = a.createGain();
+  o.frequency.value = f; g.gain.value = .15; o.connect(g); g.connect(a.destination); o.start(); o.stop(a.currentTime + ms / 1000); } catch(e){} }
+async function tecCargar(){
+  if (TEC.det) return TEC.det;
+  tecMsg('Cargando el detector de postura (la primera vez baja unos MB)…');
+  const v = await import(TEC_LIB + '/vision_bundle.mjs');
+  const fs = await v.FilesetResolver.forVisionTasks(TEC_LIB + '/wasm');
+  const crear = delegate => v.PoseLandmarker.createFromOptions(fs, { baseOptions:{ modelAssetPath:TEC_MODELO, delegate }, runningMode:'VIDEO', numPoses:1 });
+  try { TEC.det = await crear('GPU'); } catch(e) { TEC.det = await crear('CPU'); }
+  return TEC.det;
+}
+async function tecCamara(){
+  if (TEC.stream) TEC.stream.getTracks().forEach(t => t.stop());
+  TEC.stream = await navigator.mediaDevices.getUserMedia({ audio:false, video:{ facingMode:TEC.frente ? 'user' : { ideal:'environment' }, width:{ ideal:1280 }, height:{ ideal:720 } } });
+  const vid = $('tecVid'); vid.srcObject = TEC.stream; await vid.play().catch(() => {});
+  $('tecVis').classList.toggle('espejo', TEC.frente);
+}
+function tecApagar(){
+  cancelAnimationFrame(TEC.loop); TEC.loop = 0;
+  if (TEC.stream) { TEC.stream.getTracks().forEach(t => t.stop()); TEC.stream = null; }
+  ['tecVis', 'tecLista', 'tecGira', 'tecOff'].forEach(id => $(id).classList.add('hide')); $('tecOn').classList.remove('hide');
+  TEC.okDesde = 0; TEC.okDicho = false;
+}
+// luz: brillo medio del cuadro (0 a 255)
+function tecLuz(vid){
+  const c = TEC.luzCv || (TEC.luzCv = document.createElement('canvas')); c.width = 32; c.height = 18;
+  const x = c.getContext('2d', { willReadFrequently:true }); x.drawImage(vid, 0, 0, 32, 18);
+  const d = x.getImageData(0, 0, 32, 18).data; let s = 0; for (let i = 0; i < d.length; i += 4) s += .299 * d[i] + .587 * d[i+1] + .114 * d[i+2];
+  return s / (d.length / 4);
+}
+const tecAng = (a, b, c) => {   // ángulo en b (grados), con x e y en la misma escala
+  const v1 = [a.x - b.x, a.y - b.y], v2 = [c.x - b.x, c.y - b.y], n = Math.hypot(...v1) * Math.hypot(...v2);
+  return n ? Math.acos(Math.max(-1, Math.min(1, (v1[0]*v2[0] + v1[1]*v2[1]) / n))) * 180 / Math.PI : null; };
+// Evalúa el encuadre. lm: 33 puntos normalizados (0 a 1). Devuelve la lista de chequeos y el lado que se ve mejor.
+function tecEvaluar(lm, vw, vh, luz){
+  const chk = [], add = (id, ok, txt, ayuda) => chk.push({ id, ok, txt, ayuda });
+  add('hor', vw >= vh, 'Teléfono horizontal', vw >= vh ? '' : 'Girá el teléfono a lo ancho.');
+  add('luz', luz == null || luz >= 55, 'Luz suficiente', luz != null && luz < 55 ? 'Hay poca luz: prendé una lámpara o abrí la cortina.' : '');
+  if (!lm) { add('cuerpo', false, 'Se ve una persona', 'No encuentro a nadie: ponete en el ergómetro, de costado a la cámara.'); return { chk, ok:false, lado:null }; }
+  const vis = i => lm[i] && (lm[i].visibility ?? 1) > .5, dentro = i => vis(i) && lm[i].x > .02 && lm[i].x < .98 && lm[i].y > .02 && lm[i].y < .98;
+  const izq = [LM.hI, LM.cI, LM.mI, LM.kI, LM.rI, LM.tI].reduce((a, i) => a + (lm[i].visibility ?? 1), 0), der = [LM.hD, LM.cD, LM.mD, LM.kD, LM.rD, LM.tD].reduce((a, i) => a + (lm[i].visibility ?? 1), 0);
+  const L = izq >= der ? { h:LM.hI, c:LM.cI, m:LM.mI, k:LM.kI, r:LM.rI, t:LM.tI, p:LM.pI } : { h:LM.hD, c:LM.cD, m:LM.mD, k:LM.kD, r:LM.rD, t:LM.tD, p:LM.pD };
+  const falta = [];
+  if (!dentro(LM.nariz) && !dentro(L.h)) falta.push('la cabeza');
+  if (!dentro(L.t) && !dentro(L.p)) falta.push('los pies');
+  if (!dentro(L.m)) falta.push('las manos');
+  if (!dentro(L.k) || !dentro(L.r)) falta.push('la cadera y la rodilla');
+  add('cuerpo', !falta.length, 'Cuerpo entero en cuadro', falta.length ? `No se ve${falta.length > 1 || falta[0].startsWith('los') || falta[0].startsWith('las') ? 'n' : ''} ${falta.join(', ')}.` : '');
+  // de perfil: los dos hombros (y las dos caderas) casi superpuestos, comparado con el largo del tronco
+  const P = (a, b) => ({ x:(lm[a].x * vw + lm[b].x * vw) / 2, y:(lm[a].y * vh + lm[b].y * vh) / 2 }), mh = P(LM.hI, LM.hD), mk = P(LM.kI, LM.kD);
+  const tronco = Math.hypot(mh.x - mk.x, mh.y - mk.y) || 1, anchoH = Math.abs(lm[LM.hI].x - lm[LM.hD].x) * vw, anchoK = Math.abs(lm[LM.kI].x - lm[LM.kD].x) * vw;
+  const perfil = Math.max(anchoH, anchoK) / tronco;
+  add('perfil', perfil < .4, 'De perfil a la cámara', perfil >= .4 ? 'Estás de frente o en diagonal: poné el teléfono justo al costado del ergómetro.' : '');
+  // tamaño: alto del cuerpo sentado respecto del cuadro, y que quede lugar para deslizarse
+  const ys = [LM.nariz, L.h, L.k, L.r, L.t].filter(vis).map(i => lm[i].y), xs = [LM.nariz, L.h, L.m, L.k, L.r, L.t, L.p].filter(vis).map(i => lm[i].x);
+  const alto = ys.length > 1 ? Math.max(...ys) - Math.min(...ys) : 0, cx = xs.length ? (Math.max(...xs) + Math.min(...xs)) / 2 : .5;
+  add('dist', alto >= .35 && alto <= .85, 'Distancia correcta', alto < .35 ? 'Estás muy lejos: acercá el teléfono.' : alto > .85 ? 'Estás muy cerca: alejá el teléfono (tiene que entrar todo el recorrido del carro).' : '');
+  add('centro', cx > .25 && cx < .75, 'Centrado', cx <= .25 || cx >= .75 ? 'Corré el teléfono para quedar más al centro.' : '');
+  const ok = chk.every(c => c.ok);
+  const px = i => ({ x:lm[i].x * vw, y:lm[i].y * vh });
+  const rodilla = tecAng(px(L.k), px(L.r), px(L.t)), troncoV = Math.atan2(Math.abs(px(L.h).x - px(L.k).x), Math.abs(px(L.k).y - px(L.h).y)) * 180 / Math.PI;
+  return { chk, ok, lado:L, rodilla, tronco:troncoV };
+}
+function tecDibujar(lm, ev){
+  const cv = $('tecCan'), vid = $('tecVid'), W = vid.videoWidth || 1280, H = vid.videoHeight || 720;
+  if (cv.width !== W) { cv.width = W; cv.height = H; }
+  const x = cv.getContext('2d'); x.clearRect(0, 0, W, H);
+  if (!lm || !ev.lado) return;
+  const L = ev.lado, p = i => [lm[i].x * W, lm[i].y * H], col = ev.ok ? '#3ddc84' : '#f0f4f8';
+  x.lineWidth = Math.max(3, W / 220); x.strokeStyle = col; x.lineCap = 'round';
+  [[L.h, L.c], [L.c, L.m], [L.h, L.k], [L.k, L.r], [L.r, L.t], [L.t, L.p]].forEach(([a, b]) => { x.beginPath(); x.moveTo(...p(a)); x.lineTo(...p(b)); x.stroke(); });
+  x.fillStyle = col; [LM.nariz, L.h, L.c, L.m, L.k, L.r, L.t, L.p].forEach(i => { const [a, b] = p(i); x.beginPath(); x.arc(a, b, Math.max(5, W / 160), 0, 7); x.fill(); });
+}
+function tecLista(ev){
+  $('tecLista').innerHTML = ev.chk.map(c => `<div class="tecChk ${c.ok ? 'si' : 'no'}"><i>${c.ok ? '✓' : '!'}</i><div>${c.txt}${c.ok ? '' : `<small>${esc(c.ayuda)}</small>`}</div></div>`).join('');
+}
+function tecCiclo(){
+  TEC.loop = requestAnimationFrame(tecCiclo);
+  const vid = $('tecVid'), t = performance.now();
+  if (!TEC.det || vid.readyState < 2 || t - TEC.tUlt < 120) return;   // unas 8 veces por segundo alcanza
+  TEC.tUlt = t;
+  let lm = null; try { const r = TEC.det.detectForVideo(vid, t); lm = r && r.landmarks && r.landmarks[0] || null; } catch(e){}
+  const ev = tecEvaluar(lm, vid.videoWidth, vid.videoHeight, tecLuz(vid)); TEC.ultEval = ev;
+  tecDibujar(lm, ev); tecLista(ev);
+  const ok = $('tecOk'), ahora = Date.now();
+  if (ev.ok) {
+    TEC.malDesde = 0; if (!TEC.okDesde) TEC.okDesde = ahora;
+    const falta = 2000 - (ahora - TEC.okDesde);
+    if (falta > 0) { ok.className = ''; ok.textContent = 'Quedate quieto…'; }
+    else { ok.className = 'ok'; ok.textContent = `Posición OK · rodilla ${Math.round(ev.rodilla)}° · tronco ${Math.round(ev.tronco)}°`;
+      if (!TEC.okDicho) { TEC.okDicho = true; tecPitido(988); tecHablar('Posición correcta. En la próxima versión, acá empieza la grabación.'); } }
+  } else {
+    TEC.okDesde = 0; const pri = ev.chk.find(c => !c.ok);
+    ok.className = ''; ok.textContent = pri ? pri.ayuda : 'Buscando…';
+    if (TEC.okDicho) { if (!TEC.malDesde) TEC.malDesde = ahora; if (ahora - TEC.malDesde > 3000) { TEC.okDicho = false; tecPitido(440); tecHablar('Se perdió la posición.'); } }
+  }
+}
+$('tecOn').onclick = async () => {
+  tecHablar('Acomodá el teléfono');   // en iPhone la voz se habilita con un toque
+  try { pedirWakeLock(); } catch(e){}
+  try { await tecCamara(); }
+  catch(e) { tecMsg('No se pudo abrir la cámara: ' + (e.name || e.message) + '. Revisá el permiso de cámara.'); return; }
+  ['tecVis', 'tecLista', 'tecGira', 'tecOff'].forEach(id => $(id).classList.remove('hide')); $('tecOn').classList.add('hide');
+  try { await tecCargar(); tecMsg(''); }
+  catch(e) { tecMsg('No se pudo cargar el detector de postura (' + (e.message || e.name) + '). Hace falta internet la primera vez.'); return; }
+  cancelAnimationFrame(TEC.loop); tecCiclo();
+};
+$('tecGira').onclick = async () => { TEC.frente = !TEC.frente; try { await tecCamara(); } catch(e){ tecMsg('No se pudo cambiar de cámara.'); } };
+$('tecOff').onclick = tecApagar;
 $('ivSetup').after($('ivCamSlot'));   // en Series, la cámara va debajo de las series
 (() => {   // Ajustes: remero, WhatsApp, programar el PM5, nuevo remero y guía
   const A = $('vAju');
