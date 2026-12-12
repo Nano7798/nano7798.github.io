@@ -472,6 +472,7 @@ nav button.on svg{stroke:var(--cel)}
     <div id="tecVis" class="hide"><video id="tecVid" playsinline muted autoplay></video><canvas id="tecCan"></canvas><div id="tecChips"></div><button id="tecFull">Pantalla completa</button><div id="tecRec" class="hide"></div><div id="tecOk">Buscando…</div></div>
     <div id="tecLista" class="hide" style="margin-top:8px"></div>
     <div id="tecRes" class="hide"></div>
+    <div id="tecGuard"></div>
     <div class="note" id="tecMsg"></div>
   </div>
 </section>
@@ -793,7 +794,7 @@ nav button.on svg{stroke:var(--cel)}
 
 <script>
 'use strict';
-const APP_V = 85;
+const APP_V = 86;
 const KEY = 'ergoVivo.v2', KEYH = 'ergoVivo.hist';
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -1075,7 +1076,7 @@ function tab(w){
     $({ inicio:'vInicio', aju:'vAju', plan:'vPlan', vivo:'vVivo', hist:'vHist', comp:'vComp', iv:'vIv' }[x]).classList.toggle('hide', w !== x);
     $({ inicio:'tabInicio', aju:'tabAju', plan:'tabPlan', vivo:'tabVivo', hist:'tabHist', comp:'tabComp', iv:'tabIv' }[x]).classList.toggle('on', w === x || (x === 'inicio' && (w === 'plan' || w === 'iv' || w === 'tec')));
   });
-  $('vTec').classList.toggle('hide', w !== 'tec'); if (w !== 'tec' && typeof tecApagar === 'function') tecApagar();
+  $('vTec').classList.toggle('hide', w !== 'tec'); if (w === 'tec' && typeof tecListaGuard === 'function') tecListaGuard(); if (w !== 'tec' && typeof tecApagar === 'function') tecApagar();
   if (w === 'inicio') renderInicio();
   if (w === 'plan' || w === 'iv' || w === 'comp') { try { chkRender(); camRecordada(); } catch(e){} }
   window.scrollTo(0, 0);
@@ -3924,7 +3925,7 @@ async function tecAnalizar(){
   const S = tecSerie(TEC.cuadros, W, H), A = S ? tecEstados(tecPaladas(S)) : [];
   let blob = null;
   if (TEC.trozos && TEC.trozos.length) { blob = new Blob(TEC.trozos, { type:(TEC.mr && TEC.mr.mimeType) || 'video/webm' }); if (/webm/.test(blob.type)) { try { blob = await webmConDuracion(blob, TEC_SEG * 1000); } catch(e){} } }
-  TEC.res = { fecha:new Date().toISOString(), nombre:CFG.activo, paladas:A, sem:A.length ? tecSemaforo(A) : null, spm:tecProm(A.filter(q => !q.incompleta), q => q.spm), cuadros:TEC.cuadros.length, frames:TEC.cuadros, W, H, blob };
+  TEC.res = { fecha:new Date().toISOString(), nombre:CFG.activo, paladas:A, sem:A.length ? tecSemaforo(A) : null, spm:tecProm(A.filter(q => !q.incompleta), q => q.spm), cuadros:TEC.cuadros.length, frames:TEC.cuadros, W, H, blob, lado:TEC.lado, id:Date.now().toString(36), guardado:false };
   if (A.length >= 2) { try { const H2 = JSON.parse(localStorage.getItem('ergo_tec_h') || '[]'); H2.push({ fecha:TEC.res.fecha, nombre:CFG.activo, n:A.length, spm:TEC.res.spm, sem:Object.fromEntries(Object.entries(TEC.res.sem).map(([k, x]) => [k, x.v])) }); localStorage.setItem('ergo_tec_h', JSON.stringify(H2.slice(-20))); } catch(e){} }
   tecMostrar();
   tecHablar(A.length >= 2 ? `Listo: ${A.length} paladas analizadas.` : 'No pude detectar las paladas.');
@@ -3954,8 +3955,10 @@ function tecMostrar(){
       ${A.map((q, k) => { const c = x => q.incompleta ? '' : `class="c${q.est[x]}"`; return `<tr data-p="${k}" class="${q.incompleta ? 'inc' : ''}"><td>${q.n}</td><td>${u(q.rod)}°</td><td ${c('tibia')}>${u(q.tibia)}°</td><td ${c('adelante')}>${u(q.adelante)}°</td><td ${c('atras')}>${u(-q.atras)}°</td><td>${u(q.drive, 2)} s</td><td ${c('relacion')}>${u(q.recobro, 2)} s</td></tr>`; }).join('')}</table>
       <div class="note">Tocá una palada (en la tabla o en la barra de números) y el video salta a ese momento. En el video se marca con un círculo la parte del cuerpo que falla.</div>`;
   }
-  h += `<div class="row" style="margin-top:12px">${R2.blob ? '<button class="pri" id="tecShare">Compartir video</button><button id="tecBajar">Guardar video</button>' : ''}${ok ? `<button class="iaB iaC" id="tecIaC">${IC_C}Analizar con Claude</button><button class="iaB iaG" id="tecIaG">${IC_G}Analizar con ChatGPT</button>` : ''}<button id="tecRep">Repetir</button></div>`;
+  h += `<div class="row" style="margin-top:12px">${R2.blob ? '<button class="pri" id="tecShare">Compartir video</button><button id="tecBajar">Guardar video</button>' : ''}${ok ? `<button class="iaB iaC" id="tecIaC">${IC_C}Analizar con Claude</button><button class="iaB iaG" id="tecIaG">${IC_G}Analizar con ChatGPT</button>` : ''}<button id="tecRep">Repetir</button></div>
+    ${ok && !R2.guardado ? '<div class="row"><button class="pri" id="tecGuardar">Guardar análisis</button></div>' : R2.guardado ? '<div class="note">Análisis guardado en este teléfono.</div>' : ''}`;
   el.innerHTML = h;
+  if ($('tecGuardar')) $('tecGuardar').onclick = tecGuardar;
   const v = $('tecVideo');
   const ir = k => { if (!v || !A[k]) return; v.pause(); v.currentTime = Math.max(0, A[k].ini); TEC.pSel = k; tecRepro(); };   // salta al ataque de esa palada
   el.querySelectorAll('[data-v]').forEach(b => b.onclick = () => { v.playbackRate = +b.dataset.v; v.play(); });
@@ -3969,6 +3972,36 @@ function tecMostrar(){
   $('tecRep').onclick = () => { cancelAnimationFrame(TEC.reproLoop); el.classList.add('hide'); TEC.okDicho = false; TEC.okDesde = 0; TEC.fase = 'encuadre'; TEC.dijo = ''; window.scrollTo(0, 0); };
   if (v) { ['seeked', 'loadeddata', 'pause'].forEach(ev => v.addEventListener(ev, tecRepro)); cancelAnimationFrame(TEC.reproLoop); const loop = () => { TEC.reproLoop = requestAnimationFrame(loop); if (!v.paused) tecRepro(); }; loop(); }
   el.scrollIntoView({ behavior:'smooth', block:'start' });
+}
+// ---------- análisis guardados (en este teléfono: video, datos y resultado) ----------
+const TEC_MAX = 15;
+const tecGuardados = () => { try { return JSON.parse(localStorage.getItem('ergo_tec_lista') || '[]'); } catch(e){ return []; } };
+async function tecGuardar(){
+  const R2 = TEC.res; if (!R2 || R2.guardado) return;
+  const L = tecGuardados(), A = R2.paladas.filter(q => !q.incompleta);
+  try { await idb.put('tec_' + R2.id, { ...R2, guardado:true }); }
+  catch(e) { tecMsg('No se pudo guardar (' + (e.name || e.message) + '): puede que el teléfono esté sin espacio. Probá Guardar video.'); return; }
+  L.push({ id:R2.id, fecha:R2.fecha, nombre:R2.nombre, n:A.length, spm:R2.spm, mal:A.filter(q => q.peor === 'r').length, rev:A.filter(q => q.peor === 'a').length });
+  while (L.length > TEC_MAX) { const v = L.shift(); idb.del('tec_' + v.id).catch(() => {}); }
+  try { localStorage.setItem('ergo_tec_lista', JSON.stringify(L)); } catch(e){}
+  R2.guardado = true; tecMostrar(); tecListaGuard();
+  tecMsg(L.length >= TEC_MAX ? `Guardado. Se conservan los últimos ${TEC_MAX} análisis: el más viejo se borró.` : 'Análisis guardado en este teléfono.');
+}
+function tecListaGuard(){
+  const L = tecGuardados().slice().reverse(), el = $('tecGuard'); if (!el) return;
+  if (!L.length) { el.innerHTML = ''; return; }
+  el.innerHTML = `<div class="sub" style="margin-top:16px"><b>Análisis guardados</b></div>` + L.map(x => `<div class="tecChk" style="justify-content:space-between"><div>${new Date(x.fecha).toLocaleString('es-AR', { day:'2-digit', month:'2-digit', hour:'2-digit', minute:'2-digit' })} · ${esc(x.nombre)}<small>${x.n} paladas · ${Math.round(x.spm || 0)} p/min · ${x.mal ? x.mal + ' con fallas' : 'sin fallas graves'}${x.rev ? ' · ' + x.rev + ' a revisar' : ''}</small></div><div style="display:flex;gap:6px"><button data-ver="${x.id}">Ver</button><button data-borrar="${x.id}">Borrar</button></div></div>`).join('');
+  el.querySelectorAll('[data-ver]').forEach(b => b.onclick = async () => {
+    let r = null; try { r = await idb.get('tec_' + b.dataset.ver); } catch(e){}
+    if (!r) { tecMsg('No encontré ese análisis en el teléfono.'); return; }
+    TEC.res = r; TEC.lado = r.lado || null; tecMostrar();
+  });
+  el.querySelectorAll('[data-borrar]').forEach(b => b.onclick = () => {
+    if (!confirm('¿Borrar este análisis guardado?')) return;
+    idb.del('tec_' + b.dataset.borrar).catch(() => {}); try { localStorage.setItem('ergo_tec_lista', JSON.stringify(tecGuardados().filter(x => x.id !== b.dataset.borrar))); } catch(e){}
+    if (TEC.res && TEC.res.id === b.dataset.borrar) { $('tecRes').classList.add('hide'); cancelAnimationFrame(TEC.reproLoop); }
+    tecListaGuard();
+  });
 }
 // palada que se está viendo en el video (−1 antes de la primera)
 function tecPaladaEn(t){ const A = TEC.res.paladas; let k = -1; A.forEach((q, i) => { if (t >= q.ini - .03) k = i; }); return k; }
@@ -3990,20 +4023,26 @@ function tecRepro(){
   if (!c || !L || q.incompleta) return;
   // cada falla se marca en su momento: ataque (tibia, tronco adelante), final (tronco atrás), empuje (brazos, espalda)
   const cerca = (a, w = .35) => Math.abs(t - a) <= w, enDrive = t >= q.ini - .05 && t <= q.fin + .05;
+  const pt = i => ({ x:c.lm[i][0] * W, y:c.lm[i][1] * H }), medio = (a, b) => ({ x:(pt(a).x + pt(b).x) / 2, y:(pt(a).y + pt(b).y) / 2 });
   const marcas = [];
-  if (q.est.tibia !== 'v' && cerca(q.ini)) marcas.push([L.r, q.est.tibia, TEC_FALLA.tibia(q)]);
-  if (q.est.adelante !== 'v' && cerca(q.ini)) marcas.push([L.h, q.est.adelante, TEC_FALLA.adelante(q)]);
-  if (q.est.atras !== 'v' && cerca(q.fin)) marcas.push([L.h, q.est.atras, TEC_FALLA.atras(q)]);
-  if (q.est.brazos !== 'v' && enDrive) marcas.push([L.c, q.est.brazos, TEC_FALLA.brazos(q)]);
-  if (q.est.espalda !== 'v' && enDrive) marcas.push([L.k, q.est.espalda, TEC_FALLA.espalda(q)]);
-  const rr = Math.max(26, W / 20), fs = Math.round(Math.max(22, W / 26));   // en el teléfono el video se ve achicado: letra y círculo grandes
-  marcas.forEach(([i, cl, txt], n) => {
-    const px = c.lm[i][0] * W, py = c.lm[i][1] * H, col = TEC_COLOR[cl];
-    x.lineWidth = Math.max(4, W / 220); x.strokeStyle = col; x.beginPath(); x.arc(px, py, rr, 0, 7); x.stroke();
-    // flecha y cartel arriba del círculo
-    const ty = Math.max(fs + 8, py - rr - 40 - n * (fs + 14)); x.beginPath(); x.moveTo(px, py - rr); x.lineTo(px, ty + 6); x.stroke();
-    x.font = `bold ${fs}px sans-serif`; const tw = x.measureText(txt).width, tx = Math.min(W - tw - 16, Math.max(8, px - tw / 2));
-    x.fillStyle = 'rgba(0,0,0,.7)'; x.fillRect(tx - 8, ty - fs, tw + 16, fs + 12); x.fillStyle = col; x.fillText(txt, tx, ty);
+  if (q.est.tibia !== 'v' && cerca(q.ini)) marcas.push([medio(L.r, L.t), q.est.tibia, TEC_FALLA.tibia(q)]);
+  if (q.est.adelante !== 'v' && cerca(q.ini)) marcas.push([pt(L.h), q.est.adelante, TEC_FALLA.adelante(q)]);
+  if (q.est.atras !== 'v' && cerca(q.fin)) marcas.push([pt(L.h), q.est.atras, TEC_FALLA.atras(q)]);
+  if (q.est.brazos !== 'v' && enDrive) marcas.push([pt(L.c), q.est.brazos, TEC_FALLA.brazos(q)]);
+  if (q.est.espalda !== 'v' && enDrive) marcas.push([medio(L.h, L.k), q.est.espalda, TEC_FALLA.espalda(q)]);
+  // tamaños pensados para cómo se ve en la pantalla (el video se muestra achicado)
+  const esk = (cv.clientWidth || 360) / W, fs = 13 / esk, rr = 15 / esk, lw = 2.5 / esk, pad = 4 / esk, usados = [];
+  x.font = `bold ${fs}px sans-serif`; x.textBaseline = 'middle';
+  marcas.forEach(([p0, cl, txt]) => {
+    const col = TEC_COLOR[cl], tw = x.measureText(txt).width, bw = tw + pad * 2, bh = fs + pad * 2;
+    x.lineWidth = lw; x.strokeStyle = col; x.beginPath(); x.arc(p0.x, p0.y, rr, 0, 7); x.stroke();
+    // cartel al costado del círculo (del lado que haya lugar), sin pisar otros carteles
+    let bx = p0.x + rr + 8 / esk; if (bx + bw > W - 4) bx = p0.x - rr - 8 / esk - bw; bx = Math.max(4, bx);
+    let by = p0.y - bh / 2; const choca = () => usados.some(u => bx < u.x + u.w && bx + bw > u.x && by < u.y + u.h && by + bh > u.y);
+    for (let n = 0; n < 8 && choca(); n++) by += bh + 4 / esk;
+    by = Math.max(4, Math.min(H - bh - 4, by)); usados.push({ x:bx, y:by, w:bw, h:bh });
+    x.beginPath(); x.moveTo(p0.x + (bx > p0.x ? rr : -rr), p0.y); x.lineTo(bx > p0.x ? bx : bx + bw, by + bh / 2); x.stroke();
+    x.fillStyle = 'rgba(0,0,0,.72)'; x.fillRect(bx, by, bw, bh); x.fillStyle = col; x.fillText(txt, bx + pad, by + bh / 2);
   });
 }
 // Compartir un video: el tipo va sin el códec (si no, Android e iPhone no lo aceptan) y sin texto (WhatsApp descarta el archivo si va con texto)
