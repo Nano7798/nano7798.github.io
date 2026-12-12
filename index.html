@@ -38,6 +38,9 @@ button:disabled{opacity:.45}
 #tecVis.full{position:fixed;inset:0;z-index:9998;border-radius:0;margin:0;aspect-ratio:auto}
 #tecVis.full #tecOk{font-size:22px;padding:14px 16px}
 #tecVis.full #tecChips span{font-size:17px}
+
+.tecModos{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}.tecModos button{text-align:left;padding:10px 12px;border:2px solid transparent}
+.tecModos button b{display:block;font-size:17px}.tecModos button small{display:block;color:var(--muted);font-weight:400;margin-top:2px}.tecModos button.on{border-color:#8fc3f0;background:#24384b}
 #tecRec{position:absolute;right:8px;bottom:56px;background:#c4574f;color:#fff;border-radius:8px;padding:4px 10px;font-weight:700;font-size:16px}
 #tecRepro{position:relative;margin-top:10px}#tecRepro video{width:100%;height:auto;display:block;border-radius:12px;background:#000}
 #tecMarc{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none}
@@ -467,7 +470,9 @@ nav button.on svg{stroke:var(--cel)}
   <div class="atras" data-atras="1">‹ Atrás</div><div class="secTit">Técnica <small style="font-size:16px;color:var(--muted)">beta</small></div>
   <div class="card">
     <div class="sub">La app te guía por voz para ubicar el teléfono. Cuando la posición está bien, cuenta 3, 2, 1, graba 30 segundos de remada y analiza cada palada. El video no sale del teléfono, salvo que lo compartas.</div>
-    <div class="note" style="margin-top:8px">Teléfono fijo y horizontal, de costado al ergómetro, a la altura de la cadera y a unos 2 o 3 metros. Sentate en el carro, con las manos en el manillar.</div>
+    <div class="sub" style="margin-top:10px"><b>¿Qué querés evaluar?</b></div>
+    <div class="tecModos"><button data-modo="lado"><b>De costado</b><small>Piernas, tronco y orden del movimiento</small></button><button data-modo="frente"><b>De frente</b><small>Hombros, brazos, manos y rodillas</small></button></div>
+    <div class="note" id="tecUbic" style="margin-top:8px"></div>
     <div class="row"><button class="pri" id="tecOn">Encender cámara</button><button id="tecGira" class="hide">Cambiar cámara</button><button id="tecOff" class="hide">Apagar</button></div>
     <div id="tecVis" class="hide"><video id="tecVid" playsinline muted autoplay></video><canvas id="tecCan"></canvas><div id="tecChips"></div><button id="tecFull">Pantalla completa</button><div id="tecRec" class="hide"></div><div id="tecOk">Buscando…</div></div>
     <div id="tecLista" class="hide" style="margin-top:8px"></div>
@@ -794,7 +799,7 @@ nav button.on svg{stroke:var(--cel)}
 
 <script>
 'use strict';
-const APP_V = 86;
+const APP_V = 87;
 const KEY = 'ergoVivo.v2', KEYH = 'ergoVivo.hist';
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -3748,16 +3753,16 @@ function tecDibujar(lm, ev){
   const cv = $('tecCan'), vid = $('tecVid'), W = vid.videoWidth || 1280, H = vid.videoHeight || 720;
   if (cv.width !== W) { cv.width = W; cv.height = H; }
   const x = cv.getContext('2d'); x.clearRect(0, 0, W, H);
-  if (!lm || !ev.lado) return;
-  const uno = ev.ok ? '#3ddc84' : '#f0f4f8', col = TEC.fase === 'grabando' && TEC.col ? TEC.col : { brazo:uno, tronco:uno, muslo:uno, tibia:uno };
-  tecEsq(x, lm, ev.lado, W, H, col);
+  if (!lm) return;
+  const M = tm(), uno = ev.ok ? '#3ddc84' : '#f0f4f8', col = TEC.fase === 'grabando' && TEC.col ? TEC.col : M.colUno(uno);
+  M.dibujar(x, lm, W, H, col, ev);
   if (TEC.fase !== 'grabando') { x.fillStyle = uno; const [a, b] = [lm[LM.nariz].x * W, lm[LM.nariz].y * H]; x.beginPath(); x.arc(a, b, Math.max(5, W / 160), 0, 7); x.fill(); }
 }
-const TEC_CORTO = { hor:'Horizontal', luz:'Luz', cuerpo:'Cuerpo entero', perfil:'De perfil', dist:'Distancia', centro:'Centrado' };
+const TEC_CORTO = { hor:'Horizontal', luz:'Luz', cuerpo:'Cuerpo entero', perfil:'De perfil', frente:'De frente', dist:'Distancia', centro:'Centrado' };
 // frase corta para decir en voz alta
 function tecFrase(c){
   if (c.id === 'cuerpo') return c.ayuda.replace(/\.$/, '');
-  return { hor:'Girá el teléfono a lo ancho', luz:'Falta luz', perfil:'Poné el teléfono justo al costado', dist:/lejos/.test(c.ayuda) ? 'Acercá el teléfono' : 'Alejá el teléfono', centro:'Centrá el teléfono' }[c.id] || c.ayuda;
+  return { hor:'Girá el teléfono a lo ancho', luz:'Falta luz', perfil:'Poné el teléfono justo al costado', frente:'Poné el teléfono en el soporte del monitor, mirando hacia vos', dist:/lejos/.test(c.ayuda) ? 'Acercá el teléfono' : 'Alejá el teléfono', centro:'Centrá el teléfono' }[c.id] || c.ayuda;
 }
 function tecLista(ev){
   $('tecChips').innerHTML = ev.chk.map(c => `<span class="${c.ok ? 'si' : ''}"><b>${c.ok ? '✓' : '!'}</b>${TEC_CORTO[c.id] || c.txt}</span>`).join('');
@@ -3772,17 +3777,17 @@ function tecCiclo(){
   let lm = null; try { const r = TEC.det.detectForVideo(vid, t); lm = r && r.landmarks && r.landmarks[0] || null; } catch(e){}
   if (lm && TEC.suave) lm = lm.map((q, i) => { const o = TEC.suave[i]; return o && (q.visibility ?? 1) > .5 ? { x:o.x * .4 + q.x * .6, y:o.y * .4 + q.y * .6, z:q.z, visibility:q.visibility } : q; });
   TEC.suave = lm;
-  if (TEC.fase === 'grabando') { TEC.cuadros.push({ t:(performance.now() - TEC.t0) / 1000, lm:lm ? lm.map(q => [q.x, q.y, q.visibility ?? 1]) : null }); TEC.ultLm = lm; tecColorVivo(lm); tecDibujar(lm, { ok:true, lado:tecLadoFijo(lm) }); return; }
+  if (TEC.fase === 'grabando') { TEC.cuadros.push({ t:(performance.now() - TEC.t0) / 1000, lm:lm ? lm.map(q => [q.x, q.y, q.visibility ?? 1]) : null }); TEC.ultLm = lm; tm().colorVivo(lm); tecDibujar(lm, { ok:true }); return; }
   TEC.ultLm = lm;
-  if (TEC.fase === 'cuenta' || TEC.fase === 'listo') { tecDibujar(lm, { ok:true, lado:lm ? tecLadoFijo(lm) : null }); return; }
-  const ev = tecEvaluar(lm, vid.videoWidth, vid.videoHeight, tecLuz(vid)); TEC.ultEval = ev;
+  if (TEC.fase === 'cuenta' || TEC.fase === 'listo') { tecDibujar(lm, { ok:true }); return; }
+  const ev = tm().evaluar(lm, vid.videoWidth, vid.videoHeight, tecLuz(vid)); TEC.ultEval = ev;
   tecDibujar(lm, ev); tecLista(ev);
   const ok = $('tecOk'), ahora = Date.now();
   if (ev.ok) {
     TEC.malDesde = 0; if (!TEC.okDesde) TEC.okDesde = ahora;
     const falta = 2000 - (ahora - TEC.okDesde);
     if (falta > 0) { ok.className = ''; ok.textContent = 'Quedate quieto…'; }
-    else { ok.className = 'ok'; ok.textContent = `Posición OK · rodilla ${Math.round(ev.rodilla)}° · tronco ${Math.round(ev.tronco)}°`;
+    else { ok.className = 'ok'; ok.textContent = 'Posición OK · ' + tm().okTexto(ev);
       if (!TEC.okDicho) { TEC.okDicho = true; tecPitido(988); tecCuenta(); } }
   } else {
     TEC.okDesde = 0; const pri = ev.chk.find(c => !c.ok);
@@ -3812,8 +3817,8 @@ function tecComponer(){   // dibuja el cuadro de la cámara + el esqueleto + el 
   const vid = $('tecVid'), W = vid.videoWidth, H = vid.videoHeight; if (!W) return;
   const c = TEC.rc || (TEC.rc = document.createElement('canvas')); if (c.width !== W) { c.width = W; c.height = H; }
   const x = c.getContext('2d'); x.save(); if (TEC.frente) { x.translate(W, 0); x.scale(-1, 1); } x.drawImage(vid, 0, 0, W, H);
-  const lm = TEC.ultLm, L = lm && tecLadoFijo(lm);
-  if (lm && L) tecEsq(x, lm, L, W, H, TEC.fase === 'grabando' && TEC.col ? TEC.col : { brazo:TEC_V, tronco:TEC_V, muslo:TEC_V, tibia:TEC_V });
+  const lm = TEC.ultLm;
+  if (lm) tm().dibujar(x, lm, W, H, TEC.fase === 'grabando' && TEC.col ? TEC.col : tm().colUno(TEC_V), null);
   x.restore();
   if (TEC.fase === 'grabando') { const s = Math.max(0, (performance.now() - TEC.t0) / 1000); x.fillStyle = 'rgba(0,0,0,.55)'; x.fillRect(0, 0, W, H * .07);
     x.fillStyle = '#fff'; x.font = `bold ${Math.round(H * .045)}px sans-serif`; x.textBaseline = 'middle'; x.fillText(`IndoorIRT · ${CFG.activo} · ${hoyStr()} · ${s.toFixed(1).replace('.', ',')} s`, W * .02, H * .035); }
@@ -3825,7 +3830,7 @@ async function tecCuenta(){
   tecPitido(1100, 400); tecGrabar();
 }
 function tecGrabar(){
-  TEC.cuadros = []; TEC.trozos = []; TEC.col = null; TEC.hsep = []; TEC.t0 = performance.now(); TEC.fase = 'grabando'; TEC.lado = tecLadoFijo(TEC.ultLm);
+  TEC.cuadros = []; TEC.trozos = []; TEC.col = null; TEC.hsep = []; TEC.t0 = performance.now(); TEC.fase = 'grabando'; TEC.frS = null; TEC.lado = TEC.modo === 'frente' ? null : tecLadoFijo(TEC.ultLm);
   $('tecChips').innerHTML = ''; $('tecRec').classList.remove('hide');
   tecComponer();
   try {
@@ -3922,11 +3927,11 @@ function tecSemaforo(A0){
 }
 async function tecAnalizar(){
   const vid = $('tecVid'), W = vid.videoWidth || 1280, H = vid.videoHeight || 720;
-  const S = tecSerie(TEC.cuadros, W, H), A = S ? tecEstados(tecPaladas(S)) : [];
+  const M = tm(), A = M.analizar(TEC.cuadros, W, H);
   let blob = null;
   if (TEC.trozos && TEC.trozos.length) { blob = new Blob(TEC.trozos, { type:(TEC.mr && TEC.mr.mimeType) || 'video/webm' }); if (/webm/.test(blob.type)) { try { blob = await webmConDuracion(blob, TEC_SEG * 1000); } catch(e){} } }
-  TEC.res = { fecha:new Date().toISOString(), nombre:CFG.activo, paladas:A, sem:A.length ? tecSemaforo(A) : null, spm:tecProm(A.filter(q => !q.incompleta), q => q.spm), cuadros:TEC.cuadros.length, frames:TEC.cuadros, W, H, blob, lado:TEC.lado, id:Date.now().toString(36), guardado:false };
-  if (A.length >= 2) { try { const H2 = JSON.parse(localStorage.getItem('ergo_tec_h') || '[]'); H2.push({ fecha:TEC.res.fecha, nombre:CFG.activo, n:A.length, spm:TEC.res.spm, sem:Object.fromEntries(Object.entries(TEC.res.sem).map(([k, x]) => [k, x.v])) }); localStorage.setItem('ergo_tec_h', JSON.stringify(H2.slice(-20))); } catch(e){} }
+  TEC.res = { modo:TEC.modo, espejo:!!TEC.frente, fecha:new Date().toISOString(), nombre:CFG.activo, paladas:A, sem:A.length ? M.semaforo(A) : null, spm:tecProm(A.filter(q => !q.incompleta), q => q.spm), cuadros:TEC.cuadros.length, frames:TEC.cuadros, W, H, blob, lado:TEC.lado, id:Date.now().toString(36), guardado:false };
+  if (A.length >= 2) { try { const H2 = JSON.parse(localStorage.getItem('ergo_tec_h') || '[]'); H2.push({ modo:TEC.modo, fecha:TEC.res.fecha, nombre:CFG.activo, n:A.length, spm:TEC.res.spm, sem:Object.fromEntries(Object.entries(TEC.res.sem).map(([k, x]) => [k, x.v])) }); localStorage.setItem('ergo_tec_h', JSON.stringify(H2.slice(-20))); } catch(e){} }
   tecMostrar();
   tecHablar(A.length >= 2 ? `Listo: ${A.length} paladas analizadas.` : 'No pude detectar las paladas.');
   TEC.fase = 'encuadre'; TEC.okDicho = true;   // no vuelve a grabar solo: para otra prueba se toca Repetir
@@ -3934,25 +3939,31 @@ async function tecAnalizar(){
 function tecMostrar(){
   const R2 = TEC.res, el = $('tecRes'); el.classList.remove('hide');
   $('tecVis').classList.remove('full'); $('tecFull').textContent = 'Pantalla completa';
-  const ant = (() => { try { const H2 = JSON.parse(localStorage.getItem('ergo_tec_h') || '[]').filter(x => x.nombre === R2.nombre); return H2.length > 1 ? H2[H2.length - 2] : null; } catch(e){ return null; } })();
+  const M = rm(R2), modo = R2.modo || 'lado';
+  const ant = (() => { try { const H2 = JSON.parse(localStorage.getItem('ergo_tec_h') || '[]').filter(x => x.nombre === R2.nombre && (x.modo || 'lado') === modo && x.fecha < R2.fecha); return H2.length ? H2[H2.length - 1] : null; } catch(e){ return null; } })();
   const u = (v, d = 0) => v == null || !isFinite(v) ? '–' : (Math.round(v * 10 ** d) / 10 ** d).toFixed(d).replace('.', ',');
   const A = R2.paladas, ok = A.length >= 2;
-  let h = `<div class="secTit" style="font-size:22px;margin-top:14px">Resultado</div>`;
+  let h = `<div class="secTit" style="font-size:22px;margin-top:14px">Resultado · ${M.nombre.toLowerCase()}</div>`;
   if (R2.blob) h += `<div id="tecRepro"><video id="tecVideo" controls playsinline preload="auto" src="${URL.createObjectURL(R2.blob)}"></video><canvas id="tecMarc"></canvas></div>
     <div id="tecAhora" class="note">Reproducí el video o tocá una palada: acá ves los datos de ese momento.</div>
     ${ok ? `<div id="tecLinea">${A.map((q, k) => `<button data-p="${k}" class="${q.incompleta ? 'inc' : q.peor}" title="Palada ${q.n}">${q.n}</button>`).join('')}</div>` : ''}
     <div class="row"><button data-salto="-1">‹ Palada anterior</button><button data-salto="1">Palada siguiente ›</button></div>
     <div class="row"><button data-v=".25">Lento ×0,25</button><button data-v=".5">×0,5</button><button data-v="1">Normal</button></div>`;
   if (!ok) {
-    h += `<div class="note">No pude detectar las paladas (${R2.cuadros} cuadros analizados). Revisá que se vea todo el cuerpo de perfil durante la remada y que estés remando, no quieto.</div>`;
+    h += `<div class="note">No pude detectar las paladas (${R2.cuadros} cuadros analizados). ${M.sinPaladas}</div>`;
   } else {
-    const S2 = R2.sem, dec = { relacion:1 }, dif = (k, v) => ant && ant.sem && ant.sem[k] != null && v != null ? ` <small>(antes ${u(ant.sem[k], dec[k] || 0)})</small>` : '';
-    const tarj = (k, tit, uni) => `<div class="${S2[k].c}"><small>${tit}</small><b>${u(S2[k].v, dec[k] || 0)}${uni}</b>${S2[k].txt}${dif(k, S2[k].v)}</div>`;
+    const S2 = R2.sem, dec = Object.fromEntries(M.tarjetas.map(z => [z[0], z[3]])), dif = (k, v) => ant && ant.sem && ant.sem[k] != null && v != null ? ` <small>(antes ${u(ant.sem[k], dec[k] || 0)})</small>` : '';
+    // el promedio puede esconder fallas que aparecen en pocas paladas: se cuentan aparte y suben el color de la tarjeta
+    const Ac = A.filter(q => !q.incompleta), orden = { v:0, a:1, r:2, '':0 };
+    const tarj = (k, tit, uni) => { const n = Ac.filter(q => q.est[k] && q.est[k] !== 'v').length, pc = uni.trim() === '%' ? 0 : n / Math.max(1, Ac.length);
+      const cf = pc === 0 ? 'v' : pc <= .2 ? 'a' : 'r', cl = orden[cf] > orden[S2[k].c] ? cf : S2[k].c;
+      const txt = n && pc && S2[k].c === 'v' ? 'En promedio bien, pero hay paladas con falla.' : S2[k].txt;
+      return `<div class="${cl}"><small>${tit}</small><b>${u(S2[k].v, dec[k] || 0)}${uni}</b>${txt}${n && pc ? `<br><span style="color:${TEC_COLOR[cf]}">${n} de ${Ac.length} paladas con falla: tocalas en la barra de números.</span>` : ''}${dif(k, S2[k].v)}</div>`; };
     h += `<div class="sub">${A.filter(q => !q.incompleta).length} paladas analizadas · ${u(R2.spm)} paladas por minuto (medido en el video)</div><div class="tecSem">
-      ${tarj('tibia', 'Tibia en el ataque', '°')}${tarj('adelante', 'Tronco adelante (ataque)', '°')}${tarj('atras', 'Tronco atrás (final)', '°')}${tarj('relacion', 'Recobro / drive', '')}${tarj('brazos', 'Brazos', ' %')}${tarj('espalda', 'Espalda', ' %')}</div>
-      <div class="note">Referencias orientativas para remo indoor: sirven para comparar tus remadas entre sí, no son reglas fijas. Ángulos medidos en el video, de perfil (pueden variar unos grados). Las paladas en gris quedaron cortadas al empezar o terminar la grabación y no cuentan en los promedios.</div>
-      <table id="tecTabla"><tr><th>Palada</th><th>Rodilla</th><th>Tibia</th><th>Adel.</th><th>Atrás</th><th>Drive</th><th>Recobro</th></tr>
-      ${A.map((q, k) => { const c = x => q.incompleta ? '' : `class="c${q.est[x]}"`; return `<tr data-p="${k}" class="${q.incompleta ? 'inc' : ''}"><td>${q.n}</td><td>${u(q.rod)}°</td><td ${c('tibia')}>${u(q.tibia)}°</td><td ${c('adelante')}>${u(q.adelante)}°</td><td ${c('atras')}>${u(-q.atras)}°</td><td>${u(q.drive, 2)} s</td><td ${c('relacion')}>${u(q.recobro, 2)} s</td></tr>`; }).join('')}</table>
+      ${M.tarjetas.filter(z => S2[z[0]]).map(z => tarj(z[0], z[1], z[2])).join('')}</div>
+      <div class="note">Referencias orientativas para remo indoor: sirven para comparar tus remadas entre sí, no son reglas fijas. ${M.nota} Las paladas en gris quedaron cortadas al empezar o terminar la grabación y no cuentan en los promedios.</div>
+      <table id="tecTabla"><tr><th>Palada</th>${M.columnas(u).map(z => `<th>${z[0]}</th>`).join('')}</tr>
+      ${A.map((q, k) => { const c = x => q.incompleta || !x || !q.est[x] ? '' : `class="c${q.est[x]}"`; return `<tr data-p="${k}" class="${q.incompleta ? 'inc' : ''}"><td>${q.n}</td>${M.columnas(u).map(z => `<td ${c(z[2])}>${z[1](q)}</td>`).join('')}</tr>`; }).join('')}</table>
       <div class="note">Tocá una palada (en la tabla o en la barra de números) y el video salta a ese momento. En el video se marca con un círculo la parte del cuerpo que falla.</div>`;
   }
   h += `<div class="row" style="margin-top:12px">${R2.blob ? '<button class="pri" id="tecShare">Compartir video</button><button id="tecBajar">Guardar video</button>' : ''}${ok ? `<button class="iaB iaC" id="tecIaC">${IC_C}Analizar con Claude</button><button class="iaB iaG" id="tecIaG">${IC_G}Analizar con ChatGPT</button>` : ''}<button id="tecRep">Repetir</button></div>
@@ -3967,8 +3978,8 @@ function tecMostrar(){
   const nom = () => `IndoorIRT_tecnica_${R2.nombre}_${R2.fecha.slice(0, 10)}.${/mp4/.test(R2.blob.type) ? 'mp4' : 'webm'}`;
   if ($('tecShare')) $('tecShare').onclick = () => compartirVideo(R2.blob, nom());
   if ($('tecBajar')) $('tecBajar').onclick = () => bajar({ blob:R2.blob, name:nom() });
-  if ($('tecIaC')) $('tecIaC').onclick = () => iaAbrir(tecTextoIA(), 'claude');
-  if ($('tecIaG')) $('tecIaG').onclick = () => iaAbrir(tecTextoIA(), 'gpt');
+  if ($('tecIaC')) $('tecIaC').onclick = () => iaAbrir(M.ia(R2), 'claude');
+  if ($('tecIaG')) $('tecIaG').onclick = () => iaAbrir(M.ia(R2), 'gpt');
   $('tecRep').onclick = () => { cancelAnimationFrame(TEC.reproLoop); el.classList.add('hide'); TEC.okDicho = false; TEC.okDesde = 0; TEC.fase = 'encuadre'; TEC.dijo = ''; window.scrollTo(0, 0); };
   if (v) { ['seeked', 'loadeddata', 'pause'].forEach(ev => v.addEventListener(ev, tecRepro)); cancelAnimationFrame(TEC.reproLoop); const loop = () => { TEC.reproLoop = requestAnimationFrame(loop); if (!v.paused) tecRepro(); }; loop(); }
   el.scrollIntoView({ behavior:'smooth', block:'start' });
@@ -3981,7 +3992,7 @@ async function tecGuardar(){
   const L = tecGuardados(), A = R2.paladas.filter(q => !q.incompleta);
   try { await idb.put('tec_' + R2.id, { ...R2, guardado:true }); }
   catch(e) { tecMsg('No se pudo guardar (' + (e.name || e.message) + '): puede que el teléfono esté sin espacio. Probá Guardar video.'); return; }
-  L.push({ id:R2.id, fecha:R2.fecha, nombre:R2.nombre, n:A.length, spm:R2.spm, mal:A.filter(q => q.peor === 'r').length, rev:A.filter(q => q.peor === 'a').length });
+  L.push({ modo:R2.modo || 'lado', id:R2.id, fecha:R2.fecha, nombre:R2.nombre, n:A.length, spm:R2.spm, mal:A.filter(q => q.peor === 'r').length, rev:A.filter(q => q.peor === 'a').length });
   while (L.length > TEC_MAX) { const v = L.shift(); idb.del('tec_' + v.id).catch(() => {}); }
   try { localStorage.setItem('ergo_tec_lista', JSON.stringify(L)); } catch(e){}
   R2.guardado = true; tecMostrar(); tecListaGuard();
@@ -3990,7 +4001,7 @@ async function tecGuardar(){
 function tecListaGuard(){
   const L = tecGuardados().slice().reverse(), el = $('tecGuard'); if (!el) return;
   if (!L.length) { el.innerHTML = ''; return; }
-  el.innerHTML = `<div class="sub" style="margin-top:16px"><b>Análisis guardados</b></div>` + L.map(x => `<div class="tecChk" style="justify-content:space-between"><div>${new Date(x.fecha).toLocaleString('es-AR', { day:'2-digit', month:'2-digit', hour:'2-digit', minute:'2-digit' })} · ${esc(x.nombre)}<small>${x.n} paladas · ${Math.round(x.spm || 0)} p/min · ${x.mal ? x.mal + ' con fallas' : 'sin fallas graves'}${x.rev ? ' · ' + x.rev + ' a revisar' : ''}</small></div><div style="display:flex;gap:6px"><button data-ver="${x.id}">Ver</button><button data-borrar="${x.id}">Borrar</button></div></div>`).join('');
+  el.innerHTML = `<div class="sub" style="margin-top:16px"><b>Análisis guardados</b></div>` + L.map(x => `<div class="tecChk" style="justify-content:space-between"><div>${new Date(x.fecha).toLocaleString('es-AR', { day:'2-digit', month:'2-digit', hour:'2-digit', minute:'2-digit' })} · ${esc(x.nombre)} · ${(x.modo || 'lado') === 'frente' ? 'de frente' : 'de costado'}<small>${x.n} paladas · ${Math.round(x.spm || 0)} p/min · ${x.mal ? x.mal + ' con fallas' : 'sin fallas graves'}${x.rev ? ' · ' + x.rev + ' a revisar' : ''}</small></div><div style="display:flex;gap:6px"><button data-ver="${x.id}">Ver</button><button data-borrar="${x.id}">Borrar</button></div></div>`).join('');
   el.querySelectorAll('[data-ver]').forEach(b => b.onclick = async () => {
     let r = null; try { r = await idb.get('tec_' + b.dataset.ver); } catch(e){}
     if (!r) { tecMsg('No encontré ese análisis en el teléfono.'); return; }
@@ -4012,30 +4023,24 @@ function tecRepro(){
   const v = $('tecVideo'), cv = $('tecMarc'), R2 = TEC.res; if (!v || !cv || !R2) return;
   const W = R2.W, H = R2.H, t = v.currentTime; if (cv.width !== W) { cv.width = W; cv.height = H; }
   const x = cv.getContext('2d'); x.clearRect(0, 0, W, H);
-  const A = R2.paladas, k = tecPaladaEn(t), q = A[k], c = tecCuadroEn(t), L = TEC.lado || (c && tecEvaluar(c.lm.map(z => ({ x:z[0], y:z[1], visibility:z[2] })), 1, 1, null).lado);
+  const M = rm(R2), A = R2.paladas, k = tecPaladaEn(t), q = A[k], c = tecCuadroEn(t), esp = !!R2.espejo;
+  // el video quedó espejado si se grabó con la cámara de adelante: las marcas se espejan igual
+  const pt = i => ({ x:(esp ? 1 - c.lm[i][0] : c.lm[i][0]) * W, y:c.lm[i][1] * H });
   document.querySelectorAll('#tecLinea button, #tecTabla tr').forEach(b => b.classList.toggle('sel', +b.dataset.p === k));
   if (!q) { $('tecAhora').textContent = 'Antes de la primera palada.'; return; }
-  const fase = t < q.fin ? 'drive (empuje)' : 'recobro';
-  let ang = ''; if (c && L) { const P = i => ({ x:c.lm[i][0] * W, y:c.lm[i][1] * H }); const rod = tecAng(P(L.k), P(L.r), P(L.t)), cod = tecAng(P(L.h), P(L.c), P(L.m)), dir = P(L.t).x >= P(L.k).x ? 1 : -1, tr = Math.atan2((P(L.h).x - P(L.k).x) * dir, P(L.k).y - P(L.h).y) * 180 / Math.PI;
-    ang = ` · rodilla ${Math.round(rod)}° · tronco ${tr >= 0 ? Math.round(tr) + '° adelante' : Math.round(-tr) + '° atrás'} · codo ${Math.round(cod)}°`; }
+  const fase = t < q.fin ? 'drive (empuje)' : 'recobro', ang = c ? M.ahora(c, W, H, R2) : '';
   const fallas = q.incompleta ? [] : Object.keys(q.est).filter(f => q.est[f] !== 'v');
-  $('tecAhora').innerHTML = `<b>Palada ${q.n}</b> · ${fase}${ang}<br>${q.incompleta ? 'Palada cortada por la grabación: no se evalúa.' : fallas.length ? fallas.map(f => `<span style="color:${TEC_COLOR[q.est[f]]}">● ${TEC_FALLA[f](q)}</span>`).join(' &nbsp; ') : `<span style="color:${TEC_V}">● Palada sin fallas</span>`}`;
-  if (!c || !L || q.incompleta) return;
-  // cada falla se marca en su momento: ataque (tibia, tronco adelante), final (tronco atrás), empuje (brazos, espalda)
-  const cerca = (a, w = .35) => Math.abs(t - a) <= w, enDrive = t >= q.ini - .05 && t <= q.fin + .05;
-  const pt = i => ({ x:c.lm[i][0] * W, y:c.lm[i][1] * H }), medio = (a, b) => ({ x:(pt(a).x + pt(b).x) / 2, y:(pt(a).y + pt(b).y) / 2 });
-  const marcas = [];
-  if (q.est.tibia !== 'v' && cerca(q.ini)) marcas.push([medio(L.r, L.t), q.est.tibia, TEC_FALLA.tibia(q)]);
-  if (q.est.adelante !== 'v' && cerca(q.ini)) marcas.push([pt(L.h), q.est.adelante, TEC_FALLA.adelante(q)]);
-  if (q.est.atras !== 'v' && cerca(q.fin)) marcas.push([pt(L.h), q.est.atras, TEC_FALLA.atras(q)]);
-  if (q.est.brazos !== 'v' && enDrive) marcas.push([pt(L.c), q.est.brazos, TEC_FALLA.brazos(q)]);
-  if (q.est.espalda !== 'v' && enDrive) marcas.push([medio(L.h, L.k), q.est.espalda, TEC_FALLA.espalda(q)]);
+  $('tecAhora').innerHTML = `<b>Palada ${q.n}</b> · ${fase}${ang}<br>${q.incompleta ? 'Palada cortada por la grabación: no se evalúa.' : fallas.length ? fallas.map(f => `<span style="color:${TEC_COLOR[q.est[f]]}">● ${M.falla[f](q)}</span>`).join(' &nbsp; ') : `<span style="color:${TEC_V}">● Palada sin fallas</span>`}`;
+  if (!c || q.incompleta) return;
+  const marcas = M.marcas(q, t, c, W, H, R2, pt);
   // tamaños pensados para cómo se ve en la pantalla (el video se muestra achicado)
   const esk = (cv.clientWidth || 360) / W, fs = 13 / esk, rr = 15 / esk, lw = 2.5 / esk, pad = 4 / esk, usados = [];
   x.font = `bold ${fs}px sans-serif`; x.textBaseline = 'middle';
   marcas.forEach(([p0, cl, txt]) => {
-    const col = TEC_COLOR[cl], tw = x.measureText(txt).width, bw = tw + pad * 2, bh = fs + pad * 2;
+    const col = TEC_COLOR[cl];
     x.lineWidth = lw; x.strokeStyle = col; x.beginPath(); x.arc(p0.x, p0.y, rr, 0, 7); x.stroke();
+    if (!txt) return;
+    const tw = x.measureText(txt).width, bw = tw + pad * 2, bh = fs + pad * 2;
     // cartel al costado del círculo (del lado que haya lugar), sin pisar otros carteles
     let bx = p0.x + rr + 8 / esk; if (bx + bw > W - 4) bx = p0.x - rr - 8 / esk - bw; bx = Math.max(4, bx);
     let by = p0.y - bh / 2; const choca = () => usados.some(u => bx < u.x + u.w && bx + bw > u.x && by < u.y + u.h && by + bh > u.y);
@@ -4063,6 +4068,209 @@ function tecTextoIA(){
   R2.paladas.filter(q => !q.incompleta).forEach(q => { const f = Object.keys(q.est).filter(k => q.est[k] !== 'v').map(k => TEC_FALLA[k](q)); t += `${q.n}: ${u(q.rod)}°, ${u(q.tibia)}°, ${u(q.adelante)}°, ${u(-q.atras)}°, ${u(q.drive, 2)}, ${u(q.recobro, 2)}${f.length ? ' · ' + f.join(', ') : ''}\n`; });
   return t;
 }
+// ================= vista de frente (teléfono en el soporte del monitor) =================
+// Puntos del remero de los dos lados. «Izquierda/derecha» son las del remero, no las de la pantalla.
+const grados = r => r * 180 / Math.PI;
+function frInclin(lm, i, d, W, H){ const dy = (lm[i].y - lm[d].y) * H, dx = Math.abs(lm[i].x - lm[d].x) * W; return dx > 1 ? grados(Math.atan2(dy, dx)) : null; }   // positivo = el lado izquierdo más bajo
+function frMedidas(lm, W, H){
+  const vis = i => lm[i] && (lm[i].visibility ?? 1) > .5, P = i => ({ x:lm[i].x * W, y:lm[i].y * H });
+  if (!vis(11) || !vis(12)) return null;
+  const sw = Math.abs(lm[11].x - lm[12].x) * W, mS = { x:(P(11).x + P(12).x) / 2, y:(P(11).y + P(12).y) / 2 };
+  const m = { sc:sw, hombros:frInclin(lm, 11, 12, W, H) };
+  if (vis(15) && vis(16)) m.manos = frInclin(lm, 15, 16, W, H);
+  if (vis(13) && vis(14)) m.codos = Math.abs(lm[13].x - lm[14].x) * W / (sw || 1);
+  if ([13, 14, 15, 16].every(vis)) { m.codoI = tecAng(P(11), P(13), P(15)); m.codoD = tecAng(P(12), P(14), P(16)); m.brazos = Math.abs(m.codoI - m.codoD); }
+  if ([25, 26, 27, 28].every(vis)) { const aa = Math.abs(lm[27].x - lm[28].x); if (aa > .01) m.rodillas = Math.abs(lm[25].x - lm[26].x) / aa; }
+  if (vis(23) && vis(24)) { const mH = { x:(P(23).x + P(24).x) / 2, y:(P(23).y + P(24).y) / 2 }; if (mH.y - mS.y > 10) m.tronco = grados(Math.atan2(mS.x - mH.x, mH.y - mS.y)); }   // positivo = hacia la izquierda del remero
+  if (vis(0)) m.cabeza = (P(0).x - mS.x) / (sw || 1) * 100;   // % del ancho de hombros; positivo = hacia la izquierda del remero
+  return m;
+}
+function frEvaluar(lm, vw, vh, luz){
+  const chk = [], add = (id, ok, txt, ayuda) => chk.push({ id, ok, txt, ayuda });
+  add('luz', luz == null || luz >= 55, 'Luz suficiente', luz != null && luz < 55 ? 'Hay poca luz: prendé una lámpara o abrí la cortina.' : '');
+  if (!lm) { add('cuerpo', false, 'Se ve una persona', 'No encuentro a nadie: sentate en el ergómetro, de frente al teléfono.'); return { chk, ok:false }; }
+  const dentro = i => lm[i] && (lm[i].visibility ?? 1) > .5 && lm[i].x > .02 && lm[i].x < .98 && lm[i].y > .02 && lm[i].y < .98;
+  const falta = [];
+  if (!dentro(0)) falta.push('la cabeza');
+  if (!dentro(11) || !dentro(12)) falta.push('los hombros');
+  if (!dentro(13) || !dentro(14)) falta.push('los codos');
+  if (!dentro(15) || !dentro(16)) falta.push('las manos');
+  if (!dentro(25) || !dentro(26)) falta.push('las rodillas');
+  add('cuerpo', !falta.length, 'Cuerpo en cuadro', falta.length ? `No se ve${falta.length > 1 || /^l(os|as) /.test(falta[0]) ? 'n' : ''} ${falta.join(', ')}.` : '');
+  if (!lm[11] || !lm[12] || !lm[13] || !lm[14]) return { chk, ok:false };
+  const P = i => ({ x:lm[i].x * vw, y:lm[i].y * vh }), sw = Math.abs(lm[11].x - lm[12].x) * vw;
+  const brazo = (Math.hypot(P(11).x - P(13).x, P(11).y - P(13).y) + Math.hypot(P(12).x - P(14).x, P(12).y - P(14).y)) / 2 || 1;
+  add('frente', sw / brazo > .7, 'De frente al teléfono', sw / brazo <= .7 ? 'Estás de costado o en diagonal: poné el teléfono en el soporte del monitor, mirando hacia vos.' : '');
+  const cx = (lm[11].x + lm[12].x) / 2;
+  add('centro', cx > .3 && cx < .7, 'Centrado', cx <= .3 || cx >= .7 ? 'Girá un poco el teléfono para quedar en el medio de la imagen.' : '');
+  return { chk, ok:chk.every(c => c.ok), m:frMedidas(lm, vw, vh) };
+}
+const FR_REF = {
+  hombros:v => Math.abs(v) < 3 ? 'v' : Math.abs(v) < 6 ? 'a' : 'r',
+  manos:v => Math.abs(v) < 3 ? 'v' : Math.abs(v) < 6 ? 'a' : 'r',
+  codos:v => v >= .9 && v <= 1.5 ? 'v' : v >= .8 && v <= 1.7 ? 'a' : 'r',
+  brazos:v => v < 10 ? 'v' : v < 18 ? 'a' : 'r',
+  rodillas:v => v >= .8 && v <= 1.6 ? 'v' : v >= .65 && v <= 1.9 ? 'a' : 'r',
+  tronco:v => Math.abs(v) < 4 ? 'v' : Math.abs(v) < 8 ? 'a' : 'r',
+  cabeza:v => Math.abs(v) < 12 ? 'v' : Math.abs(v) < 20 ? 'a' : 'r',
+  relacion:v => TEC_REF.relacion(v),
+};
+function frDibujar(x, lm, W, H, col){
+  const vis = i => lm[i] && (lm[i].visibility ?? 1) > .5, p = i => [lm[i].x * W, lm[i].y * H];
+  const seg = [[11, 12, col.hombros], [11, 13, col.brazos], [13, 15, col.brazos], [12, 14, col.brazos], [14, 16, col.brazos], [15, 16, col.manos], [11, 23, col.tronco], [12, 24, col.tronco], [23, 24, col.tronco], [23, 25, col.rodillas], [24, 26, col.rodillas], [25, 27, col.rodillas], [26, 28, col.rodillas]];
+  x.lineWidth = Math.max(4, W / 200); x.lineCap = 'round';
+  seg.forEach(([a, b, c]) => { if (!vis(a) || !vis(b)) return; x.strokeStyle = c; x.beginPath(); x.moveTo(...p(a)); x.lineTo(...p(b)); x.stroke(); });
+  [[0, col.hombros], [11, col.hombros], [12, col.hombros], [13, col.brazos], [14, col.brazos], [15, col.manos], [16, col.manos], [25, col.rodillas], [26, col.rodillas]].forEach(([i, c]) => { if (!vis(i)) return; const [a, b] = p(i); x.fillStyle = c; x.beginPath(); x.arc(a, b, Math.max(6, W / 140), 0, 7); x.fill(); });
+}
+// colores en vivo de frente: hombros, manillar, brazos y tronco todo el tiempo (suavizado); rodillas cerca del ataque
+function frColorVivo(lm){
+  const vid = $('tecVid'), W = vid.videoWidth || 1280, H = vid.videoHeight || 720, m = lm && frMedidas(lm, W, H);
+  const C = TEC.col || (TEC.col = { hombros:TEC_V, brazos:TEC_V, manos:TEC_V, tronco:TEC_V, rodillas:TEC_V });
+  if (!m) return C;
+  const S = TEC.frS || (TEC.frS = {}), ema = (k, v) => v == null ? null : (S[k] = S[k] == null ? v : S[k] * .7 + v * .3);
+  const h = ema('h', m.hombros), mn = ema('m', m.manos), b = ema('b', m.brazos), t = ema('t', m.tronco);
+  if (h != null) C.hombros = TEC_COLOR[FR_REF.hombros(h)];
+  if (mn != null) C.manos = TEC_COLOR[FR_REF.manos(mn)];
+  if (b != null) C.brazos = TEC_COLOR[FR_REF.brazos(b)];
+  if (t != null) C.tronco = TEC_COLOR[FR_REF.tronco(t)];
+  const Hs = TEC.hsep || (TEC.hsep = []), ahora = performance.now(); Hs.push([ahora, m.sc]); while (Hs.length && ahora - Hs[0][0] > 4000) Hs.shift();
+  const mx = Math.max(...Hs.map(q => q[1])), mi = Math.min(...Hs.map(q => q[1]));
+  if (m.rodillas != null && mx - mi > mx * .08 && m.sc > mx - (mx - mi) * .15) C.rodillas = TEC_COLOR[FR_REF.rodillas(m.rodillas)];
+  return C;
+}
+// ciclos de palada a partir de una señal: ataques en los mínimos, finales en los máximos
+function tecCiclos(S, val, umbral){
+  const sg = tecSuav(S, val), mn = Math.min(...sg), mx = Math.max(...sg), rango = mx - mn;
+  if (!(rango > umbral)) return [];
+  const ext = esMin => { const r = []; for (let i = 2; i < S.length - 2; i++) { const v = sg[i];
+      if (esMin ? v > mn + rango * .35 : v < mx - rango * .35) continue;
+      if (sg.slice(i - 2, i + 3).every(w => esMin ? v <= w : v >= w)) { const u = r[r.length - 1]; if (u != null && S[i].t - S[u].t < .7) { if (esMin ? v < sg[u] : v > sg[u]) r[r.length - 1] = i; } else r.push(i); } }
+    return r; };
+  const at = ext(true), fi = ext(false), out = [];
+  for (let n = 0; n < at.length - 1; n++) { const a = at[n], b = at[n + 1], f = fi.find(i => i > a && i < b); if (f != null) out.push({ a, f, b }); }
+  return out;
+}
+function frAnalizar(F, W, H){
+  const S = F.filter(c => c.lm).map(c => { const m = frMedidas(c.lm.map(z => ({ x:z[0], y:z[1], visibility:z[2] })), W, H); return m ? { t:c.t, ...m } : null; }).filter(Boolean);
+  if (S.length < 20) return [];
+  const med = S.map(q => q.sc).sort((a, b) => a - b)[Math.floor(S.length / 2)] || 1;
+  // de frente, el remero se acerca a la cámara en el ataque (se ve más grande) y se aleja en el final
+  const C = tecCiclos(S, q => -q.sc / med, .08), m = (a, b, k) => tecProm(S.slice(Math.max(0, a), Math.min(S.length, b + 1)), q => q[k]);
+  const A = C.map(({ a, f, b }, n) => ({ n:n + 1, ini:S[a].t, fin:S[f].t, prox:S[b].t, drive:S[f].t - S[a].t, recobro:S[b].t - S[f].t, spm:60 / (S[b].t - S[a].t),
+    hombros:m(a, f, 'hombros'), manos:m(f - 3, f + 3, 'manos'), codos:m(f - 2, f + 2, 'codos'), brazos:m(Math.round(a + (f - a) * .5), f + 2, 'brazos'),
+    rodillas:m(a - 2, a + 2, 'rodillas'), tronco:m(a, f, 'tronco'), cabeza:m(a, b, 'cabeza') }));
+  return frEstados(A);
+}
+function tecIncompletas(A){
+  if (!A.length) return A;
+  const med = a => { const v = a.slice().sort((x, y) => x - y); return v[Math.floor(v.length / 2)]; }, md = med(A.map(q => q.drive)), mr = med(A.map(q => q.recobro));
+  A.forEach(q => { q.incompleta = q.drive > md * 1.6 || q.recobro > mr * 1.8 || q.recobro < mr * .4; });
+  return A;
+}
+function frEstados(A){
+  tecIncompletas(A);
+  A.forEach(q => {
+    q.est = {}; ['hombros', 'manos', 'codos', 'brazos', 'rodillas', 'tronco', 'cabeza'].forEach(k => { if (q[k] != null && isFinite(q[k])) q.est[k] = FR_REF[k](q[k]); });
+    q.est.relacion = FR_REF.relacion(q.recobro / q.drive);
+    const vals = Object.values(q.est); q.peor = vals.includes('r') ? 'r' : vals.includes('a') ? 'a' : 'v';
+  });
+  return A;
+}
+const frLado = v => v > 0 ? 'izquierdo' : 'derecho', frLada = v => v > 0 ? 'izquierda' : 'derecha';
+const FR_FALLA = {
+  hombros:q => `Hombro ${frLado(q.hombros)} más bajo`, manos:q => `Manillar torcido (mano ${frLada(q.manos)} más baja)`,
+  codos:q => q.codos > 1.5 ? 'Codos muy abiertos' : 'Codos muy cerrados', brazos:() => 'Brazos desparejos',
+  rodillas:q => q.rodillas > 1.6 ? 'Rodillas abiertas' : 'Rodillas cerradas', tronco:q => `Tronco inclinado a tu ${frLada(q.tronco)}`,
+  cabeza:q => `Cabeza corrida a tu ${frLada(q.cabeza)}`, relacion:() => 'Recobro apurado',
+};
+function frSemaforo(A0){
+  const A = A0.filter(q => !q.incompleta).length >= 2 ? A0.filter(q => !q.incompleta) : A0, r = {};
+  const f = (k, txt) => { const v = tecProm(A, q => k === 'relacion' ? q.recobro / q.drive : q[k]); r[k] = { v, c:v == null ? '' : FR_REF[k](v), txt:v == null ? 'Sin datos suficientes: no se vio bien en el video.' : txt(v, FR_REF[k](v)) }; };
+  f('hombros', (v, c) => c === 'v' ? 'Hombros parejos.' : `El hombro ${frLado(v)} va más bajo que el otro.`);
+  f('manos', (v, c) => c === 'v' ? 'Manillar parejo en el final.' : `El manillar llega torcido: la mano ${frLada(v)} más baja.`);
+  f('codos', (v, c) => c === 'v' ? 'Codos bien en el final.' : v > 1.5 ? 'Codos muy abiertos en el final: llevalos más cerca del cuerpo.' : 'Codos muy cerrados en el final.');
+  f('brazos', (v, c) => c === 'v' ? 'Los dos brazos tiran parejo.' : `Un brazo se dobla distinto que el otro (${Math.round(v)}° de diferencia en el codo).`);
+  f('rodillas', (v, c) => c === 'v' ? 'Rodillas alineadas en el ataque.' : v > 1.6 ? 'Las rodillas se abren en el ataque.' : 'Las rodillas se juntan en el ataque.');
+  f('tronco', (v, c) => c === 'v' ? 'Tronco derecho, sin inclinarse de costado.' : `El tronco se inclina hacia tu ${frLada(v)}.`);
+  f('cabeza', (v, c) => c === 'v' ? 'Cabeza centrada.' : `La cabeza va corrida hacia tu ${frLada(v)}.`);
+  f('relacion', (v, c) => v < 1.7 ? 'El recobro es apurado comparado con el drive.' : 'Buen ritmo: recobro más lento que el drive.');
+  return r;
+}
+function frMarcas(q, t, c, W, H, R2, pt){
+  const cerca = (a, w = .4) => Math.abs(t - a) <= w, enDrive = t >= q.ini - .05 && t <= q.fin + .3, medio = (a, b) => ({ x:(pt(a).x + pt(b).x) / 2, y:(pt(a).y + pt(b).y) / 2 });
+  const vis = i => c.lm[i] && c.lm[i][2] > .5, e = q.est, M2 = [];
+  if (e.hombros && e.hombros !== 'v' && enDrive && vis(11) && vis(12)) M2.push([pt(q.hombros > 0 ? 11 : 12), e.hombros, FR_FALLA.hombros(q)]);
+  if (e.manos && e.manos !== 'v' && cerca(q.fin) && vis(15) && vis(16)) M2.push([pt(q.manos > 0 ? 15 : 16), e.manos, FR_FALLA.manos(q)]);
+  if (e.codos && e.codos !== 'v' && cerca(q.fin) && vis(13) && vis(14)) { M2.push([pt(13), e.codos, FR_FALLA.codos(q)]); M2.push([pt(14), e.codos, '']); }
+  if (e.brazos && e.brazos !== 'v' && t >= q.ini + (q.fin - q.ini) * .5 && t <= q.fin + .3 && [11, 12, 13, 14, 15, 16].every(vis)) { const m = frMedidas(c.lm.map(z => ({ x:z[0], y:z[1], visibility:z[2] })), W, H); if (m && m.codoI != null) M2.push([pt(m.codoI < m.codoD ? 13 : 14), e.brazos, FR_FALLA.brazos(q)]); }
+  if (e.rodillas && e.rodillas !== 'v' && cerca(q.ini) && vis(25) && vis(26)) { M2.push([pt(25), e.rodillas, FR_FALLA.rodillas(q)]); M2.push([pt(26), e.rodillas, '']); }
+  if (e.tronco && e.tronco !== 'v' && enDrive && vis(11) && vis(12)) M2.push([medio(11, 12), e.tronco, FR_FALLA.tronco(q)]);
+  if (e.cabeza && e.cabeza !== 'v' && enDrive && vis(0)) M2.push([pt(0), e.cabeza, FR_FALLA.cabeza(q)]);
+  return M2;
+}
+function frAhora(c, W, H){
+  const m = frMedidas(c.lm.map(z => ({ x:z[0], y:z[1], visibility:z[2] })), W, H); if (!m) return '';
+  const g = v => v == null ? '–' : Math.round(Math.abs(v)) + '°';
+  return ` · hombros ${g(m.hombros)}${m.manos != null ? ' · manillar ' + g(m.manos) : ''}${m.codoI != null ? ` · codos ${Math.round(m.codoI)}° / ${Math.round(m.codoD)}°` : ''}`;
+}
+function frTextoIA(R2){
+  const S2 = R2.sem, u = (v, d = 0) => v == null ? '–' : (Math.round(v * 10 ** d) / 10 ** d).toFixed(d).replace('.', ','), A = R2.paladas.filter(q => !q.incompleta);
+  let t = `Sos entrenador/a de remo indoor (Concept2 RowErg). Analicé mi técnica con un video de frente (teléfono en el soporte del monitor) de ${TEC_SEG} segundos y detección de postura (ángulos en 2D, aproximados). Explicame en lenguaje simple qué está bien, qué corregir primero y con qué ejercicio o consigna, sin repetir los números. Respondé en español.\n\n`;
+  t += `Remero/a: ${R2.nombre} · ${new Date(R2.fecha).toLocaleString('es-AR', { hour12:false })} · ${A.length} paladas · ${u(R2.spm)} paladas/min\n`;
+  t += `Promedios: inclinación de hombros ${u(S2.hombros.v, 1)}° (positivo = hombro izquierdo más bajo) · inclinación del manillar en el final ${u(S2.manos.v, 1)}° · separación de codos en el final ${u(S2.codos.v, 2)} veces el ancho de hombros · diferencia entre codos izquierdo y derecho ${u(S2.brazos.v)}° · separación de rodillas en el ataque ${u(S2.rodillas.v, 2)} veces la de los tobillos · inclinación lateral del tronco ${u(S2.tronco.v, 1)}° · cabeza corrida ${u(S2.cabeza.v)} % del ancho de hombros · recobro/drive ${u(S2.relacion.v, 1)}\n\nPor palada (hombros °, manillar °, codos, diferencia de codos °, rodillas, drive s, recobro s):\n`;
+  A.forEach(q => { const f = Object.keys(q.est).filter(k => q.est[k] !== 'v').map(k => FR_FALLA[k](q)); t += `${q.n}: ${u(q.hombros, 1)}, ${u(q.manos, 1)}, ${u(q.codos, 2)}, ${u(q.brazos)}, ${u(q.rodillas, 2)}, ${u(q.drive, 2)}, ${u(q.recobro, 2)}${f.length ? ' · ' + f.join(', ') : ''}\n`; });
+  return t;
+}
+// ---- vista de costado: lo que antes estaba fijo en el reproductor ----
+function ladoL(c, R2){ return R2.lado || TEC.lado || tecEvaluar(c.lm.map(z => ({ x:z[0], y:z[1], visibility:z[2] })), 1, 1, null).lado; }
+function ladoAhora(c, W, H, R2){
+  const L = ladoL(c, R2); if (!L) return '';
+  const P = i => ({ x:c.lm[i][0] * W, y:c.lm[i][1] * H }); const rod = tecAng(P(L.k), P(L.r), P(L.t)), cod = tecAng(P(L.h), P(L.c), P(L.m)), dir = P(L.t).x >= P(L.k).x ? 1 : -1, tr = Math.atan2((P(L.h).x - P(L.k).x) * dir, P(L.k).y - P(L.h).y) * 180 / Math.PI;
+  return ` · rodilla ${Math.round(rod)}° · tronco ${tr >= 0 ? Math.round(tr) + '° adelante' : Math.round(-tr) + '° atrás'} · codo ${Math.round(cod)}°`;
+}
+function ladoMarcas(q, t, c, W, H, R2, pt){
+  const L = ladoL(c, R2); if (!L) return [];
+  // cada falla se marca en su momento: ataque (tibia, tronco adelante), final (tronco atrás), empuje (brazos, espalda)
+  const cerca = (a, w = .35) => Math.abs(t - a) <= w, enDrive = t >= q.ini - .05 && t <= q.fin + .05, medio = (a, b) => ({ x:(pt(a).x + pt(b).x) / 2, y:(pt(a).y + pt(b).y) / 2 }), M2 = [];
+  if (q.est.tibia !== 'v' && cerca(q.ini)) M2.push([medio(L.r, L.t), q.est.tibia, TEC_FALLA.tibia(q)]);
+  if (q.est.adelante !== 'v' && cerca(q.ini)) M2.push([pt(L.h), q.est.adelante, TEC_FALLA.adelante(q)]);
+  if (q.est.atras !== 'v' && cerca(q.fin)) M2.push([pt(L.h), q.est.atras, TEC_FALLA.atras(q)]);
+  if (q.est.brazos !== 'v' && enDrive) M2.push([pt(L.c), q.est.brazos, TEC_FALLA.brazos(q)]);
+  if (q.est.espalda !== 'v' && enDrive) M2.push([medio(L.h, L.k), q.est.espalda, TEC_FALLA.espalda(q)]);
+  return M2;
+}
+// ---- las dos vistas ----
+const TEC_MODOS = {
+  lado:{ nombre:'De costado', camFrente:false,
+    ubic:'Teléfono fijo y horizontal, justo al costado del ergómetro, a la altura de la cadera o del pecho y a unos 2 o 3 metros. Tienen que entrar todo el cuerpo y el recorrido del carro. Sentate en el carro con las manos en el manillar.',
+    evaluar:tecEvaluar, okTexto:ev => `rodilla ${Math.round(ev.rodilla)}° · tronco ${Math.round(ev.tronco)}°`,
+    colUno:c => ({ brazo:c, tronco:c, muslo:c, tibia:c }), dibujar:(x, lm, W, H, col, ev) => { const L = (ev && ev.lado) || tecLadoFijo(lm); if (L) tecEsq(x, lm, L, W, H, col); },
+    colorVivo:tecColorVivo, analizar:(F, W, H) => { const S = tecSerie(F, W, H); return S ? tecEstados(tecPaladas(S)) : []; }, semaforo:tecSemaforo, falla:TEC_FALLA,
+    tarjetas:[['tibia', 'Tibia en el ataque', '°', 0], ['adelante', 'Tronco adelante (ataque)', '°', 0], ['atras', 'Tronco atrás (final)', '°', 0], ['relacion', 'Recobro / drive', '', 1], ['brazos', 'Brazos', ' %', 0], ['espalda', 'Espalda', ' %', 0]],
+    columnas:u => [['Rodilla', q => u(q.rod) + '°'], ['Tibia', q => u(q.tibia) + '°', 'tibia'], ['Adel.', q => u(q.adelante) + '°', 'adelante'], ['Atrás', q => u(-q.atras) + '°', 'atras'], ['Drive', q => u(q.drive, 2) + ' s'], ['Recobro', q => u(q.recobro, 2) + ' s', 'relacion']],
+    nota:'Ángulos medidos en el video, de perfil (pueden variar unos grados).', sinPaladas:'Revisá que se vea todo el cuerpo de perfil durante la remada y que estés remando, no quieto.',
+    ahora:ladoAhora, marcas:ladoMarcas, ia:() => tecTextoIA() },
+  frente:{ nombre:'De frente', camFrente:true,
+    ubic:'Poné el teléfono en el soporte del monitor, con la pantalla hacia vos (usa la cámara de adelante). Encuadrá sentado en la posición final: piernas estiradas y manillar en el pecho. Tienen que verse la cabeza, los hombros, los codos, las manos y las rodillas.',
+    evaluar:frEvaluar, okTexto:ev => ev.m ? `hombros ${Math.round(Math.abs(ev.m.hombros || 0))}°${ev.m.manos != null ? ' · manillar ' + Math.round(Math.abs(ev.m.manos)) + '°' : ''}` : '',
+    colUno:c => ({ hombros:c, brazos:c, manos:c, tronco:c, rodillas:c }), dibujar:(x, lm, W, H, col) => frDibujar(x, lm, W, H, col),
+    colorVivo:frColorVivo, analizar:frAnalizar, semaforo:frSemaforo, falla:FR_FALLA,
+    tarjetas:[['hombros', 'Hombros', '°', 1], ['manos', 'Manillar (final)', '°', 1], ['codos', 'Codos (final)', ' × hombros', 1], ['brazos', 'Simetría de brazos', '°', 0], ['rodillas', 'Rodillas (ataque)', ' × tobillos', 1], ['tronco', 'Tronco de costado', '°', 1], ['cabeza', 'Cabeza', ' %', 0], ['relacion', 'Recobro / drive', '', 1]],
+    columnas:u => [['Hombros', q => u(Math.abs(q.hombros), 1) + '°', 'hombros'], ['Manillar', q => u(Math.abs(q.manos), 1) + '°', 'manos'], ['Codos', q => u(q.codos, 1), 'codos'], ['Rodillas', q => u(q.rodillas, 1), 'rodillas'], ['Drive', q => u(q.drive, 2) + ' s'], ['Recobro', q => u(q.recobro, 2) + ' s', 'relacion']],
+    nota:'Medidas de frente, en el video (pueden variar unos grados). Izquierda y derecha son las tuyas, no las de la pantalla.', sinPaladas:'Revisá que el teléfono esté firme en el soporte, que se vean los hombros durante toda la remada y que estés remando, no quieto.',
+    ahora:frAhora, marcas:frMarcas, ia:frTextoIA },
+};
+const tm = () => TEC_MODOS[TEC.modo] || TEC_MODOS.lado, rm = R2 => TEC_MODOS[R2.modo] || TEC_MODOS.lado;
+function tecModo(m){
+  TEC.modo = m === 'frente' ? 'frente' : 'lado'; CFG.tecModo = TEC.modo; try { save(); } catch(e){}
+  document.querySelectorAll('[data-modo]').forEach(b => b.classList.toggle('on', b.dataset.modo === TEC.modo));
+  $('tecUbic').textContent = tm().ubic;
+  const fr = tm().camFrente;
+  if (TEC.frente !== fr) { TEC.frente = fr; if (TEC.stream) tecCamara().catch(() => tecMsg('No se pudo cambiar de cámara.')); }
+  TEC.okDicho = false; TEC.okDesde = 0; TEC.dijo = ''; TEC.suave = null; TEC.lado = null;
+}
+document.querySelectorAll('[data-modo]').forEach(b => b.onclick = () => { if (TEC.fase === 'grabando' || TEC.fase === 'cuenta') return; tecModo(b.dataset.modo); });
+tecModo(CFG.tecModo || 'lado');
 $('tecFull').onclick = () => { const v = $('tecVis'), on = !v.classList.contains('full'); v.classList.toggle('full', on); $('tecFull').textContent = on ? 'Salir ✕' : 'Pantalla completa'; if (on) { try { screen.orientation.lock('landscape').catch(() => {}); } catch(e){} } };
 $('ivSetup').after($('ivCamSlot'));   // en Series, la cámara va debajo de las series
 (() => {   // Ajustes: remero, WhatsApp, programar el PM5, nuevo remero y guía
