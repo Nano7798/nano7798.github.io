@@ -43,7 +43,7 @@ button:disabled{opacity:.45}
 .tecModos button b{display:block;font-size:17px}.tecModos button small{display:block;color:var(--muted);font-weight:400;margin-top:2px}.tecModos button.on{border-color:#8fc3f0;background:#24384b}
 #tecRec{position:absolute;right:8px;bottom:56px;background:#c4574f;color:#fff;border-radius:8px;padding:4px 10px;font-weight:700;font-size:16px}
 #tecRepro{position:relative;margin-top:10px}#tecRepro video{width:100%;height:auto;display:block;border-radius:12px;background:#000}
-#tecMarc{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none}
+#tecMarc{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;z-index:2;transform:translateZ(0)}
 #tecLinea{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}#tecLinea button{min-width:40px;padding:6px 8px;border-left:6px solid #6b7684}
 #tecLinea button.v{border-left-color:#2f9e6a}#tecLinea button.a{border-left-color:#d6a43a}#tecLinea button.r{border-left-color:#c4574f}#tecLinea button.inc{opacity:.5}
 #tecLinea button.sel{outline:3px solid #8fc3f0}#tecTabla tr.sel td{background:#2b3a4a}#tecTabla tr.inc td{color:#6b7684}#tecTabla tr[data-p]{cursor:pointer}
@@ -802,7 +802,7 @@ nav button.on svg{stroke:var(--cel)}
 
 <script>
 'use strict';
-const APP_V = 91;
+const APP_V = 93;
 const KEY = 'ergoVivo.v2', KEYH = 'ergoVivo.hist';
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -2121,12 +2121,27 @@ function grafCarrera(rec, S){
 /* ================= pestaña CARRERAS ================= */
 let borrarId = null;
 function renderHist(){
-  const H = loadHist(), sel = $('hFiltro'), cur = sel.value || '__todos';
-  const nombres = [...new Set(H.map(r => r.nombre))];
+  const H = loadHist(), sel = $('hFiltro'), cur = sel.value || '__todos', IVH = ivLoadH();
+  const nombres = [...new Set([...H.map(r => r.nombre), ...IVH.map(s => s.nombre || CFG.activo)])];
   sel.innerHTML = `<option value="__todos">Todos</option>` + nombres.map(n => `<option ${n===cur?'selected':''}>${esc(n)}</option>`).join('');
-  const L = cur === '__todos' ? H : H.filter(r => r.nombre === cur);
-  $('hInfo').textContent = H.length ? `${L.length} carrera${L.length===1?'':'s'} guardada${L.length===1?'':'s'} en este celular.` : 'Todavía no hay carreras guardadas. Se guardan solas al terminar cada remada.';
-  $('hLista').innerHTML = L.map(r => {
+  const L = cur === '__todos' ? H : H.filter(r => r.nombre === cur), LS = cur === '__todos' ? IVH : IVH.filter(x => (x.nombre || CFG.activo) === cur);
+  $('hInfo').textContent = H.length || IVH.length ? `${L.length} carrera${L.length===1?'':'s'}${LS.length ? ` y ${LS.length} sesi${LS.length === 1 ? 'ón' : 'ones'} de series` : ''} guardada${L.length + LS.length === 1 ? '' : 's'} en este celular.` : 'Todavía no hay remadas guardadas. Se guardan solas al terminar cada remada o cada sesión de series.';
+  // carreras y sesiones de series juntas, de la más nueva a la más vieja
+  const items = L.map(r => ({ f:r.fecha, h:histItem(r, H) })).concat(LS.map(x => ({ f:x.fecha, h:histItemSeries(x) })));
+  items.sort((a, b) => String(b.f).localeCompare(String(a.f)));
+  $('hLista').innerHTML = items.map(x => x.h).join('');
+}
+// sesión de series en el Registro (los botones son los mismos que en la pantalla de Series)
+function histItemSeries(x){
+  const f = new Date(x.fecha), ps = x.res.filter(z => z.pace && !z.parcial), medio = ps.length ? ps.reduce((a, b) => a + b.pace, 0) / ps.length : null;
+  const fecha = f.toLocaleString('es-AR', { dateStyle:'short', timeStyle:'short', hour12:false });
+  return `<details class="h hs"><summary><span>${esc(x.nombre || CFG.activo)} · Series ${esc(ivResumen(x.rows).split(' · ')[0])}<br><small style="color:var(--muted)">${fecha}</small></span>
+      <span style="text-align:right"><b>${medio ? fmt(medio) + '/500' : '–'}</b><br><small style="color:var(--muted)">${x.res.length} de ${x.rows.length} series · ritmo medio</small></span></summary>
+    <div class="in"><div class="note" style="white-space:pre-line">${esc(ivResumen(x.rows))}\n${esc(x.res.map(ivFila).join('\n'))}</div>
+      <div class="row"><button class="sec" data-wa="${x.id}">WhatsApp</button><button class="sec" data-csv="${x.id}">CSV</button><button class="sec" data-ez="${x.id}">CSV ErgZone</button><button class="sec iaB iaC" data-ia="claude" data-ivid="${x.id}"><svg viewBox="0 0 24 24"><path d="M12 2l2.2 6.6L21 11l-6.8 2.4L12 20l-2.2-6.6L3 11l6.8-2.4z" fill="#c97a5a"/></svg>Analizar con Claude</button><button class="sec iaB iaG" data-ia="gpt" data-ivid="${x.id}"><svg viewBox="0 0 24 24" fill="none" stroke="#4fa58a" stroke-width="2" stroke-linejoin="round"><path d="M4 5h16v11H9l-5 4z"/><path d="M8 9.5h8M8 12.5h5"/></svg>Analizar con ChatGPT</button>${x.collage ? `<button class="sec" data-col="${x.id}">Collage</button>` : ''}<button class="sec" data-borra="${x.id}">Borrar</button></div></div></details>`;
+}
+function histItem(r, H){
+  {
     const tr = tramosDe(r.dist, r.split, r.modo), pt = cumDe(r.plan, tr, r.dist), inc = incompleta(r);
     const fecha = new Date(r.fecha).toLocaleString('es-AR', { dateStyle:'short', timeStyle:'short', hour12:false });
     const sp = r.sp || [], pb = esMejor(r, H) && H.some(x => x.id !== r.id && x.nombre === r.nombre && x.dist === r.dist);
@@ -2152,7 +2167,7 @@ function renderHist(){
           <button data-act="del">${borrarId === r.id ? '¿Borrar? Tocá de nuevo' : 'Borrar'}</button>
         </div>
       </div></details>`;
-  }).join('');
+  }
 }
 
 /* curva de fuerza promedio de cada parcial (historial) */
@@ -3501,7 +3516,7 @@ function ivRenderHist(){
   }).join('');
   H.slice(0, 10).forEach(s => iaPrecargar('iv' + s.id, 'ivs' + s.id, 'ivp' + s.id));
 }
-$('ivHist').addEventListener('click', e => {
+function ivHistClick(e){
   const b = e.target.closest('button'); if (!b) return;
   const H = ivLoadH();
   if (b.dataset.ivid) { const s = H.find(x => String(x.id) === b.dataset.ivid), c = IA_CACHE['iv' + b.dataset.ivid] || {}; if (s) iaAbrir(iaTextoSeries(s, c.S, c.P), b.dataset.ia); return; }
@@ -3510,8 +3525,12 @@ $('ivHist').addEventListener('click', e => {
   if (b.dataset.csv) { const s = H.find(x => String(x.id) === b.dataset.csv); if (s) (async () => { let S = null, P = null; try { S = muestrasDe(await idb.get('ivs' + s.id)); } catch(e){} try { P = palDe(await idb.get('ivp' + s.id)); } catch(e){} bajarTexto(ivCsv(s, S, P), `series_${(s.nombre || CFG.activo)}_${s.fecha.slice(0, 10)}.csv`); })(); }
   if (b.dataset.ez) { const s = H.find(x => String(x.id) === b.dataset.ez); if (s) (async () => { let S = null, P = null; try { S = muestrasDe(await idb.get('ivs' + s.id)); } catch(e){} try { P = palDe(await idb.get('ivp' + s.id)); } catch(e){}
     const ini = S && S.length && S[0].ms ? S[0].ms : s.id; bajarErgZone(S, P, ini, true, `IndoorIRT_series_${s.nombre || CFG.activo}`); })(); }
-  if (b.dataset.borra) { ivSaveH(H.filter(x => String(x.id) !== b.dataset.borra)); ['iv', 'ivs', 'ivp'].forEach(k => idb.del(k + b.dataset.borra).catch(() => {})); ivRenderHist(); }
-});
+  if (b.dataset.borra) {
+    if (b.dataset.conf !== '1') { b.dataset.conf = '1'; b.textContent = '¿Borrar? Tocá de nuevo'; setTimeout(() => { if (b.isConnected) { b.dataset.conf = ''; b.textContent = 'Borrar'; } }, 4000); return; }
+    ivSaveH(H.filter(x => String(x.id) !== b.dataset.borra)); ['iv', 'ivs', 'ivp'].forEach(k => idb.del(k + b.dataset.borra).catch(() => {})); ivRenderHist(); renderHist(); }
+}
+$('ivHist').addEventListener('click', ivHistClick);
+$('hLista').addEventListener('click', ivHistClick);
 
 // ---- pantalla en vivo ----
 function ivRender(){
@@ -3803,7 +3822,7 @@ const TEC_REF = {
   atras:v => v >= 10 && v <= 30 ? 'v' : v >= 4 && v <= 38 ? 'a' : 'r',
   relacion:v => v >= 1.7 ? 'v' : v >= 1.3 ? 'a' : 'r',
   manoFin:v => v >= .5 && v <= .8 ? 'v' : v >= .4 && v <= .9 ? 'a' : 'r',   // 0 = cadera, 1 = hombro: lo ideal, a la altura de las costillas de abajo
-  ovalo:v => Math.abs(v) < .1 ? 'v' : Math.abs(v) < .18 ? 'a' : 'r',          // diferencia de altura de las manos entre la ida y la vuelta, en largos de tronco
+  ovalo:v => v < .1 ? 'v' : v < .18 ? 'a' : 'r',          // cuánto más arriba van las manos a la vuelta que a la ida, en largos de tronco
 };
 const TEC_COLOR = { v:TEC_V, a:TEC_A, r:TEC_R };
 // esqueleto: brazo (hombro-codo-muñeca), tronco (hombro-cadera), muslo, tibia y pie, cada parte con su color
@@ -3999,7 +4018,9 @@ function tecPaladas(S){
       const yEn = (P, x) => { for (let j = 0; j < P.length - 1; j++) { const [x0, y0, t0] = P[j], [x1, y1, t1] = P[j + 1]; if ((x - x0) * (x - x1) <= 0 && x0 !== x1) { const u = (x - x0) / (x1 - x0); return [y0 + (y1 - y0) * u, t0 + (t1 - t0) * u]; } } return null; };
       const lo = Math.max(Math.min(...ida.map(z => z[0])), Math.min(...vuelta.map(z => z[0]))), hi = Math.min(Math.max(...ida.map(z => z[0])), Math.max(...vuelta.map(z => z[0])));
       if (hi - lo > tlm * .3) for (let j = 1; j <= 7; j++) { const x = lo + (hi - lo) * j / 8, yi = yEn(ida, x), yv = yEn(vuelta, x); if (!yi || !yv) continue;
-        const g = (yi[0] - yv[0]) / tlm; if (ovalo == null || Math.abs(g) > Math.abs(ovalo)) { ovalo = g; tOvalo = yv[1]; } }   // positivo = a la vuelta las manos van más arriba
+        const g = (yi[0] - yv[0]) / tlm; if (ovalo == null || g > ovalo) { ovalo = g; tOvalo = yv[1]; } }   // positivo = a la vuelta las manos van más arriba
+      // que a la vuelta las manos vayan más bajas es normal: solo cuenta si suben (pasan altas sobre las rodillas)
+      if (ovalo != null && ovalo <= 0) { ovalo = 0; tOvalo = null; }
     }
     out.push({ n:out.length + 1, ini:tA, fin:tF, prox:S[b].t, drive:tF - tA, recobro:S[b].t - tF, rod:Math.min(...S.slice(Math.max(0, a - 2), a + 3).map(q => q.rod)),
       tibia:S[a].tibia, adelante:trA, atras:trMin, tronco30:(tTronco - tA) / Math.max(.05, tF - tA), piernas60:(tPiernas - tA) / Math.max(.05, tF - tA),
@@ -4019,7 +4040,8 @@ function tecEstados(A){
       brazos:q.piernasBr !== undefined ? (q.piernasBr == null ? 'v' : q.piernasBr < .7 ? 'r' : q.piernasBr < .85 ? 'a' : 'v') : q.brazos != null && q.brazos < q.piernas60 ? 'r' : 'v',
       espalda:q.tronco30 < q.piernas60 - .1 ? 'r' : 'v' };
     if (q.tRecRod !== undefined) {   // análisis desde la v91
-      q.recFalla = q.recCodo != null && q.recCodo < 150 ? 'brazos' : q.recTronco != null && q.recTronco < .5 ? 'tronco' : q.recCodo != null && q.recCodo < 160 ? 'brazosA' : q.recTronco != null && q.recTronco < .75 ? 'troncoA' : q.recTrBr != null && q.recTrBr > .5 ? 'orden' : null;
+      // márgenes amplios: el codo estirado se mide entre 150° y 180° y el tronco suele seguir yendo adelante mientras las rodillas empiezan a subir
+      q.recFalla = q.recCodo != null && q.recCodo < 135 ? 'brazos' : q.recTronco != null && q.recTronco < .35 ? 'tronco' : q.recCodo != null && q.recCodo < 150 ? 'brazosA' : q.recTronco != null && q.recTronco < .55 ? 'troncoA' : q.recTrBr != null && q.recTrBr > .6 ? 'orden' : null;
       q.est.recobro = !q.recFalla ? 'v' : ['brazos', 'tronco'].includes(q.recFalla) ? 'r' : 'a';
       if (q.manoFin != null) q.est.manoFin = TEC_REF.manoFin(q.manoFin);
       if (q.ovalo != null) q.est.ovalo = TEC_REF.ovalo(q.ovalo);
@@ -4035,7 +4057,7 @@ const TEC_FALLA = {   // qué decir en el video según la falla
   brazos:q => q.piernasBr != null ? `Brazos se doblan con las piernas al ${Math.round(q.piernasBr * 100)} %` : 'Brazos antes de tiempo', espalda:() => 'Espalda abre temprano', relacion:() => 'Recobro apurado',
   recobro:q => ({ brazos:'Rodillas suben con los brazos doblados', brazosA:'Rodillas suben antes de estirar del todo los brazos', tronco:'Rodillas suben antes de inclinar el tronco', troncoA:'Rodillas suben con el tronco a medio camino', orden:'Tronco va adelante antes de estirar los brazos' })[q.recFalla] || 'Orden del recobro',
   manoFin:q => q.manoFin > .8 ? 'Manos altas en el final' : 'Manos bajas en el final',
-  ovalo:q => q.ovalo > 0 ? 'Manos suben a la vuelta (sobre las rodillas)' : 'Manos van más bajas a la vuelta que a la ida',
+  ovalo:() => 'Manos suben a la vuelta (sobre las rodillas)',
 };
 function tecSemaforo(A0){
   const A = A0.filter(q => !q.incompleta).length >= 2 ? A0.filter(q => !q.incompleta) : A0;
@@ -4054,7 +4076,7 @@ function tecSemaforo(A0){
     const nr = A.filter(q => q.est.recobro), rr = k => nr.filter(q => q.recFalla && q.recFalla.startsWith(k)).length;
     f('recobro', nr.length ? pm('recobro') : null, pcl, v => v <= 15 ? 'Recobro en orden: brazos, tronco adelante y recién después piernas.' : `En el ${Math.round(v)} % de las paladas el recobro sale de orden: ` + [rr('brazos') && 'las rodillas suben antes de estirar los brazos', rr('tronco') && 'las rodillas suben antes de inclinar el tronco', rr('orden') && 'el tronco va adelante antes de estirar los brazos'].filter(Boolean).join('; ') + '. Orden: brazos, tronco y después piernas.');
     f('manoFin', tecProm(A, q => q.manoFin), TEC_REF.manoFin, v => v > .8 ? 'En el final llevás las manos altas (al pecho o más arriba): apuntá a las costillas de abajo.' : v < .5 ? 'En el final las manos llegan bajas (a la panza): subilas a las costillas de abajo.' : 'Manos a la altura de las costillas en el final.');
-    f('ovalo', tecProm(A, q => q.ovalo == null ? null : Math.abs(q.ovalo)), TEC_REF.ovalo, v => { const s2 = tecProm(A, q => q.ovalo); return v < .1 ? 'Recorrido de las manos parejo: van y vuelven a la misma altura.' : s2 > 0 ? 'A la vuelta las manos suben (pasan altas sobre las rodillas): suele pasar cuando las rodillas suben antes de tiempo.' : 'A la ida las manos van más altas que a la vuelta: suele pasar cuando los brazos tiran antes de tiempo.'; });
+    f('ovalo', tecProm(A, q => q.ovalo == null ? null : Math.max(0, q.ovalo)), TEC_REF.ovalo, v => v < .1 ? 'A la vuelta las manos no suben por encima del recorrido de ida.' : 'A la vuelta las manos suben (pasan altas sobre las rodillas): suele pasar cuando las rodillas suben antes de tiempo.');
   }
   return r;
 }
@@ -4128,7 +4150,10 @@ function tecMostrar(){
   if ($('tecIaC')) $('tecIaC').onclick = () => iaAbrir(M.ia(R2), 'claude');
   if ($('tecIaG')) $('tecIaG').onclick = () => iaAbrir(M.ia(R2), 'gpt');
   $('tecRep').onclick = () => { cancelAnimationFrame(TEC.reproLoop); el.classList.add('hide'); TEC.okDicho = false; TEC.okDesde = 0; TEC.fase = 'encuadre'; TEC.dijo = ''; TEC.base = null; window.scrollTo(0, 0); };
-  if (v) { ['seeked', 'loadeddata', 'pause'].forEach(ev => v.addEventListener(ev, tecRepro)); cancelAnimationFrame(TEC.reproLoop); const loop = () => { TEC.reproLoop = requestAnimationFrame(loop); if (!v.paused) tecRepro(); }; loop(); }
+  if (v) { ['seeked', 'loadeddata', 'pause'].forEach(ev => v.addEventListener(ev, tecRepro)); cancelAnimationFrame(TEC.reproLoop); const loop = () => { TEC.reproLoop = requestAnimationFrame(loop); if (!v.paused) tecRepro(); }; loop();
+    // además, con cada cuadro nuevo del video (más confiable en Android) y con el avance del tiempo
+    if (v.requestVideoFrameCallback) { const cb = () => { if (!v.isConnected) return; tecRepro(); v.requestVideoFrameCallback(cb); }; v.requestVideoFrameCallback(cb); }
+    v.addEventListener('timeupdate', tecRepro); v.addEventListener('play', tecRepro); }
   el.scrollIntoView({ behavior:'smooth', block:'start' });
 }
 // ---------- análisis guardados (en este teléfono: video, datos y resultado) ----------
@@ -4256,7 +4281,7 @@ function tecTextoIA(){
   let t = `Sos entrenador/a de remo indoor (Concept2 RowErg). Analicé mi técnica con un video de costado de ${TEC_SEG} segundos y detección de postura (ángulos en 2D, aproximados). Explicame en lenguaje simple qué está bien, qué corregir primero y con qué ejercicio o consigna, sin repetir los números. Respondé en español.\n\n`;
   t += `Remero/a: ${R2.nombre} · ${new Date(R2.fecha).toLocaleString('es-AR', { hour12:false })} · ${R2.paladas.filter(q => !q.incompleta).length} paladas · ${u(R2.spm)} paladas/min\n`;
   t += `Promedios: tibia en el ataque ${u(S2.tibia.v)}° (0 = vertical, positivo = pasa hacia los pies) · tronco adelante en el ataque ${u(S2.adelante.v)}° · tronco atrás en el final ${u(S2.atras.v)}° · recobro/drive ${u(S2.relacion.v, 1)} · brazos que se doblan antes de terminar las piernas: ${u(S2.brazos.v)} % de las paladas · espalda que abre antes de tiempo: ${u(S2.espalda.v)} %\n`;
-  if (S2.recobro) t += `Orden: empuje piernas-espalda-brazos (brazos que se doblan con las piernas sin estirar: ${u(S2.brazos.v)} % de las paladas) · recobro brazos-tronco-piernas (fuera de orden: ${u(S2.recobro.v)} %) · altura de las manos en el final ${u(S2.manoFin && S2.manoFin.v * 100)} % del tronco (0 = cadera, 100 = hombro; lo ideal 50 a 80) · diferencia de altura de las manos entre ida y vuelta ${u(S2.ovalo && S2.ovalo.v * 100)} % del largo del tronco\n`;
+  if (S2.recobro) t += `Orden: empuje piernas-espalda-brazos (brazos que se doblan con las piernas sin estirar: ${u(S2.brazos.v)} % de las paladas) · recobro brazos-tronco-piernas (fuera de orden: ${u(S2.recobro.v)} %) · altura de las manos en el final ${u(S2.manoFin && S2.manoFin.v * 100)} % del tronco (0 = cadera, 100 = hombro; lo ideal 50 a 80) · cuánto más arriba van las manos a la vuelta que a la ida ${u(S2.ovalo && S2.ovalo.v * 100)} % del largo del tronco (que vuelvan más bajas es normal)\n`;
   t += `\nPor palada (rodilla en el ataque, tibia, tronco adelante, tronco atrás, drive s, recobro s):\n`;
   R2.paladas.filter(q => !q.incompleta).forEach(q => { const f = Object.keys(q.est).filter(k => q.est[k] !== 'v').map(k => TEC_FALLA[k](q)); t += `${q.n}: ${u(q.rod)}°, ${u(q.tibia)}°, ${u(q.adelante)}°, ${u(-q.atras)}°, ${u(q.drive, 2)}, ${u(q.recobro, 2)}${f.length ? ' · ' + f.join(', ') : ''}\n`; });
   return t;
@@ -4501,7 +4526,7 @@ function ladoMarcas(q, t, c, W, H, R2, pt){
   if (q.est.brazos !== 'v' && enDrive) M2.push([pt(L.c), q.est.brazos, TEC_FALLA.brazos(q)]);
   if (q.est.espalda !== 'v' && enDrive) M2.push([medio(L.h, L.k), q.est.espalda, TEC_FALLA.espalda(q)]);
   const enRec = t >= q.fin && t <= q.prox + .05, mal = k => q.est[k] && q.est[k] !== 'v';
-  if (mal('recobro') && enRec && q.tRecRod != null && t >= q.tRecRod - .25) M2.push([q.recFalla === 'orden' ? pt(L.c) : pt(L.r), q.est.recobro, TEC_FALLA.recobro(q)]);
+  if (mal('recobro') && enRec && q.tRecRod != null && t >= q.tRecRod - .25 && t <= q.tRecRod + .35) M2.push([q.recFalla === 'orden' ? pt(L.c) : pt(L.r), q.est.recobro, TEC_FALLA.recobro(q)]);
   if (mal('manoFin') && cerca(q.fin)) M2.push([pt(L.m), q.est.manoFin, TEC_FALLA.manoFin(q)]);
   if (mal('ovalo') && q.tOvalo != null && cerca(q.tOvalo, .3)) M2.push([pt(L.m), q.est.ovalo, TEC_FALLA.ovalo(q)]);
   return M2;
@@ -4533,7 +4558,7 @@ const TEC_MODOS = {
     colUno:c => ({ brazo:c, tronco:c, muslo:c, tibia:c }), dibujar:(x, lm, W, H, col, ev) => { const L = (ev && ev.lado) || tecLadoFijo(lm); if (L) tecEsq(x, lm, L, W, H, col); },
     colorVivo:tecColorVivo, analizar:(F, W, H) => { const S = tecSerie(F, W, H); return S ? tecEstados(tecPaladas(S)) : []; }, semaforo:tecSemaforo, falla:TEC_FALLA,
     tarjetas:[['brazos', 'Empuje: piernas → espalda → brazos', ' %', 0], ['espalda', 'Empuje: la espalda abre después de las piernas', ' %', 0], ['recobro', 'Recobro: brazos → tronco → piernas', ' %', 0],
-      ['manoFin', 'Manos en el final', '', 0, null, v => v == null ? '–' : v > .8 ? 'Altas' : v < .5 ? 'Bajas' : 'Bien'], ['ovalo', 'Recorrido de las manos', '', 0, null, v => v == null ? '–' : Math.abs(v) < .1 ? 'Parejo' : 'Desparejo'],
+      ['manoFin', 'Manos en el final', '', 0, null, v => v == null ? '–' : v > .8 ? 'Altas' : v < .5 ? 'Bajas' : 'Bien'], ['ovalo', 'Manos a la vuelta', '', 0, null, v => v == null ? '–' : v < .1 ? 'Bien' : 'Suben'],
       ['tibia', 'Tibia en el ataque', '°', 0], ['adelante', 'Tronco adelante (ataque)', '°', 0], ['atras', 'Tronco atrás (final)', '°', 0], ['relacion', 'Recobro / drive', '', 1]],
     columnas:u => [['Empuje', q => q.est.brazos === 'v' && q.est.espalda === 'v' ? 'ok' : q.est.brazos !== 'v' ? 'brazos' : 'espalda', 'brazos'], ['Recobro', q => !q.est.recobro ? '–' : q.est.recobro === 'v' ? 'ok' : /^brazos/.test(q.recFalla) ? 'rodillas' : q.recFalla === 'orden' ? 'tronco' : 'rodillas', 'recobro'],
       ['Manos', q => q.manoFin == null ? '–' : q.manoFin > .8 ? 'altas' : q.manoFin < .5 ? 'bajas' : 'ok', 'manoFin'], ['Tibia', q => u(q.tibia) + '°', 'tibia'], ['Adel.', q => u(q.adelante) + '°', 'adelante'], ['Atrás', q => u(-q.atras) + '°', 'atras']],
