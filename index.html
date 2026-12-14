@@ -20,6 +20,7 @@ header{background:var(--cel);color:var(--navy);padding:8px 12px;display:flex;gap
 header .tit{flex:1;min-width:0}
 header h1{font-size:17px;margin:0;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #estado{font-size:12px;opacity:.9}
+#hrChip{display:inline-block;margin-top:3px;font-size:12px;font-weight:700;padding:1px 8px;border-radius:9px;background:#1f8a4c;color:#fff}#hrChip.sin{background:transparent;color:inherit;opacity:.65;font-weight:400;border:1px solid currentColor}
 button{font:inherit;font-size:15px;border:1px solid var(--navy);background:#fff;color:var(--navy);padding:10px 14px;border-radius:2px;font-weight:600;cursor:pointer}
 button.pri{background:var(--acc);border-color:var(--acc);color:#fff}
 button.sec{background:#fff;color:var(--navy);border-color:var(--navy);padding:9px 10px}
@@ -429,7 +430,7 @@ nav button.on svg{stroke:var(--cel)}
 <body>
 <header>
   <div id="logoBox" title="Tocá para cargar el logo"><span>Tocá para<br>logo</span></div>
-  <div class="tit"><h1 id="titulo">IndoorIRT</h1><div id="estado">Desconectado</div></div>
+  <div class="tit"><h1 id="titulo">IndoorIRT</h1><div id="estado">Desconectado</div><div id="hrChip" class="sin">♥ sin pulso</div></div>
   <button class="sec hide" id="btnInst">Instalar</button>
   <button class="sec" id="btnCon">Conectar PM5</button>
 </header>
@@ -802,7 +803,7 @@ nav button.on svg{stroke:var(--cel)}
 
 <script>
 'use strict';
-const APP_V = 93;
+const APP_V = 95;
 const KEY = 'ergoVivo.v2', KEYH = 'ergoVivo.hist';
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -1078,8 +1079,14 @@ $('btnBorrar').onclick = () => {
 
 /* ================= pestañas ================= */
 let TAB = 'inicio';
+// encabezado: la prueba elegida solo donde se usa (En vivo y la carga de la prueba); en Series, «Series»; en el resto, solo el nombre de la app
+function tituloHdr(){
+  let t = 'IndoorIRT';
+  try { if (TAB === 'vivo' || TAB === 'plan') t += ' · ' + tituloDe(prof()); else if (TAB === 'iv') t += ' · Series'; else if (TAB === 'tec') t += ' · Técnica'; else if (TAB === 'comp') t += ' · Compe'; } catch(e){}
+  $('titulo').textContent = t;
+}
 function tab(w){
-  TAB = w;
+  TAB = w; tituloHdr();
   ['inicio','aju','plan','vivo','hist','comp','iv'].forEach(x => {
     $({ inicio:'vInicio', aju:'vAju', plan:'vPlan', vivo:'vVivo', hist:'vHist', comp:'vComp', iv:'vIv' }[x]).classList.toggle('hide', w !== x);
     $({ inicio:'tabInicio', aju:'tabAju', plan:'tabPlan', vivo:'tabVivo', hist:'tabHist', comp:'tabComp', iv:'tabIv' }[x]).classList.toggle('on', w === x || (x === 'inicio' && (w === 'plan' || w === 'iv' || w === 'tec')));
@@ -1560,7 +1567,7 @@ function renderVivo(){
   $('bNombre').textContent = CFG.activo;
   const at = antTotal();
   $('bObj').textContent = (P.sinObj ? 'Sin objetivo' : 'Objetivo ' + res(tr, planTotal())) + (at ? ' · anterior ' + res(tr, at) : '');
-  $('titulo').textContent = `IndoorIRT · ${tituloDe(P)}`;
+  tituloHdr();
   $('lgPlan').style.borderColor = col; $('lgTr').style.borderColor = col;
   document.querySelectorAll('.ejeH').forEach(e => e.textContent = T ? 'Tiempo' : 'Metros');
 
@@ -1831,14 +1838,58 @@ function isoLocal(ms){ const d = new Date(ms), z = n => String(n).padStart(2, '0
   return `${d.getFullYear()}-${z(d.getMonth()+1)}-${z(d.getDate())}T${z(d.getHours())}:${z(d.getMinutes())}:${z(d.getSeconds())}${s}${z(Math.floor(Math.abs(o) / 60))}:${z(Math.abs(o) % 60)}`; }
 const csvNum = (v, dec = 1) => v == null || !isFinite(v) ? '' : (Math.round(v * 10 ** dec) / 10 ** dec).toFixed(dec).replace('.', ',');
 // una fila por segundo, interpolando entre lecturas; usa la hora real si existe (series) o el reloj del PM5
+// ---- limpieza de los datos del PM5 antes de exportar o analizar ----
+// curva cortada: arranca ya arriba (falta la subida: la palada empezó antes de que el PM5 la registrara, p. ej. al empezar un intervalo)
+// o termina arriba (llegó incompleta). Esas curvas no se usan.
+function curvaCortada(fc){
+  if (!fc || fc.length < 15) return true;
+  const mx = Math.max(...fc); if (!(mx > 0)) return true;
+  const i0 = fc.findIndex(v => v > 0);
+  return fc[i0] >= mx * .5 || fc[fc.length - 1] >= mx * .3;
+}
+// copia de las paladas con: curva cortada marcada, palada parcial al empezar cada intervalo (empuje y recobro del PM5 no sirven)
+// y cadencia corregida cuando el PM5 da un pico (después de una pausa marca 45-68 con paladas de 2,8 s)
+function palLimpiar(P){
+  let kAnt = null;
+  return (P || []).map((q, i) => {
+    const r = { ...q }, k = q.k || 1;
+    r.fcCortada = !!(q.fc && curvaCortada(q.fc));
+    const primera = i === 0 || k !== kAnt; kAnt = k;
+    r.parcial = primera && (q.rc == null || r.fcCortada);
+    const porTiempo = q.dt && q.rc ? 60 / (q.dt + q.rc) : null;
+    r.spmOk = porTiempo && (!q.spm || q.spm > porTiempo * 1.4 || q.spm < porTiempo / 1.4) ? Math.round(porTiempo) : q.spm;
+    return r;
+  });
+}
+// tiempo detenido: tramos de 2 s o más sin avanzar (el PM5 sigue contando el tiempo; el ritmo medio lo incluye, como en el monitor)
+function tiempoParado(S){
+  if (!S || S.length < 2) return 0;
+  let par = 0, ini = null;
+  for (let i = 1; i < S.length; i++) {
+    const a = S[i - 1], b = S[i];
+    if (b.d - a.d < 0.05 && b.d >= a.d) { if (ini == null) ini = a.t; }
+    else { if (ini != null && a.t - ini >= 2) par += a.t - ini; ini = null; }
+  }
+  if (ini != null && S[S.length - 1].t - ini >= 2) par += S[S.length - 1].t - ini;
+  return par;
+}
+// fila por segundo: distancia interpolada sin cruzar un reinicio del PM5 (cambio de intervalo) y si estaba quieto en ese segundo
+function segFila(S, j, sec, T){
+  const a = S[j], b = S[j + 1], ta = T(a), tb = T(b), f = tb > ta ? Math.min(1, Math.max(0, (sec - ta) / (tb - ta))) : 0, q = f < 0.5 ? a : b;
+  const d = b.d >= a.d ? a.d + (b.d - a.d) * f : (f < 1 ? a.d : b.d);
+  // quieto: no avanzó en los últimos 2 s
+  let k = j; while (k > 0 && T(S[k]) > sec - 2) k--;
+  const quieto = sec - T(S[k]) >= 2 && d - S[k].d < 0.3 && d >= S[k].d;
+  return { q, d, quieto };
+}
 function porSegundo(S, real){
   if (!S || S.length < 2) return '';
   const T = q => real ? (q.ms - S[0].ms) / 1000 : q.t, out = ['seg;tiempo;metros;ritmo_s500;watts;s/m;fc'];
   let j = 0; const fin = Math.floor(T(S[S.length - 1]));
   for (let sec = Math.ceil(T(S[0])); sec <= fin; sec++) {
     while (j < S.length - 2 && T(S[j + 1]) < sec) j++;
-    const a = S[j], b = S[j + 1], ta = T(a), tb = T(b), f = tb > ta ? Math.min(1, Math.max(0, (sec - ta) / (tb - ta))) : 0, q = f < 0.5 ? a : b;
-    out.push(`${sec};${fmt(sec, 0)};${csvNum(a.d + (b.d - a.d) * f)};${csvNum(q.p)};${q.w ?? ''};${q.spm ?? ''};${q.hr ?? ''}`);
+    const { q, d, quieto } = segFila(S, j, sec, T);
+    out.push(`${sec};${fmt(sec, 0)};${csvNum(d)};${quieto ? '' : csvNum(q.p)};${quieto ? 0 : q.w ?? ''};${quieto ? 0 : q.spm ?? ''};${q.hr ?? ''}`);
   }
   return out.join('\n') + '\n';
 }
@@ -1846,10 +1897,13 @@ function porSegundo(S, real){
 function porPalada(P){
   if (!P || !P.length) return '';
   const N = v => v == null ? '' : String(Math.round(v * 4.448)), d2 = v => csvNum(v, 2);
-  let c = 'palada;intervalo;fase;tiempo_ms;metros;distancia_palada_m;ritmo_s500;watts;s/m;largo_drive_m;drive_s;recobro_s;relacion_recobro_drive;fuerza_pico_N;fuerza_media_N;fc;drag;curva_fuerza_N\n', dAnt = null;
-  P.forEach(q => {
+  let c = 'palada;intervalo;fase;tiempo_ms;metros;distancia_palada_m;ritmo_s500;watts;s/m;largo_drive_m;drive_s;recobro_s;relacion_recobro_drive;fuerza_pico_N;fuerza_media_N;fc;drag;curva_fuerza_N;nota\n', dAnt = null;
+  palLimpiar(P).forEach(q => {
+    // palada partida al empezar un intervalo: el PM5 manda empuje, recobro y curva incompletos; se deja la fila sin esos datos
+    if (q.parcial) { q = { ...q, dl:null, dt:null, rc:null, sd:null, af:null, pk:null, fc:null }; }
+    if (q.fcCortada) q = { ...q, fc:null };
     const media = q.af != null ? q.af : (q.fc && q.fc.length ? q.fc.reduce((a, b) => a + b, 0) / q.fc.length : null), dp = q.sd != null ? q.sd : (dAnt != null && q.d >= dAnt ? q.d - dAnt : null); dAnt = q.d;
-    c += `${q.n};${q.k ?? ''};${q.fase ? (q.fase === 'descanso' ? 'pausa' : 'trabajo') : ''};${q.t != null ? Math.round(q.t * 1000) : ''};${csvNum(q.d)};${csvNum(dp, 2)};${csvNum(q.p)};${q.w ?? ''};${q.spm ?? ''};${d2(q.dl)};${d2(q.dt)};${d2(q.rc)};${q.dt && q.rc ? d2(q.rc / q.dt) : ''};${N(q.pk)};${N(media)};${q.hr ?? ''};${q.dg ?? ''};${q.fc ? q.fc.map(v => Math.round(v * 4.448)).join(' ') : ''}\n`;
+    c += `${q.n};${q.k ?? ''};${q.fase ? (q.fase === 'descanso' ? 'pausa' : 'trabajo') : ''};${q.t != null ? Math.round(q.t * 1000) : ''};${csvNum(q.d)};${csvNum(dp, 2)};${csvNum(q.p)};${q.w ?? ''};${q.spmOk ?? ''};${d2(q.dl)};${d2(q.dt)};${d2(q.rc)};${q.dt && q.rc ? d2(q.rc / q.dt) : ''};${N(q.pk)};${N(media)};${q.hr ?? ''};${q.dg ?? ''};${q.fc ? q.fc.map(v => Math.round(v * 4.448)).join(' ') : ''};${q.parcial ? 'palada partida al empezar el intervalo' : q.fcCortada ? 'curva incompleta' : ''}\n`;
   });
   return c;
 }
@@ -1858,6 +1912,8 @@ function csvDe(rec, samples, pal){
   const tr = tramosDe(rec.dist, rec.split, rec.modo), f = v => csvNum(v), T = esT(rec), fin = new Date(rec.fecha).getTime(), ini = rec.inicio || fin - Math.round(rec.tiempo * 1000);
   let c = `IndoorIRT;v${APP_V}\nRemero/a;${rec.nombre}\nInicio;${isoLocal(ini)}\nFin;${isoLocal(fin)}\nTipo;${T ? 'Tiempo fijo' : 'Distancia fija'}\n${T ? 'Duración' : 'Distancia'};${T ? fmt(rec.dist, 0) : rec.dist}\nTiempo;${fmt(rec.tiempo)}\nMetros;${rec.distReal}\nRitmo medio /500;${fmt(rec.tiempo / Math.max(1, rec.distReal) * 500)}\ns/m medio;${rec.spm ?? ''}\nVatios medios;${rec.wAvg ?? ''}\nFC media / máxima;${rec.hrAvg ?? ''} / ${rec.hrMax ?? ''}\nCalorías;${rec.cal ?? ''}\nPaladas;${rec.strokes ?? ''}\nDrag factor promedio;${dragProm(pal, rec.drag)}\nPM5 (número de serie);${rec.pm5 || ''}\nCódigo de verificación del PM5;no disponible por Bluetooth (verlo en el monitor)\n\nPARCIALES\nMetros;Plan /500;Real /500;Dif;Pasa por\n`;
   tr.forEach((x, k) => { const r = ritmoTramo(rec.cross, k, tr); c += `${x.b};${rec.sinObj ? '' : fmt(rec.plan[k])};${fmt(r)};${rec.sinObj ? '' : f(r != null ? r - rec.plan[k] : null)};${res(tr, rec.cross[k])}\n`; });
+  const par = tiempoParado(samples);
+  if (par >= 2) c = c.replace('\nPARCIALES\n', `Tiempo detenido;${fmt(par, 0)} (incluido en el tiempo y en el ritmo medio, como en el PM5)\nRitmo remando (sin el tiempo detenido) /500;${fmt((rec.tiempo - par) / Math.max(1, rec.distReal) * 500)}\n\nPARCIALES\n`);
   if (samples && samples.length > 1) c += '\nPOR SEGUNDO\n' + porSegundo(samples, false);
   if (pal && pal.length) c += '\nPOR PALADA\n' + porPalada(pal);
   return c;
@@ -1866,7 +1922,7 @@ function csvDe(rec, samples, pal){
 function ergZone(S, P, ini, real){
   const lb = 4.448, n2 = v => v == null || !isFinite(v) ? '' : String(Math.round(v * 100) / 100), n1 = v => v == null || !isFinite(v) ? '' : String(Math.round(v * 10) / 10);
   const T = q => real ? (q.ms - ini) / 1000 : q.t;   // segundos desde el inicio
-  P = (P || []).map(q => ({ ...q })); S = (S || []).slice();
+  P = palLimpiar(P).map(q => q.parcial ? { ...q, dl:null, dt:null, rc:null, sd:null, af:null, pk:null, fc:null } : q.fcCortada ? { ...q, fc:null } : q); S = (S || []).slice();
   const dg0 = (P.find(q => q.dg) || {}).dg; if (dg0) P.forEach(q => { if (!q.dg) q.dg = dg0; });
   // datos de cada palada: número dentro del intervalo, metros por palada, fuerza media y pico en N
   const cnt = {}; let dAnt = null;
@@ -1880,11 +1936,14 @@ function ergZone(S, P, ini, real){
     let j = 0, jp = -1;
     for (let sec = Math.max(0, t0); sec <= t1; sec++) {
       while (j < S.length - 2 && T(S[j + 1]) <= sec) j++;
-      const a = S[j], b = S[j + 1], ta = T(a), tb = T(b), f = tb > ta ? Math.min(1, Math.max(0, (sec - ta) / (tb - ta))) : 0, q = f < 0.5 ? a : b;
+      const { q, d, quieto } = segFila(S, j, sec, T);
       while (jp < PP.length - 1 && PP[jp + 1].ts <= sec + 0.001) jp++;
       const u = jp >= 0 ? PP[jp] : null, k = q.k || (u && u.k) || 1, rest = q.fase ? q.fase === 'descanso' : !!(u && u.rest);
-      const sc = u && u.k === k ? u.sc : (u ? 0 : '');
-      c1.push([k, rest ? 'yes' : 'no', uni + sec, q.hr ?? '', q.spm ?? '', n1(a.d + (b.d - a.d) * f), q.w ?? '', q.p ? n1(q.p) : '', sc,
+      const sc = u && u.k === k ? u.sc : (u ? 0 : ''), mismo = u && u.k === k;
+      // cadencia: la del PM5, salvo un pico falso (se usa la de la última palada); vatios: en la pausa el PM5 deja el último valor fijo, se usan los de la palada
+      const cad = quieto ? 0 : mismo && u.spmOk && q.spm && (q.spm > u.spmOk * 1.4 || q.spm < u.spmOk / 1.4) ? u.spmOk : q.spm ?? '';
+      const pot = quieto ? 0 : rest || sc === 0 ? (mismo && u.w != null && sc ? u.w : '') : q.w ?? '';
+      c1.push([k, rest ? 'yes' : 'no', uni + sec, q.hr ?? '', cad, n1(d), pot, quieto || !q.p ? '' : n1(q.p), sc,
         u ? Math.round(u.ts * 1000) : '', u ? n2(u.dl) : '', u ? n2(u.dt) : '', u ? n2(u.rc) : '', u ? n2(u.sd) : '', u ? n2(u.fm) : '', u ? n2(u.fp) : '', u && u.dg != null ? u.dg : ''].join(','));
     }
   }
@@ -1912,8 +1971,9 @@ const iaN = v => v == null || !isFinite(v) ? '–' : String(Math.round(v));
 const iaD = (v, d = 2) => v == null || !isFinite(v) ? '–' : (Math.round(v * 10 ** d) / 10 ** d).toFixed(d).replace('.', ',');
 // estadísticas de un grupo de paladas: técnica y forma de la curva (fuerzas en N)
 function iaGrupo(P){
+  P = palLimpiar(P).filter(q => !q.parcial).map(q => ({ ...q, spm:q.spmOk }));   // sin la palada partida de cada intervalo y sin picos falsos de cadencia
   const lb = 4.448, m = f => { const v = P.map(f).filter(x => x != null && isFinite(x) && x > 0); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null; };
-  const cs = P.filter(q => q.fc && q.fc.length > 5).map(q => q.fc);
+  const cs = P.filter(q => q.fc && q.fc.length > 5 && !curvaCortada(q.fc)).map(q => q.fc);
   let curva = '', pico = null;
   if (cs.length) { const N = 20, prom = Array.from({ length:N }, (_, i) => cs.reduce((a, c) => a + c[Math.min(c.length - 1, Math.round(i * (c.length - 1) / (N - 1)))], 0) / cs.length * lb);
     curva = prom.map(v => Math.round(v)).join(' '); pico = cs.reduce((a, c) => a + c.indexOf(Math.max(...c)) / (c.length - 1), 0) / cs.length * 100; }
@@ -2174,7 +2234,7 @@ function histItem(r, H){
 function grafFuerza(r, P){
   const tr = tramosDe(r.dist, r.split, r.modo), T = esT(r), K = 40, W = 320, H = 120;
   const norm = a => Array.from({ length:K }, (_, i) => { const x = i * (a.length - 1) / (K - 1), j = Math.floor(x), f = x - j; return a[j] * (1 - f) + (a[Math.min(j + 1, a.length - 1)] || 0) * f; });
-  const prom = tr.map(x => { const S = P.filter(q => q.fc && q.fc.length > 3 && (T ? q.t : q.d) > x.a && (T ? q.t : q.d) <= x.b + 1).map(q => norm(q.fc)); if (!S.length) return null; return { c:Array.from({ length:K }, (_, i) => S.reduce((a, s) => a + s[i], 0) / S.length), n:S.length }; });
+  const prom = tr.map(x => { const S = P.filter(q => q.fc && q.fc.length > 3 && !curvaCortada(q.fc) && (T ? q.t : q.d) > x.a && (T ? q.t : q.d) <= x.b + 1).map(q => norm(q.fc)); if (!S.length) return null; return { c:Array.from({ length:K }, (_, i) => S.reduce((a, s) => a + s[i], 0) / S.length), n:S.length }; });
   const mx = Math.max(1, ...prom.filter(Boolean).flatMap(p => p.c));
   const lin = (c, k, n) => `<polyline points="${c.map((v, i) => `${(i / (K - 1) * W).toFixed(1)},${(H - 6 - v / mx * (H - 14)).toFixed(1)}`).join(' ')}" fill="none" stroke="#74acdf" stroke-opacity="${(0.25 + 0.75 * (k + 1) / n).toFixed(2)}" stroke-width="${k === n - 1 ? 3 : 2}" stroke-linejoin="round"/>`;
   const v = prom.map((p, k) => p ? lin(p.c, k, prom.length) : '').join('');
@@ -2186,7 +2246,9 @@ $('hLista').addEventListener('toggle', async e => {
   const d = e.target; if (!d.open || d.dataset.cargada) return;
   const r = loadHist().find(x => x.id === d.dataset.id); if (!r) return;
   d.dataset.cargada = '1';
-  try { const S = await idb.get(r.id + '_s'); if (S && S.length > 5) d.querySelector('.graf').innerHTML = grafCarrera(r, S); } catch(e){}
+  try { const S = await idb.get(r.id + '_s'); if (S && S.length > 5) { d.querySelector('.graf').innerHTML = grafCarrera(r, S);
+    // tiempo detenido: el ritmo medio lo incluye (como el PM5); se muestra también el ritmo remando
+    const par = tiempoParado(muestrasDe(S)); if (par >= 2) d.querySelector('.note').insertAdjacentHTML('beforeend', ` · ${fmt(par, 0)} detenido (ritmo remando ${fmt((r.tiempo - par) / Math.max(1, r.distReal) * 500)}/500)`); } } catch(e){}
   try { const P = palDe(await idb.get(r.id + '_p')); if (P && P.some(q => q.fc)) d.querySelector('.fza').innerHTML = grafFuerza(r, P); } catch(e){}
   if (!r.collage) return;
   try { const b = await idb.get(r.id); if (b) { d.querySelector('.foto').innerHTML = `<img alt="collage" src="${URL.createObjectURL(b)}">`; d.dataset.cargada = '1'; } } catch(e){}
@@ -2416,6 +2478,15 @@ $('btnDesc').onclick = desconectarPM5;
 // Sirve para bandas (Garmin HRM-Dual/Pro, Polar H10/H9/OH1, Wahoo Tickr, Coospo, Magene…) y relojes que "transmitan pulso".
 const HRX = { dev:null, v:null, ts:0, manual:false, intentos:0 };
 const hrExtVivo = () => HRX.v && Date.now() - HRX.ts < 6000;
+// indicador de pulso en el encabezado: verde con el valor si llega pulso (banda propia o la del PM5), gris si no
+function hrChip(){
+  const e = $('hrChip'); if (!e) return;
+  const pm5 = typeof dev !== 'undefined' && dev && dev.gatt && dev.gatt.connected && typeof R !== 'undefined' && R && R.hr > 0;
+  const v = hrExtVivo() ? HRX.v : pm5 ? R.hr : null;
+  e.textContent = v ? `♥ ${Math.round(v)}` : '♥ sin pulso'; e.classList.toggle('sin', !v);
+  e.title = v ? (hrExtVivo() ? 'Pulso de la banda conectada a la app' : 'Pulso que manda el PM5') : 'No llega pulso: conectá la banda en Ajustes o al PM5';
+}
+setInterval(hrChip, 1000);
 function hrEst(t){ $('hrEst').textContent = t; if (typeof chkRender === 'function') try { chkRender(); } catch(e){} }
 function onHrExt(v){
   const fl = v.getUint8(0); const bpm = (fl & 1) ? u16(v,1) : v.getUint8(1);
@@ -3820,7 +3891,7 @@ const TEC_REF = {
   tibia:v => v >= -5 && v <= 12 ? 'v' : v >= -12 && v <= 20 ? 'a' : 'r',
   adelante:v => v >= 15 && v <= 35 ? 'v' : v >= 8 && v <= 42 ? 'a' : 'r',
   atras:v => v >= 10 && v <= 30 ? 'v' : v >= 4 && v <= 38 ? 'a' : 'r',
-  relacion:v => v >= 1.7 ? 'v' : v >= 1.3 ? 'a' : 'r',
+  relacion:(v, spm) => { const g = tecRelMin(spm); return v >= g ? 'v' : v >= g - .35 ? 'a' : 'r'; },
   manoFin:v => v >= .5 && v <= .8 ? 'v' : v >= .4 && v <= .9 ? 'a' : 'r',   // 0 = cadera, 1 = hombro: lo ideal, a la altura de las costillas de abajo
   ovalo:v => v < .1 ? 'v' : v < .18 ? 'a' : 'r',          // cuánto más arriba van las manos a la vuelta que a la ida, en largos de tronco
 };
@@ -3859,11 +3930,28 @@ function tecDibujar(lm, ev){
   M.dibujar(x, lm, W, H, col, ev);
   if (TEC.fase !== 'grabando') { x.fillStyle = uno; const [a, b] = [lm[LM.nariz].x * W, lm[LM.nariz].y * H]; x.beginPath(); x.arc(a, b, Math.max(5, W / 160), 0, 7); x.fill(); }
 }
-const TEC_CORTO = { hor:'Horizontal', luz:'Luz', cuerpo:'Cuerpo entero', perfil:'De perfil', frente:'De frente', dist:'Distancia', centro:'Centrado' };
+const TEC_CORTO = { nivel:'Derecho', hor:'Horizontal', luz:'Luz', cuerpo:'Cuerpo entero', perfil:'De perfil', frente:'De frente', dist:'Distancia', centro:'Centrado' };
 // frase corta para decir en voz alta
 function tecFrase(c){
   if (c.id === 'cuerpo') return c.ayuda.replace(/\.$/, '');
   return { hor:'Girá el teléfono a lo ancho', luz:'Falta luz', perfil:'Poné el teléfono justo al costado', frente:'Poné el teléfono en el soporte del monitor, mirando hacia vos', dist:/lejos/.test(c.ayuda) ? 'Acercá el teléfono' : 'Alejá el teléfono', centro:'Centrá el teléfono' }[c.id] || c.ayuda;
+}
+// inclinación del teléfono (giro en el plano de la pantalla), con el acelerómetro: si está torcido, los ángulos del tronco salen torcidos
+function tecNivelOn(){
+  if (TEC.nivelOn) return; TEC.nivelOn = true;
+  window.addEventListener('devicemotion', e => {
+    const g = e.accelerationIncludingGravity; if (!g || g.x == null || g.y == null) return;
+    if (Math.hypot(g.x, g.y) < 5) { TEC.roll = null; return; }   // teléfono casi acostado: no se puede medir así
+    const ang = (screen.orientation && screen.orientation.angle) || window.orientation || 0;
+    let r = Math.atan2(g.x, g.y) * 180 / Math.PI - ang; r = ((r + 540) % 360) - 180; if (r > 90) r -= 180; if (r < -90) r += 180;
+    TEC.roll = TEC.roll == null ? r : TEC.roll * .85 + r * .15; TEC.rollTs = Date.now();
+  });
+}
+function tecNivelChk(ev){
+  if (TEC.roll == null || Date.now() - (TEC.rollTs || 0) > 2000) return ev;
+  const r = TEC.roll, ok = Math.abs(r) <= 3;
+  ev.chk.unshift({ id:'nivel', ok, txt:'Teléfono derecho', ayuda:ok ? '' : `El teléfono está torcido ${Math.round(Math.abs(r))}° hacia la ${r > 0 ? 'derecha' : 'izquierda'}: enderezalo. Torcido, los ángulos del cuerpo salen mal.` });
+  ev.ok = ev.ok && ok; return ev;
 }
 function tecLista(ev){
   $('tecChips').innerHTML = ev.chk.map(c => `<span class="${c.ok ? 'si' : ''}"><b>${c.ok ? '✓' : '!'}</b>${TEC_CORTO[c.id] || c.txt}</span>`).join('');
@@ -3881,7 +3969,7 @@ function tecCiclo(){
   if (TEC.fase === 'grabando') { TEC.cuadros.push({ t:(performance.now() - TEC.t0) / 1000, lm:lm ? lm.map(q => [q.x, q.y, q.visibility ?? 1]) : null }); TEC.ultLm = lm; tm().colorVivo(lm); tecDibujar(lm, { ok:true }); return; }
   TEC.ultLm = lm;
   if (TEC.fase === 'cuenta' || TEC.fase === 'listo') { tecDibujar(lm, { ok:true }); return; }
-  const ev = tm().evaluar(lm, vid.videoWidth, vid.videoHeight, tecLuz(vid)); TEC.ultEval = ev;
+  const ev = tecNivelChk(tm().evaluar(lm, vid.videoWidth, vid.videoHeight, tecLuz(vid))); TEC.ultEval = ev;
   if (TEC.modo === 'frente' && ev.ok) frBase(ev.m);   // postura de referencia para la cabeza y los hombros
   tecDibujar(lm, ev); tecLista(ev);
   const ok = $('tecOk'), ahora = Date.now();
@@ -3901,6 +3989,8 @@ function tecCiclo(){
 }
 $('tecOn').onclick = async () => {
   tecHablar('Acomodá el teléfono');   // en iPhone la voz se habilita con un toque
+  try { if (window.DeviceMotionEvent && DeviceMotionEvent.requestPermission) await DeviceMotionEvent.requestPermission(); } catch(e){}   // iPhone: permiso para el sensor de inclinación
+  tecNivelOn();
   try { pedirWakeLock(); } catch(e){}
   try { await tecCamara(); }
   catch(e) { tecMsg('No se pudo abrir la cámara: ' + (e.name || e.message) + '. Revisá el permiso de cámara.'); return; }
@@ -4036,7 +4126,7 @@ function tecEstados(A){
   const med = a => { const v = a.slice().sort((x, y) => x - y); return v[Math.floor(v.length / 2)]; }, md = med(A.map(q => q.drive)), mr = med(A.map(q => q.recobro));
   A.forEach(q => {
     q.incompleta = q.drive > md * 1.6 || q.recobro > mr * 1.8 || q.recobro < mr * .4;
-    q.est = { tibia:TEC_REF.tibia(q.tibia), adelante:TEC_REF.adelante(q.adelante), atras:TEC_REF.atras(-q.atras), relacion:TEC_REF.relacion(q.recobro / q.drive),
+    q.est = { tibia:TEC_REF.tibia(q.tibia), adelante:TEC_REF.adelante(q.adelante), atras:TEC_REF.atras(-q.atras), relacion:TEC_REF.relacion(q.recobro / q.drive, q.spm),
       brazos:q.piernasBr !== undefined ? (q.piernasBr == null ? 'v' : q.piernasBr < .7 ? 'r' : q.piernasBr < .85 ? 'a' : 'v') : q.brazos != null && q.brazos < q.piernas60 ? 'r' : 'v',
       espalda:q.tronco30 < q.piernas60 - .1 ? 'r' : 'v' };
     if (q.tRecRod !== undefined) {   // análisis desde la v91
@@ -4065,7 +4155,7 @@ function tecSemaforo(A0){
   f('tibia', tecProm(A, q => q.tibia), TEC_REF.tibia, v => v > 12 ? 'En el ataque la tibia pasa la vertical: llegás demasiado adelante.' : v < -5 ? 'En el ataque la tibia no llega a vertical: podés comprimir un poco más.' : 'Tibia vertical en el ataque.');
   f('adelante', tecProm(A, q => q.adelante), TEC_REF.adelante, v => v < 15 ? 'Poco tronco hacia adelante en el ataque.' : v > 35 ? 'Mucho tronco hacia adelante en el ataque.' : 'Buena inclinación adelante en el ataque.');
   f('atras', tecProm(A, q => -q.atras), TEC_REF.atras, v => v < 10 ? 'Poca inclinación atrás en el final.' : v > 30 ? 'Te acostás demasiado atrás en el final.' : 'Buena inclinación atrás en el final.');
-  f('relacion', tecProm(A, q => q.recobro / q.drive), TEC_REF.relacion, v => v < 1.7 ? 'El recobro es apurado comparado con el drive.' : 'Buen ritmo: recobro más lento que el drive.');
+  const spmM = tecProm(A, q => q.spm); f('relacion', tecProm(A, q => q.recobro / q.drive), v => TEC_REF.relacion(v, spmM), v => tecRelTxt(v, spmM));
   const pc = k => A.filter(q => q.est[k] === 'r').length / Math.max(1, A.length) * 100, pcl = v => v <= 15 ? 'v' : v <= 40 ? 'a' : 'r';
   f('brazos', pc('brazos'), pcl, v => v > 15 ? `En el ${Math.round(v)} % de las paladas doblás los brazos antes de terminar de empujar con las piernas.` : 'Los brazos entran después de las piernas.');
   f('espalda', pc('espalda'), pcl, v => v > 15 ? `En el ${Math.round(v)} % de las paladas abrís la espalda antes de tiempo.` : 'La espalda abre después de las piernas.');
@@ -4348,7 +4438,7 @@ const FR_REF = {
   manos:v => Math.abs(v) < 3 ? 'v' : Math.abs(v) < 6 ? 'a' : 'r',
   brazos:v => v < 10 ? 'v' : v < 18 ? 'a' : 'r',
   rodillas:v => v >= .8 && v <= 1.6 ? 'v' : v >= .65 && v <= 1.9 ? 'a' : 'r',
-  relacion:v => TEC_REF.relacion(v),
+  relacion:(v, spm) => TEC_REF.relacion(v, spm),
   // de la v87 (análisis guardados)
   codos:v => v >= .9 && v <= 1.5 ? 'v' : v >= .8 && v <= 1.7 ? 'a' : 'r',
   cabeza:v => Math.abs(v) < 12 ? 'v' : Math.abs(v) < 20 ? 'a' : 'r',
@@ -4449,7 +4539,7 @@ function frEstados(A){
   tecIncompletas(A);
   A.forEach(q => {
     q.est = {}; ['hombros', 'elev', 'cabBaja', 'pera', 'tronco', 'manos', 'brazos', 'rodillas'].forEach(k => { if (q[k] != null && isFinite(q[k])) q.est[k] = FR_REF[k](q[k]); });
-    q.est.relacion = FR_REF.relacion(q.recobro / q.drive);
+    q.est.relacion = FR_REF.relacion(q.recobro / q.drive, q.spm);
     const vals = Object.values(q.est); q.peor = vals.includes('r') ? 'r' : vals.includes('a') ? 'a' : 'v';
   });
   return A;
@@ -4465,7 +4555,8 @@ const FR_FALLA = {
 function frMomento(k, q){ const d = q.fin - q.ini; return { manos:q.fin, cabBaja:q.fin + .1, codos:q.fin, pera:q.ini, rodillas:q.ini, brazos:q.ini + d * .85, relacion:q.fin + q.recobro * .5 }[k] ?? q.ini + d * .4; }
 function frSemaforo(A0){
   const A = A0.filter(q => !q.incompleta).length >= 2 ? A0.filter(q => !q.incompleta) : A0, r = {};
-  const f = (k, txt, nada) => { const v = tecProm(A, q => k === 'relacion' ? q.recobro / q.drive : q[k]); r[k] = { v, c:v == null ? '' : FR_REF[k](v), txt:v == null ? (nada || 'Sin datos suficientes: no se vio bien en el video.') : txt(v, FR_REF[k](v)) }; };
+  const spmM = tecProm(A, q => q.spm);
+  const f = (k, txt, nada) => { const v = tecProm(A, q => k === 'relacion' ? q.recobro / q.drive : q[k]), cl = v == null ? '' : FR_REF[k](v, spmM); r[k] = { v, c:cl, txt:v == null ? (nada || 'Sin datos suficientes: no se vio bien en el video.') : txt(v, cl) }; };
   f('hombros', (v, c) => c === 'v' ? 'Hombros parejos: ninguno cae.' : `El hombro ${frLado(v)} va más bajo que el otro.`);
   f('elev', (v, c) => c === 'v' ? 'Los hombros se quedan abajo al empujar.' : `Al empujar subís los hombros hacia las orejas: el cuello se acorta un ${Math.round(v)} %.`, 'No se ven bien las orejas: no puedo medir si suben los hombros.');
   f('cabBaja', (v, c) => c === 'v' ? 'La cabeza se mantiene en el final.' : `En el final bajás la cabeza unos ${Math.round(v)}° (mirada al piso o al manillar).`, 'No se ven bien la cara y las orejas.');
@@ -4474,7 +4565,9 @@ function frSemaforo(A0){
   f('manos', (v, c) => c === 'v' ? 'Manillar parejo en el final.' : `El manillar llega torcido: la mano ${frLada(v)} más baja.`, 'Las manos no se ven claro desde el soporte (normal): para esto conviene que te filme otra persona.');
   f('brazos', (v, c) => c === 'v' ? 'Los dos brazos doblan parejo.' : `Un brazo dobla distinto que el otro (${Math.round(v)}° de diferencia en el codo).`, 'Los codos quedan tapados por el cuerpo al final (normal desde el soporte): no se evalúa.');
   f('rodillas', (v, c) => c === 'v' ? 'Rodillas alineadas con los pies en el ataque.' : v > 1.6 ? 'En el ataque las rodillas se abren más que los pies.' : 'En el ataque las rodillas se juntan más que los pies.');
-  f('relacion', (v, c) => v < 1.7 ? 'El recobro es apurado comparado con el drive.' : 'Buen ritmo: recobro más lento que el drive.');
+  f('relacion', v => tecRelTxt(v, spmM));
+  // manillar y simetría de brazos: desde el soporte casi nunca se ven las manos y los codos; sin dato, la tarjeta no se muestra
+  ['manos', 'brazos'].forEach(k => { if (r[k] && r[k].v == null) delete r[k]; });
   return r;
 }
 function frMarcas(q, t, c, W, H, R2, pt){
@@ -4550,6 +4643,10 @@ function ladoTraza(x, q, t, R2, W, H, esk){
   x.globalAlpha = .9; x.fillStyle = TEC_COLOR[q.est.manoFin || 'v']; x.beginPath(); x.arc(pf[0], pf[1], 5 / esk, 0, 7); x.fill();
   x.restore();
 }
+// recobro / drive mínimo esperable según la cadencia: a 20 p/min o menos 1,7; baja hasta 1,05 cerca de 36 p/min
+function tecRelMin(spm){ return spm ? Math.max(1.05, Math.min(1.7, 1.7 - (spm - 20) * .04)) : 1.7; }
+function tecRelTxt(v, spm){ const g = tecRelMin(spm), sp = spm ? ` a ${Math.round(spm)} paladas por minuto` : '';
+  return v >= g ? `Buen ritmo${sp}: el recobro dura ${String(Math.round(v * 10) / 10).replace('.', ',')} veces el drive.` : `Recobro apurado${sp}: dura ${String(Math.round(v * 10) / 10).replace('.', ',')} veces el drive y a esa cadencia lo normal es ${String(Math.round(g * 10) / 10).replace('.', ',')} o más.`; }
 // ---- las dos vistas ----
 const TEC_MODOS = {
   lado:{ nombre:'De costado', camFrente:false,
