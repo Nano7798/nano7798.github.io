@@ -265,6 +265,7 @@ body.enSala #lDots i[data-s="7"]{display:block}
 
 #ivTb td{padding:7px 3px}#ivTb input{width:58px;padding:6px 4px;font-size:15px;text-align:right}#ivTb select{width:auto;padding:6px 2px;font-size:14px}#ivTb button{padding:6px 9px}
 .tblw{overflow-x:auto}
+#cvRank .gap,#land .gap,.rk .gap{display:flex;justify-content:space-between;gap:10px;font-size:22px;font-weight:800;margin:2px 0 8px}.gap .bien{color:var(--ok)}.gap .mal{color:#ffb4b4}
 #vidDock{position:fixed;right:6px;top:124px;z-index:60;display:flex;flex-direction:column;gap:5px;pointer-events:none}
 @media (orientation:landscape){#vidDock{top:6px}}
 #vidDock .vt{pointer-events:auto;position:relative;width:min(26vw,128px);aspect-ratio:4/3;background:#000;border:1px solid #3a3f47;overflow:hidden}
@@ -557,6 +558,13 @@ nav button.on svg{stroke:var(--cel)}
     <div id="lbVivo"></div>
     <div class="row">
       <button id="btnCsv">Descargar CSV</button>
+      <button id="btnEz">CSV ErgZone</button>
+    </div>
+    <div class="row">
+      <button class="iaB iaC" id="btnIaC"><svg viewBox="0 0 24 24"><path d="M12 2l2.2 6.6L21 11l-6.8 2.4L12 20l-2.2-6.6L3 11l6.8-2.4z" fill="#c97a5a"/></svg><span>Analizar con Claude</span></button>
+      <button class="iaB iaG" id="btnIaG"><svg viewBox="0 0 24 24" fill="none" stroke="#4fa58a" stroke-width="2" stroke-linejoin="round"><path d="M4 5h16v11H9l-5 4z"/><path d="M8 9.5h8M8 12.5h5"/></svg><span>Analizar con ChatGPT</span></button>
+    </div>
+    <div class="row">
       <button id="btnAnt">Guardar como anterior</button>
       <button id="btnNuevo">Nuevo intento</button>
     </div>
@@ -682,6 +690,7 @@ nav button.on svg{stroke:var(--cel)}
     <div class="note hide" id="cMsg" style="color:#ffb4b4;font-weight:600"></div>
     <div class="row"><button class="pri hide" id="cXls">Planilla de resultados (Excel)</button></div>
     <div class="row"><button class="pri hide" id="cImg">Imagen de resultados (con fotos)</button><button id="cWaRes" class="hide">Resultados por WhatsApp (texto)</button></div>
+    <div class="row"><button class="hide" id="cMia">Mi remada: CSV y análisis con IA</button></div>
     <div class="row"><button id="cSalir">Salir de la sala</button></div>
   </div>
 </section>
@@ -803,7 +812,7 @@ nav button.on svg{stroke:var(--cel)}
 
 <script>
 'use strict';
-const APP_V = 96;
+const APP_V = 98;
 const KEY = 'ergoVivo.v2', KEYH = 'ergoVivo.hist';
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -1804,6 +1813,7 @@ function terminar(){
   REC.cal = R.cal; REC.strokes = R.strokes; REC.wAvg = R.wAvg || med(q => q.w); REC.hrAvg = med(q => q.hr);
   REC.hrMax = R.samples.reduce((m, q) => q.hr && q.hr > m ? q.hr : m, 0) || null;
   REC.sp = mediasTramos(R.samples, R.cross, TR());
+  if (typeof COMP !== 'undefined' && COMP.sala && COMP.go) REC.sala = COMP.sala;   // remada hecha en una competencia
   const H = loadHist(); H.unshift(REC); saveHist(H);
   const esPB = H.some(x => x.id !== REC.id && x.nombre === REC.nombre && x.dist === REC.dist) && esMejor(REC, H);
   try { idb.put(REC.id + '_s', muestrasGuardar(R.samples)).catch(() => {}); } catch(e){}
@@ -2054,6 +2064,10 @@ function hojaCsv(txt, file){
   });
 }
 $('btnCsv').onclick = () => { if (REC) bajarTexto(csvDe(REC, R.samples, R.pal), `ergo_${REC.nombre}_${REC.dist}_${REC.fecha.slice(0,10)}.csv`); };
+// lo mismo que en el Registro, al terminar (también en competencias): CSV ErgZone y análisis con IA
+$('btnEz').onclick = () => { if (!REC) return; const ini = REC.inicio || new Date(REC.fecha).getTime() - Math.round(REC.tiempo * 1000); bajarErgZone(R.samples, R.pal, ini, false, `IndoorIRT_${REC.nombre}`); };
+$('btnIaC').onclick = () => { if (REC) iaAbrir(iaTextoRemada(REC, R.samples, R.pal), 'claude'); };
+$('btnIaG').onclick = () => { if (REC) iaAbrir(iaTextoRemada(REC, R.samples, R.pal), 'gpt'); };
 function usarComoAnterior(rec){
   const P = CFG.perfiles[rec.nombre] || prof(); const tr = tramosDe(rec.dist, rec.split, rec.modo);
   if (incompleta(rec)) { aviso('Esa carrera está incompleta: no se puede usar como anterior.'); return; }
@@ -2183,7 +2197,8 @@ function renderHist(){
   const L = cur === '__todos' ? H : H.filter(r => r.nombre === cur), LS = cur === '__todos' ? IVH : IVH.filter(x => (x.nombre || CFG.activo) === cur);
   $('hInfo').textContent = H.length || IVH.length ? `${L.length} carrera${L.length===1?'':'s'}${LS.length ? ` y ${LS.length} sesi${LS.length === 1 ? 'ón' : 'ones'} de series` : ''} guardada${L.length + LS.length === 1 ? '' : 's'} en este celular.` : 'Todavía no hay remadas guardadas. Se guardan solas al terminar cada remada o cada sesión de series.';
   // carreras y sesiones de series juntas, de la más nueva a la más vieja
-  const items = L.map(r => ({ f:r.fecha, h:histItem(r, H) })).concat(LS.map(x => ({ f:x.fecha, h:histItemSeries(x) })));
+  const CH = compLoadH().filter(x => cur === '__todos' || x.filas.some(f => f.n === cur));
+  const items = L.map(r => ({ f:r.fecha, h:histItem(r, H) })).concat(LS.map(x => ({ f:x.fecha, h:histItemSeries(x) })), CH.map(x => ({ f:x.fecha, h:histItemComp(x) })));
   items.sort((a, b) => String(b.f).localeCompare(String(a.f)));
   $('hLista').innerHTML = items.map(x => x.h).join('');
 }
@@ -2710,6 +2725,10 @@ function vidDibuja(){
   const v = $('camVideo'); if (!CAM.stream || !v.videoWidth || !vidOn()) return;
   const D = dimsCam(v, vidCal().px), c = VID.cv; if (c.width !== D.w || c.height !== D.h) { c.width = D.w; c.height = D.h; }
   const g = c.getContext('2d'); pintaVideo(g, v, D);
+  // mi propia imagen chica, arriba de las de los demás, para ver si estoy bien encuadrado (es lo mismo que les llega)
+  if (!COMP.esArb && !COMP.mirar) { const dock = $('vidDock'); let t = dock.querySelector('[data-p="yo"]');
+    if (!t) { t = document.createElement('div'); t.className = 'vt'; t.dataset.p = 'yo'; c.style.cssText = 'width:100%;height:100%;object-fit:cover;display:block'; t.appendChild(c); t.insertAdjacentHTML('beforeend', '<span>Vos</span>'); dock.prepend(t); }
+    dock.classList.remove('hide'); }
   g.fillStyle = 'rgba(0,0,0,.55)'; g.fillRect(0, D.h - 20, D.w, 20); g.fillStyle = '#fff'; g.font = '600 13px Roboto, system-ui, sans-serif'; g.textBaseline = 'middle'; g.fillText(CFG.activo + (COMP.data && COMP.data.arb ? ' · ' + new Date(srvNow()).toLocaleTimeString('es-AR', { hour12:false }) : ''), 6, D.h - 10);
 }
 function vidPista(){   // manda o corta mi cámara según esté encendida
@@ -3048,7 +3067,17 @@ function compBoatsHtml(){
   const lead = Math.max(0, ...lane.filter(e => !e.dq).map(dv));
   const el = s.t0 ? Math.max(0, (now - s.t0) / 1000) : 0;
   const meta = T ? Math.max(lead * 1.05, el > 10 ? lead / el * s.dist : 0, 100) : s.dist;
-  return '<div class="boats">' + lane.map(e => {
+  // mi diferencia en metros con el de adelante y el de atrás (para la cuenta rápida durante la carrera)
+  let gap = '';
+  const yoE = lane.find(e => e.id === COMP.id);
+  if (COMP.go && yoE && !yoE.fin && !yoE.dq) {
+    const en = lane.filter(e => !e.dq && e.id !== COMP.id), dy = dv(yoE), nom = e => escH(String(e.n).split(' ')[0]);
+    const adel = en.filter(e => dv(e) > dy).sort((a, b) => dv(a) - dv(b))[0], atr = en.filter(e => dv(e) <= dy).sort((a, b) => dv(b) - dv(a))[0];
+    const m = v => Math.max(0, Math.round(v));
+    // como en el PM5: −14 m lo que me falta para alcanzar al de adelante, +8 m lo que le llevo al de atrás
+    gap = `<div class="gap"><span class="${adel ? 'mal' : 'bien'}">${adel ? `${nom(adel)} −${m(dv(adel) - dy)} m` : 'Vas primero'}</span><span class="bien">${atr ? `${nom(atr)} +${m(dy - dv(atr))} m` : ''}</span></div>`;
+  }
+  return gap + '<div class="boats">' + lane.map(e => {
     const yo = e.id === COMP.id, d = dv(e), pct = e.dq ? 0 : Math.max(0, Math.min(1, d / meta));
     const sin = COMP.go && !e.fin && !e.dq && e.ts && now - e.ts > 8000;
     let der = '';
@@ -3127,6 +3156,8 @@ function compRender(){
   $('cLargar').classList.toggle('hide', !COMP.host || COMP.esArb || !!(s && s.t1) || COMP.cerrada);
   $('cFinal').classList.toggle('hide', !COMP.host || !COMP.go || term || COMP.cerrada);
   $('cWaRes').classList.toggle('hide', !term); $('cImg').classList.toggle('hide', !term); $('cXls').classList.toggle('hide', !term);
+  $('cMia').classList.toggle('hide', !term || !compMiRemada());
+  if (term && !COMP.mirar && !(s && s.prueba)) compGuardar();
   if (s && s.arb && !COMP.esArb && !COMP.mirar && !COMP.go && !term) $('cNota').textContent = (s.tp ? 'El árbitro habilitó la prueba. ' : 'Esperá la habilitación del árbitro: ya ve tu cámara. ') + $('cNota').textContent;
   if (COMP.esArb) $('cNota').textContent = '';
   if (s && s.prueba) { $('cCfg').textContent += ' · PRUEBA DE CÁMARAS (sin PM5, sin resultados)'; if (!COMP.esArb && !COMP.go) $('cNota').textContent = 'Sala de prueba: tocá «Estoy listo» aunque no tengas el PM5 conectado. Se prende tu cámara y el árbitro te ve.'; }
@@ -3138,6 +3169,46 @@ function compVivoRender(){
   const c = $('compVivo'); if (!COMP.sala || !COMP.data || !COMP.data.t1) { c.classList.add('hide'); return; }
   c.classList.remove('hide'); $('cvT').textContent = 'Competencia · sala ' + COMP.sala; $('cvRank').innerHTML = compRankHtml();
 }
+// ---- registro de la competencia (resultados de todos) en el Registro ----
+const KEYCH = 'ergo_comp_h';
+const compLoadH = () => { try { return JSON.parse(localStorage.getItem(KEYCH)) || []; } catch(e){ return []; } };
+const compSaveH = H => { try { localStorage.setItem(KEYCH, JSON.stringify(H.slice(0, 40))); } catch(e){} };
+function compMiRemada(sala){ const k = sala || COMP.sala; return loadHist().find(r => r.sala === k && r.nombre === CFG.activo) || null; }
+function compGuardar(){
+  const s = COMP.data; if (!s || !s.t0) return;
+  const id = 'c_' + COMP.sala + '_' + s.t0, H = compLoadH(), L = compLista().filter(part);
+  if (!L.some(e => e.fin)) return;
+  const reg = { id, sala:COMP.sala, fecha:new Date(s.t0).toISOString(), titulo:tituloDe({ modo:s.modo, dist:s.dist, split:s.split }), nombre:CFG.activo,
+    csv:compCsv(), txt:compTextoRes(), filas:L.map((e, i) => ({ pos:e.dq ? null : i + 1, n:e.n, v:e.dq ? 'descalificado' : e.fin ? (s.modo === 'tiempo' ? mfmt(e.of) + ' m' : e.dnf ? 'no terminó' : fmt(e.of)) : '–' })) };
+  const i = H.findIndex(x => x.id === id), sinFecha = c => c.replace(/^Fecha;.*$/m, '');
+  if (i >= 0) { if (sinFecha(H[i].csv) === sinFecha(reg.csv)) return; H[i] = reg; } else H.unshift(reg);   // se actualiza si llegaron más llegadas
+  compSaveH(H);
+}
+$('cMia').onclick = () => { const r = compMiRemada(); if (r) registroAbrir(r.id); };
+// abre una remada en el Registro (con sus botones de CSV y análisis)
+function registroAbrir(id){
+  tab('hist'); $('hFiltro').value = '__todos'; renderHist();
+  const d = $('hLista').querySelector(`details[data-id="${id}"]`); if (d) { d.open = true; setTimeout(() => d.scrollIntoView({ behavior:'smooth', block:'start' }), 150); }
+}
+function histItemComp(x){
+  const fecha = new Date(x.fecha).toLocaleString('es-AR', { dateStyle:'short', timeStyle:'short', hour12:false }), mia = compMiRemada(x.sala);
+  return `<details class="h hc"><summary><span>Competencia · ${esc(x.titulo)}<br><small style="color:var(--muted)">${fecha} · sala ${esc(x.sala)}</small></span>
+      <span style="text-align:right"><b>${x.filas.length} remeros</b><br><small style="color:var(--muted)">1.° ${esc((x.filas.find(f => f.pos === 1) || {}).n || '–')}</small></span></summary>
+    <div class="in"><div class="note" style="white-space:pre-line">${x.filas.map(f => `${f.pos ? f.pos + '.' : '✖'} ${esc(f.n)} · ${esc(f.v)}`).join('\n')}</div>
+      <div class="row"><button class="pri" data-cp="xls" data-cid="${esc(x.id)}">Planilla (Excel)</button><button data-cp="wa" data-cid="${esc(x.id)}">Resultados por WhatsApp</button>
+      ${mia ? `<button data-cp="mia" data-cid="${esc(x.id)}">Mi remada: CSV y análisis</button>` : ''}<button data-cp="del" data-cid="${esc(x.id)}">Borrar</button></div></div></details>`;
+}
+$('hLista').addEventListener('click', e => {
+  const b = e.target.closest && e.target.closest('[data-cp]'); if (!b) return;
+  const H = compLoadH(), x = H.find(z => z.id === b.dataset.cid); if (!x) return;
+  if (b.dataset.cp === 'xls') bajarTexto(x.csv, `competencia_${x.sala}_${x.fecha.slice(0, 10)}.csv`);
+  else if (b.dataset.cp === 'wa') compartirTexto(x.txt);
+  else if (b.dataset.cp === 'mia') { const r = compMiRemada(x.sala); if (r) registroAbrir(r.id); }
+  else if (b.dataset.cp === 'del') {
+    if (b.dataset.conf !== '1') { b.dataset.conf = '1'; b.textContent = '¿Borrar? Tocá de nuevo'; setTimeout(() => { if (b.isConnected) { b.dataset.conf = ''; b.textContent = 'Borrar'; } }, 4000); return; }
+    compSaveH(H.filter(z => z.id !== x.id)); renderHist();
+  }
+});
 function compTextoRes(){
   const s = COMP.data, L = compLista().filter(part), T = s.modo === 'tiempo';
   return `🏁 Competencia IndoorIRT · ${tituloDe({ modo:s.modo, dist:s.dist, split:s.split })}\n` + L.map((e, i) => `${e.dq ? '✖' : (i + 1) + '.'} ${e.n} — ${e.dq ? 'descalificado' + (e.dqm ? ' (' + e.dqm + ')' : '') : e.fin ? (T ? mfmt(e.of) + ' m' : (e.dnf ? 'no terminó' : fmt(e.of))) : '–'}${e.sa != null ? ' ⚑ ' + saTxt(e) : ''}`).join('\n');
