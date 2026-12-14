@@ -803,7 +803,7 @@ nav button.on svg{stroke:var(--cel)}
 
 <script>
 'use strict';
-const APP_V = 95;
+const APP_V = 96;
 const KEY = 'ergoVivo.v2', KEYH = 'ergoVivo.hist';
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -1079,12 +1079,8 @@ $('btnBorrar').onclick = () => {
 
 /* ================= pestañas ================= */
 let TAB = 'inicio';
-// encabezado: la prueba elegida solo donde se usa (En vivo y la carga de la prueba); en Series, «Series»; en el resto, solo el nombre de la app
-function tituloHdr(){
-  let t = 'IndoorIRT';
-  try { if (TAB === 'vivo' || TAB === 'plan') t += ' · ' + tituloDe(prof()); else if (TAB === 'iv') t += ' · Series'; else if (TAB === 'tec') t += ' · Técnica'; else if (TAB === 'comp') t += ' · Compe'; } catch(e){}
-  $('titulo').textContent = t;
-}
+// encabezado: siempre solo el nombre de la app (la prueba y la sección ya se leen en la pantalla)
+function tituloHdr(){ $('titulo').textContent = 'IndoorIRT'; }
 function tab(w){
   TAB = w; tituloHdr();
   ['inicio','aju','plan','vivo','hist','comp','iv'].forEach(x => {
