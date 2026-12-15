@@ -812,7 +812,7 @@ nav button.on svg{stroke:var(--cel)}
 
 <script>
 'use strict';
-const APP_V = 98;
+const APP_V = 99;
 const KEY = 'ergoVivo.v2', KEYH = 'ergoVivo.hist';
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -2684,7 +2684,13 @@ function compEntrar(code){
 async function compSalir(silencio, msg){
   const code = COMP.sala; vidDetener(code); clearInterval(COMP.timer); clearInterval(COMP.tc); COMP.timer = COMP.tc = null;
   if (!COMP.mirar) await liberarPM5();
-  if (code && !silencio) { try { if (COMP.host) { await fb('DELETE', code); await fb('DELETE', code + '_f'); await fb('DELETE', code + '_v'); } else if (!COMP.mirar) { await fb('DELETE', `${code}/rem/${COMP.id}`); await fb('DELETE', `${code}_f/${COMP.id}`); } } catch(e){} }
+  // Una vez largada la carrera, salir de la sala no borra a nadie: el resultado queda para los demás (antes, si alguien salía
+  // después de llegar, desaparecía de la tabla de los otros). El organizador borra la sala solo si no largó o si ya terminó.
+  const sD = COMP.data, largo = !!(sD && sD.t1), termino = compTerminada(sD);
+  if (code && !silencio) { try {
+    if (COMP.host) { if (!largo || termino) { await fb('DELETE', code); await fb('DELETE', code + '_f'); await fb('DELETE', code + '_v'); } else if (!COMP.mirar) await fb('PATCH', `${code}/rem/${COMP.id}`, { ...(COMP.finData || {}), fuera:true }); }
+    else if (!COMP.mirar) { if (!largo) { await fb('DELETE', `${code}/rem/${COMP.id}`); await fb('DELETE', `${code}_f/${COMP.id}`); } else await fb('PATCH', `${code}/rem/${COMP.id}`, { ...(COMP.finData || {}), fuera:true }); }
+  } catch(e){} }
   if (COMP.prev) { const P = CFG.perfiles[COMP.prev.nombre]; if (P) { P.modo = COMP.prev.modo; P.dist = COMP.prev.dist; P.split = COMP.prev.split; normaliza(P); save(); cambioDistancia(); } COMP.prev = null; }
   arbLimpiar(); COMP.esArb = false;
   COMP.sala = null; COMP.data = null; COMP.host = false; COMP.mirar = false; COMP.go = false; COMP.tStart = null; COMP.finData = null; COMP.dq = false; COMP.sa = null; COMP.finSnap = null; COMP.cerrada = false;
@@ -2942,7 +2948,7 @@ const part = e => !!(e.listo || e.fin || e.dq || (e.d || 0) > 0);   // participa
 function compTerminada(s){
   if (!s || !s.rem) return false; if (s.estado === 'fin') return true;
   const L = Object.values(s.rem).filter(part);
-  return !!(s.t0 && srvNow() >= s.t0 && L.length && !L.some(e => !e.fin && !e.dq));
+  return !!(s.t0 && srvNow() >= s.t0 && L.length && !L.some(e => !e.fin && !e.dq && !e.fuera));
 }
 // Pantalla de botes forzada en horizontal: desde la preparación de la largada hasta que termino mi carrera
 function compForzar(){
@@ -3097,7 +3103,7 @@ function compListaHtml(){   // resultados finales / sala de espera
     if (!COMP.go) der = e.listo ? '✓ listo' + (e.pm ? '' : ' · sin PM5') : 'esperando';
     else if (e.dq) der = 'DESCALIFICADO';
     else if (e.fin) { const v = T ? mfmt(e.of) + ' m' : (e.dnf ? 'no terminó' : fmt(e.of)); const dif = !T && !e.dnf && fin.length && e !== fin[0] ? ' <small>+' + (e.of - fin[0].of).toFixed(1).replace('.', ',') + '</small>' : ''; der = v + dif; }
-    else der = (e.d || 0) + ' m';
+    else der = e.fuera ? 'se fue sin terminar' : (e.d || 0) + ' m';
     return `<div class="r${yo ? ' yo' : ''}${e.dq ? ' off' : ''}"><i style="width:${e.fin && !e.dq ? 100 : 0}%"></i><span>${COMP.go && !e.dq ? (i + 1) + '. ' : ''}${escH(e.n)}${e.sa != null ? ' ⚑' : ''}</span><span>${der}</span></div>`;
   }).join('');
 }
@@ -3116,7 +3122,7 @@ function compTablaHtml(){
   const th = tr.map(x => `<th>${eje(tr, x.b)}</th>`).join('');
   const rows = L.map((e, i) => {
     const seg = compSegs(e, tr, T).map(v => `<td>${v == null || e.dq ? '' : (T ? mfmt(v) : fmt(v))}</td>`).join('');
-    const res = e.dq ? 'DESCALIF.' : e.fin ? (T ? mfmt(e.of) : (e.dnf ? 'no terminó' : fmt(e.of))) : '–';
+    const res = e.dq ? 'DESCALIF.' : e.fin ? (T ? mfmt(e.of) : (e.dnf ? 'no terminó' : fmt(e.of))) : e.fuera ? 'se fue' : '–';
     return `<tr class="${e.id === COMP.id ? 'yo' : ''}${e.dq ? ' off' : ''}"><td>${e.dq ? '✖' : i + 1}</td><td>${escH(e.n)}${e.sa != null ? `<br><small>⚑ ${saTxt(e)}</small>` : ''}${e.dq ? `<br><small>${escH(e.dqm || 'descalificado')}</small>` : ''}</td><td><b>${res}</b></td><td>${pace(e)}</td>${seg}</tr>`;
   }).join('');
   return `<div class="lbl" style="margin-top:12px">Resultados completos</div><div class="tw"><table class="rs"><thead><tr><th>Pos.</th><th>Nombre</th><th>${T ? 'Metros' : 'Tiempo'}</th><th>/500 m</th>${th}</tr></thead><tbody>${rows}</tbody></table></div>`;
@@ -3126,7 +3132,7 @@ function compCsv(){
   let c = `Competencia IndoorIRT;${tituloDe({ modo:s.modo, dist:s.dist, split:s.split })}\nSala;${COMP.sala}\nFecha;${new Date().toLocaleString('es-AR')}\n\n`;
   c += `Posición;Nombre;Estado;${T ? 'Metros' : 'Tiempo'};${T ? 'Metros (num)' : 'Tiempo (s)'};Ritmo /500 m;Salida tardía (s);Desde la señal (s);Salida anticipada (s)` + tr.map(x => ';' + eje(tr, x.b) + (T ? '' : ' (tiempo)')).join('') + '\n';
   L.forEach((e, i) => {
-    const est = e.dq ? 'Descalificado' + (e.dqm ? ' (' + e.dqm + ')' : '') : e.fin ? (e.dnf ? 'No terminó' : 'Terminó') : 'Sin terminar';
+    const est = e.dq ? 'Descalificado' + (e.dqm ? ' (' + e.dqm + ')' : '') : e.fin ? (e.dnf ? 'No terminó' : 'Terminó') : e.fuera ? 'Se fue sin terminar' : 'Sin terminar';
     const val = e.fin && !e.dq ? (T ? mfmt(e.of) : fmt(e.of)) : '', num = e.fin && !e.dq ? f(e.of) : '';
     const pr = e.fin && !e.dnf && !e.dq && e.of ? (T ? fmt(s.dist / e.of * 500) : fmt(e.of / s.dist * 500)) : '';
     c += `${e.dq ? '' : i + 1};${e.n};${est};${val};${num};${pr};${f(e.pen)};${!T && e.fin && !e.dnf && !e.dq && e.of ? f(e.of + (e.pen || 0)) : ''};${f(e.sa)}` + compSegs(e, tr, T).map(v => ';' + (v == null || e.dq ? '' : (T ? f(v) : fmt(v)))).join('') + '\n';
