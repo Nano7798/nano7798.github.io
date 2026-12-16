@@ -686,7 +686,7 @@ nav button.on svg{stroke:var(--cel)}
     <div class="note" id="cNota"></div>
     <div class="row"><button id="cVid">Video con los demás: sí</button></div>
     <div class="note" id="cVidEst"></div>
-    <div class="row"><button class="pri" id="cListo">Estoy listo</button><button class="pri hide" id="cLargar">Largar</button><button class="hide" id="cFinal">Dar por terminada</button></div>
+    <div class="row"><button class="pri" id="cListo">Estoy listo</button><button class="pri hide" id="cLargar">Largar</button><button class="hide" id="cFinal">Dar por terminada</button><button class="hide" id="cFix">Cargar la prueba en el PM5</button></div>
     <div class="note hide" id="cMsg" style="color:#ffb4b4;font-weight:600"></div>
     <div class="row"><button class="pri hide" id="cXls">Planilla de resultados (Excel)</button></div>
     <div class="row"><button class="pri hide" id="cImg">Imagen de resultados (con fotos)</button><button id="cWaRes" class="hide">Resultados por WhatsApp (texto)</button></div>
@@ -812,7 +812,7 @@ nav button.on svg{stroke:var(--cel)}
 
 <script>
 'use strict';
-const APP_V = 99;
+const APP_V = 102;
 const KEY = 'ergoVivo.v2', KEYH = 'ergoVivo.hist';
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -916,7 +916,9 @@ const tituloDe = o => esT(o) ? fmt(o.dist, 0) + ' min' : mfmt(o.dist) + ' m';
 const incompleta = r => esT(r) ? r.tiempo < r.dist - 1.5 : r.distReal < r.dist - 5;
 const resultado = r => esT(r) ? r.distReal : r.tiempo;
 
-function aviso(t){ const m = $('msg'); m.textContent = t; m.style.display = t ? 'block' : 'none'; }
+function aviso(t){ const m = $('msg'); m.textContent = t; m.style.display = t ? 'block' : 'none'; m.dataset.pm = ''; }
+// aviso sobre lo que tiene cargado el PM5: no lo borra conectar el pulsómetro
+function avisoPM(t){ aviso(t); $('msg').dataset.pm = '1'; }
 
 /* ================= historial (memoria de carreras) ================= */
 function loadHist(){ try { return JSON.parse(localStorage.getItem(KEYH)) || []; } catch(e){ return []; } }
@@ -1533,7 +1535,9 @@ function ingestGeneral(t, d, wstate, drag, wtype){
   const P = prof(), tr = TR(), n = tr.length, T = esT(tr), finPM = wstate >= 10 && wstate <= 12;
   if (!R.running && !R.tarde && d > 0 && !finPM) {
     if (d > 30 && R.lastD === 0 && R.lastT === 0) R.tarde = true;           // se conectó con la remada ya empezada
-    else { R.running = true; pedirWakeLock(); camSalida(); }
+    else { R.running = true; pedirWakeLock(); camSalida();
+      // el PM5 quedó en remo libre (cuenta para arriba) aunque la app tenga una prueba: la app la cuenta igual, pero el monitor y el Logbook la guardan como remo libre
+      if ((R.wtype === 0 || R.wtype === 1) && !(typeof IV !== 'undefined' && IV.activo) && !(typeof COMP !== 'undefined' && COMP.sala)) avisoPM(`El PM5 está en remo libre, no en ${tituloDe(P)}: la app cuenta tus ${tituloDe(P)} igual, pero en el monitor queda como remo libre. La próxima vez tocá Programar (arriba) antes de remar.`); }
   }
   if (R.running) {
     const a = T ? t : d, la = T ? R.lastT : R.lastD, o = T ? d : t, lo = T ? R.lastD : R.lastT;   // a: eje · o: valor que se anota
@@ -2308,7 +2312,8 @@ const SVC_ROW = U('0030'), SVC_CTRL = U('0020');
 let dev = null, ctrlCh = null, intentos = 0, manual = false;
 const u16 = (v, o) => v.getUint8(o) | (v.getUint8(o+1) << 8);
 const u24 = (v, o) => v.getUint8(o) | (v.getUint8(o+1) << 8) | (v.getUint8(o+2) << 16);
-function onGeneral(v){ if (v.byteLength >= 10) ingestGeneral(u24(v,0)/100, u24(v,3)/10, v.getUint8(8), v.byteLength > 18 ? v.getUint8(18) : null, v.getUint8(6)); }
+const PMW = { dur:0, tipo:0 };   // entrenamiento cargado en el PM5: duración (m o centésimas de s) y tipo (0x80 distancia, 0 tiempo)
+function onGeneral(v){ if (v.byteLength >= 18) { PMW.dur = u24(v, 14); PMW.tipo = v.getUint8(17); } if (v.byteLength >= 10) ingestGeneral(u24(v,0)/100, u24(v,3)/10, v.getUint8(8), v.byteLength > 18 ? v.getUint8(18) : null, v.getUint8(6)); }
 function onAdd1(v){ if (v.byteLength >= 11) ingestAdd1(u16(v,7)/100, u16(v,9)/100, v.getUint8(5), v.getUint8(6)); }
 function onAdd2(v){ if (v.byteLength >= 6) ingestAdd2(u16(v,4), v.byteLength >= 8 ? u16(v,6) : null); }
 function onStroke(v){ if (v.byteLength >= 20) ingestStroke(v.getUint8(6)/100, v.getUint8(7)/100, u16(v,8)/100, u16(v,12)/10, u16(v,18), u16(v,14)/10, u16(v,10)/100); }
@@ -2382,7 +2387,11 @@ async function programarPM5(explicito){
   explicito = explicito === true;
   if (!dev || !dev.gatt.connected) return;
   if (R.running) { pmEst('No se puede programar con la remada en curso.'); return; }
-  const oc = pm5Ocupado(explicito); if (oc) { pmEst(`No se tocó el PM5: ${oc}.`); return; }
+  const oc = pm5Ocupado(explicito);
+  if (oc) { pmEst(`No se tocó el PM5: ${oc}.`);
+    // al conectar no se pisa lo que tiene el monitor, pero se avisa bien visible cómo cargar la prueba de la app
+    if (!explicito && TAB !== 'iv' && !(typeof IV !== 'undefined' && IV.activo)) avisoPM(`No cargué ${tituloDe(prof())} en el PM5 porque ${oc.replace(/\s*\(.*\)$/, '')}. Si vas a remar ${tituloDe(prof())}, tocá Programar (arriba, al lado de Desconectar) antes de empezar.`);
+    return; }
   if (!ctrlCh) { pmEst('Este PM5 no aceptó control remoto: programá el entrenamiento a mano.'); return; }
   const P = prof(), T = esT(P);
   let sp = P.split;
@@ -2520,7 +2529,7 @@ async function hrAbrir(){
 }
 async function hrConectar(todos){
   if (!navigator.bluetooth) { aviso('Este navegador no tiene Bluetooth. Abrí la app desde Chrome.'); return; }
-  aviso('');
+  if ($('msg').dataset.pm !== '1') aviso('');
   try {
     HRX.dev = await navigator.bluetooth.requestDevice(todos
       ? { acceptAllDevices:true, optionalServices:['heart_rate'] }
@@ -2848,7 +2857,7 @@ function arbRender(){
   const s = COMP.data, L = s ? compLista() : [], n = srvNow(), term = compTerminada(s), pre = !!(s && s.tp && n < s.tp), prog = !!(s && s.t1);
   const on_ = L.filter(arbEnLinea).length, listos = L.filter(e => e.listo).length;
   $('arbEst').innerHTML = (L.length ? `${on_} de ${L.length} en línea · ${listos} listos` : 'Esperando a los remeros: mandales la invitación por WhatsApp.') +
-    L.map(e => `<div style="margin-top:4px">${escH(e.n)}: ${arbEnLinea(e) ? 'en línea' : '<b>sin señal</b>'} · PM5 ${e.pm ? '✓' : '✗'} · ${e.listo ? 'LISTO' : 'no listo'}${e.sa != null ? ' · <b>⚑ ' + saTxt(e) + '</b>' : ''}${e.dq ? ' · <b>DESCALIFICADO</b>' : ''} <button data-dq="${e.id}" style="padding:2px 8px;font-size:13px;margin-left:6px">${e.dq ? 'Quitar descalificación' : 'Descalificar'}</button></div>`).join('');
+    L.map(e => `<div style="margin-top:4px">${escH(e.n)}: ${arbEnLinea(e) ? 'en línea' : '<b>sin señal</b>'} · ${e.listo ? 'LISTO' : 'no listo'} · ${escH(ckTxt(e, s))}${e.ck ? ' · pulso ' + (e.ck.hr ? '✓' : '✗') : ''}${e.sa != null ? ' · <b>⚑ ' + saTxt(e) + '</b>' : ''}${e.am ? ' · 🟨 ' + e.am + ' salida' + (e.am > 1 ? 's' : '') + ' en falso' : ''}${e.dq ? ' · <b>DESCALIFICADO</b>' : ''} <button data-dq="${e.id}" style="padding:2px 8px;font-size:13px;margin-left:6px">${e.dq ? 'Quitar descalificación' : 'Descalificar'}</button></div>`).join('');
   $('arbHab').classList.toggle('hide', prog || COMP.cerrada); $('arbMinW').classList.toggle('hide', prog || COMP.cerrada); $('arbHab').disabled = !L.length;
   $('arbCancel').classList.toggle('hide', !pre);
   $('arbRec').textContent = ARB.rec ? '● Grabando el video de la prueba (las cámaras de los remeros, en una sola imagen).' : ARB.blob ? `Video listo (${(ARB.blob.size / 1048576).toFixed(1)} MB).` : '';
@@ -2860,6 +2869,8 @@ $('arbHab').onclick = async () => {
   const sinPm = conectados.filter(e => !e.pm);
   if (conectados.length < L.length && !confirm(`Hay ${L.length - conectados.length} remero(s) sin señal. ¿Habilitar igual la prueba?`)) return;
   if (sinPm.length && !(COMP.data && COMP.data.prueba) && !confirm(`${sinPm.map(e => e.n).join(', ')} no tiene el PM5 conectado y no va a contar en la carrera. ¿Habilitar igual?`)) return;
+  const malPr = conectados.filter(e => e.pm && ckEstado(e, COMP.data).c === 'r');
+  if (malPr.length && !confirm(`Todavía no están en verde:\n${malPr.map(e => '• ' + e.n + ': ' + ckEstado(e, COMP.data).f.join(', ')).join('\n')}\n\n¿Habilitar igual?`)) return;
   beep(1, 1);
   try {
     await compSync(); const min = +$('arbMin').value, t1 = Math.round(srvNow() + min * 60000), t2 = t1 + 3000, t0 = t2 + 1500 + Math.round(Math.random() * 1500);
@@ -2960,15 +2971,97 @@ function compMarca(seg){
   if (COMP.sa != null) return; const s = COMP.data; if (!s || !s.t0) return;
   COMP.sa = seg != null ? Math.max(0.1, Math.round(seg * 10) / 10) : Math.max(0.1, Math.round((s.t0 - srvNow()) / 100) / 10);
   try { navigator.vibrate && navigator.vibrate([200, 100, 200]); } catch(e){} beep(180, 400);
-  compMsg(`Te moviste ${String(COMP.sa).replace('.', ',')} s antes del GO. Queda anotado para el árbitro: seguí remando.`);
+  if (seg == null && COMP.sala) { compMsg(`Saliste ${String(COMP.sa).replace('.', ',')} s antes del GO: salida en falso. Dejá de remar: se vuelve a largar.`); compRelargar(); return; }
+  // detectada recién al terminar (la carrera ya se corrió): solo queda anotada para el árbitro
+  compMsg(`Te moviste ${String(COMP.sa).replace('.', ',')} s antes del GO. Queda anotado para el árbitro.`);
   if (COMP.sala) fb('PATCH', `${COMP.sala}/rem/${COMP.id}`, { sa:COMP.sa }).catch(() => {});
   compRender(); schedule();
+}
+// ---- salida en falso: como en las regatas (CARI), se frena a todos y se vuelve a largar ----
+// 1.ª salida en falso del mismo remero: tarjeta amarilla · 2.ª: descalificado. Lo dispara el teléfono del que salió antes.
+async function compRelargar(){
+  const s = COMP.data; if (!s || s.estado === 'relargada' || !s.t0) return;
+  const yo = (s.rem || {})[COMP.id] || {}, am = (yo.am || 0) + 1, pa = { am, sa:null, rdy:null };
+  if (am >= 2) Object.assign(pa, { dq:true, dqm:'2 salidas en falso' });
+  try {
+    await fb('PATCH', `${COMP.sala}/rem/${COMP.id}`, pa);
+    await fb('PATCH', COMP.sala, { estado:'relargada', rl:(s.rl || 0) + 1, fs:{ n:CFG.activo, am }, t1:null, t2:null, t0:null });
+  } catch(e){ compMsg(errFb(e)); }
+  compTick();
+}
+// cada remero, al ver la relargada: frena, deja el PM5 en cero y avisa que está listo para la nueva largada
+function compRecall(s){
+  if (COMP.rlVisto !== s.rl) {
+    COMP.rlVisto = s.rl; COMP.go = false; COMP.tStart = null; COMP.finData = null; COMP.sa = null; COMP.fase = ''; COMP.avK = null; COMP.rlAck = null;
+    try { navigator.vibrate && navigator.vibrate([400, 150, 400]); } catch(e){} beep(220, 700);
+    if (!COMP.mirar && !COMP.esArb) { tab('vivo'); landVis(); }
+  }
+  if (COMP.mirar || COMP.esArb || COMP.rlBusy) return;
+  const yo = (s.rem || {})[COMP.id]; if (!yo || !yo.listo || yo.dq) return;
+  if (R.running || R.finished || R.tarde || R.d > 0.5) {   // el PM5 arrancó: se termina ese entrenamiento y se vuelve a cargar la prueba
+    COMP.rlBusy = true; COMP.rlAck = null;
+    (async () => { try { R.running = false; R.tarde = true; await liberarPM5(); await new Promise(r => setTimeout(r, 1500)); resetRun(); if (pmOn() && CFG.autoProg) await programarPM5(true); } catch(e){} COMP.rlBusy = false; })();
+    return;
+  }
+  if (COMP.rlAck !== s.rl) { COMP.rlAck = s.rl; fb('PATCH', `${COMP.sala}/rem/${COMP.id}`, { rdy:s.rl, sa:null }).catch(() => { COMP.rlAck = null; }); }
+}
+// quien dirige (el árbitro, o el que armó la sala si no hay árbitro) larga de nuevo cuando todos están quietos y en cero
+function compRelanzar(s, n){
+  if (COMP.relLanz === s.rl) return;
+  const L = compLista().filter(e => e.listo && !e.dq && arbEnLinea(e)), ok = L.every(e => e.rdy === s.rl && !e.mv);
+  if (!ok) { COMP.quietoK = null; return; }
+  if (!COMP.quietoK) COMP.quietoK = n;
+  if (n - COMP.quietoK < 3000) return;
+  COMP.relLanz = s.rl; COMP.quietoK = null;
+  const t1 = Math.round(n + 7000), t2 = t1 + 3000, t0 = t2 + 1500 + Math.round(Math.random() * 1500);
+  fb('PATCH', COMP.sala, { estado:'cuenta', t1, t2, t0, tp:s.tp ? t1 - 10000 : null, fs:null }).catch(e => { COMP.relLanz = null; compMsg(errFb(e)); });
 }
 const saTxt = e => e.sa != null ? `salió ${String(e.sa).replace('.', ',')} s antes del GO` : '';
 function compMov(d, ld){   // lo llama ingestGeneral con cada dato del PM5
   if (d > ld + 0.3) COMP.lastMove = Date.now();
   const s = COMP.data; if (!COMP.sala || COMP.mirar || COMP.sa != null || !s || !s.t1) return;
   const n = srvNow(); if (n >= s.t1 && n < s.t0 - tolMs() && d > ld + 0.3) compMarca();
+}
+// ---- semáforo antes de largar: cada remero informa cómo está su equipo ----
+function pmPrueba(){   // qué tiene cargado el PM5, en palabras
+  const wt = R.wtype;
+  if (wt === 0 || wt === 1) return 'remo libre';
+  if (PMW.dur > 0 && PMW.tipo === 0x80) return mfmt(PMW.dur) + ' m';
+  if (PMW.dur > 0 && PMW.tipo === 0) return fmt(PMW.dur / 100);
+  if (WT_SERIES.includes(wt)) return 'series';
+  return '';
+}
+function compPrOk(s){   // 1: el PM5 tiene la prueba de la sala · 0: tiene otra · null: no se puede saber
+  if (!pmOn() || !s) return 0;
+  const T = s.modo === 'tiempo', wt = R.wtype;
+  if (wt === 0 || wt === 1 || WT_SERIES.includes(wt)) return 0;
+  if (PMW.dur > 0 && (PMW.tipo === 0x80 || PMW.tipo === 0)) return (T ? PMW.tipo === 0 && Math.round(PMW.dur / 100) === s.dist : PMW.tipo === 0x80 && PMW.dur === s.dist) ? 1 : 0;
+  if (wt === 2 || wt === 3) return T ? 0 : null;
+  if (wt === 4 || wt === 5) return T ? null : 0;
+  return null;
+}
+function compChk(s){
+  const hr = (typeof hrExtVivo === 'function' && hrExtVivo()) || R.hr > 0;
+  return { pm:pmOn(), pr:compPrOk(s), pq:pmPrueba(), cero:!R.running && !R.finished && R.d < 0.5 && (R.wstate == null || R.wstate === 0), cam:!!CAM.stream, hr:!!hr };
+}
+function ckEstado(e, s){   // {c:'v'|'a'|'r', f:[problemas]}
+  const k = e.ck, f = [];
+  if (s && s.prueba) return { c:'v', f };
+  if (!e.pm || (k && !k.pm)) return { c:'r', f:['sin PM5'] };
+  if (!k) return { c:'a', f:['app sin actualizar'] };
+  const want = tituloDe({ modo:s.modo, dist:s.dist, split:s.split });
+  if (k.pr === 0) f.push(`PM5 en ${k.pq || 'otra prueba'}, no en ${want}`);
+  if (!k.cero) f.push('PM5 no está en cero');
+  const rojo = f.length > 0;
+  if (k.pr == null) f.push('no se pudo leer la prueba del PM5');
+  if (s.arb && !k.cam) f.push('sin cámara');
+  return { c:rojo ? 'r' : f.length ? 'a' : 'v', f };
+}
+const CK_IC = { v:'🟢', a:'🟡', r:'🔴' };
+function ckTxt(e, s){ const q = ckEstado(e, s); return CK_IC[q.c] + (q.f.length ? ' ' + q.f.join(' · ') : ''); }
+function ckFrena(){   // listos con algo en rojo: se pregunta antes de largar
+  const s = COMP.data, R_ = compLista().filter(e => e.listo && !e.dq && ckEstado(e, s).c === 'r');
+  return !R_.length || confirm(`Todavía no están en verde:\n${R_.map(e => '• ' + e.n + ': ' + ckEstado(e, s).f.join(', ')).join('\n')}\n\n¿Largar igual?`);
 }
 async function compTick(){
   if (!COMP.sala || COMP.busy || COMP.cerrada) return; COMP.busy = true;
@@ -2981,6 +3074,7 @@ async function compTick(){
     }
     COMP.data = s; COMP.err = 0;
     const n = srvNow();
+    if (s.estado === 'relargada') { compRecall(s); if (s.arb ? COMP.esArb : COMP.host) compRelanzar(s, n); }
     if (s.t0 && n >= s.t0) COMP.go = true;
     if (COMP.esArb) arbControl(s, n);
     const yo0 = s.rem && s.rem[COMP.id];
@@ -2993,6 +3087,7 @@ async function compTick(){
     COMP.dq = !!(yo && yo.dq);   // la descalificación la decide el árbitro
     if (!COMP.mirar && yo) {
       const pa = { pm:pmOn(), mv:mvAhora(), ts:{ '.sv':'timestamp' } };
+      if (!s.t1 || s.estado === 'relargada') pa.ck = compChk(s);
       if (COMP.go && (R.running || R.finished)) Object.assign(pa, { d:Math.round(R.d), t:Math.round(R.t * 10) / 10, p:R.pace ? Math.round(R.pace * 10) / 10 : null, spm:R.spm || null, hr:R.hr || null });
       if (COMP.finData && !yo.fin) Object.assign(pa, COMP.finData);
       if (COMP.sa != null && yo.sa == null) pa.sa = COMP.sa;
@@ -3021,7 +3116,17 @@ function beep(f, ms){
     o.frequency.value = f; g.gain.value = .3; o.connect(g); g.connect(A.destination); o.start(); o.stop(A.currentTime + ms / 1000); } catch(e){}
 }
 function compCuenta(){
-  const s = COMP.data, el = $('cuenta'), av = $('arbAviso'); if (!s || !s.t0) { el.classList.add('hide'); av.classList.add('hide'); return; }
+  const s = COMP.data, el = $('cuenta'), av = $('arbAviso');
+  if (s && s.estado === 'relargada' && !COMP.cerrada) {   // salida en falso: todos quietos hasta la nueva largada
+    av.classList.add('hide');
+    const fs = s.fs || {}, L = compLista().filter(e => e.listo && !e.dq), falta = L.filter(e => e.mv || e.rdy !== s.rl);
+    const quien = fs.n ? `${fs.n}: ${fs.am >= 2 ? 'DESCALIFICADO (2.ª salida en falso)' : 'TARJETA AMARILLA'}` : '';
+    const sub = falta.length ? `DEJEN DE REMAR · esperando a: ${falta.map(e => e.n + (e.mv ? ' (se mueve)' : '')).join(', ')}` : 'TODOS QUIETOS · se vuelve a largar en unos segundos';
+    el.classList.remove('hide'); el.style.background = '#b3261e'; el.style.fontSize = '12vmin';
+    el.innerHTML = `<div style="text-align:center;line-height:1.05">SALIDA EN FALSO<div style="font-size:6vmin;font-weight:800;margin-top:2vmin;padding:0 6vmin;line-height:1.2">${escH(quien)}<br>${escH(sub)}</div></div>`;
+    return;
+  }
+  if (!s || !s.t0) { el.classList.add('hide'); av.classList.add('hide'); return; }
   const n = srvNow(), t1 = s.t1 || s.t0 - 5000, t2 = s.t2 || s.t0 - 2000;
   if (n < t1) {   // aviso con la hora de largada hasta «Sit ready» (sin la cuenta de 10 s, que confundía): aviso con la hora de largada antes de la cuenta regresiva
     const r = Math.max(0, (t1 - n) / 1000);
@@ -3100,7 +3205,7 @@ function compListaHtml(){   // resultados finales / sala de espera
   const fin = L.filter(e => e.fin && !e.dnf && !e.dq);
   return L.map((e, i) => {
     const yo = e.id === COMP.id; let der = '';
-    if (!COMP.go) der = e.listo ? '✓ listo' + (e.pm ? '' : ' · sin PM5') : 'esperando';
+    if (!COMP.go) der = (e.listo ? 'listo ' : 'esperando ') + (s.t1 ? '' : `<small style="font-weight:600">${escH(ckTxt(e, s))}</small>`);
     else if (e.dq) der = 'DESCALIFICADO';
     else if (e.fin) { const v = T ? mfmt(e.of) + ' m' : (e.dnf ? 'no terminó' : fmt(e.of)); const dif = !T && !e.dnf && fin.length && e !== fin[0] ? ' <small>+' + (e.of - fin[0].of).toFixed(1).replace('.', ',') + '</small>' : ''; der = v + dif; }
     else der = e.fuera ? 'se fue sin terminar' : (e.d || 0) + ' m';
@@ -3130,12 +3235,12 @@ function compTablaHtml(){
 function compCsv(){
   const s = COMP.data, T = s.modo === 'tiempo', tr = compTramos(), L = compLista().filter(part), f = v => v == null ? '' : String(Math.round(v * 10) / 10).replace('.', ',');
   let c = `Competencia IndoorIRT;${tituloDe({ modo:s.modo, dist:s.dist, split:s.split })}\nSala;${COMP.sala}\nFecha;${new Date().toLocaleString('es-AR')}\n\n`;
-  c += `Posición;Nombre;Estado;${T ? 'Metros' : 'Tiempo'};${T ? 'Metros (num)' : 'Tiempo (s)'};Ritmo /500 m;Salida tardía (s);Desde la señal (s);Salida anticipada (s)` + tr.map(x => ';' + eje(tr, x.b) + (T ? '' : ' (tiempo)')).join('') + '\n';
+  c += `Posición;Nombre;Estado;${T ? 'Metros' : 'Tiempo'};${T ? 'Metros (num)' : 'Tiempo (s)'};Ritmo /500 m;Salida tardía (s);Desde la señal (s);Salida anticipada (s);Salidas en falso` + tr.map(x => ';' + eje(tr, x.b) + (T ? '' : ' (tiempo)')).join('') + '\n';
   L.forEach((e, i) => {
     const est = e.dq ? 'Descalificado' + (e.dqm ? ' (' + e.dqm + ')' : '') : e.fin ? (e.dnf ? 'No terminó' : 'Terminó') : e.fuera ? 'Se fue sin terminar' : 'Sin terminar';
     const val = e.fin && !e.dq ? (T ? mfmt(e.of) : fmt(e.of)) : '', num = e.fin && !e.dq ? f(e.of) : '';
     const pr = e.fin && !e.dnf && !e.dq && e.of ? (T ? fmt(s.dist / e.of * 500) : fmt(e.of / s.dist * 500)) : '';
-    c += `${e.dq ? '' : i + 1};${e.n};${est};${val};${num};${pr};${f(e.pen)};${!T && e.fin && !e.dnf && !e.dq && e.of ? f(e.of + (e.pen || 0)) : ''};${f(e.sa)}` + compSegs(e, tr, T).map(v => ';' + (v == null || e.dq ? '' : (T ? f(v) : fmt(v)))).join('') + '\n';
+    c += `${e.dq ? '' : i + 1};${e.n};${est};${val};${num};${pr};${f(e.pen)};${!T && e.fin && !e.dnf && !e.dq && e.of ? f(e.of + (e.pen || 0)) : ''};${f(e.sa)};${e.am || ''}` + compSegs(e, tr, T).map(v => ';' + (v == null || e.dq ? '' : (T ? f(v) : fmt(v)))).join('') + '\n';
   });
   return c;
 }
@@ -3169,6 +3274,9 @@ function compRender(){
   if (s && s.prueba) { $('cCfg').textContent += ' · PRUEBA DE CÁMARAS (sin PM5, sin resultados)'; if (!COMP.esArb && !COMP.go) $('cNota').textContent = 'Sala de prueba: tocá «Estoy listo» aunque no tengas el PM5 conectado. Se prende tu cámara y el árbitro te ve.'; }
   $('cVid').parentNode.classList.toggle('hide', COMP.esArb); $('cCfg').textContent += COMP.esArb ? ' · árbitro' : '';
   arbRender();
+  const miCk = s && !COMP.mirar && !COMP.esArb && yo && !s.t1 && !s.prueba ? ckEstado({ ...yo, pm:pmOn(), ck:compChk(s) }, s) : null;
+  $('cFix').classList.toggle('hide', !(miCk && pmOn() && compPrOk(s) === 0));
+  if (miCk) $('cNota').textContent = (miCk.c === 'v' ? '🟢 Tu equipo está en verde. ' : CK_IC[miCk.c] + ' ' + miCk.f.join(' · ') + '. ') + $('cNota').textContent;
   $('cSalir').textContent = COMP.salirArm ? 'Tocá de nuevo: se cierra la sala para todos' : 'Salir de la sala';
 }
 function compVivoRender(){
@@ -3288,12 +3396,19 @@ $('cLargar').onclick = async () => {
   if (!L.length) { compMsg('Nadie está listo todavía.'); return; }
   const mueve = L.find(e => e.mv && e.ts && srvNow() - e.ts < 5000);
   if (mueve) { compMsg(`${mueve.n} se está moviendo. Todos tienen que estar quietos para largar.`); return; }
+  if (!ckFrena()) return;
   beep(1, 1);
   try {
     await compSync(); const t1 = Math.round(srvNow() + 6000), t2 = t1 + 3000, t0 = t2 + 1500 + Math.round(Math.random() * 1500);   // ATTENTION dura entre 1,5 y 3 s para que nadie adivine
     await fb('PATCH', COMP.sala, { estado:'cuenta', t1, t2, t0 });
   } catch(e){ compMsg(errFb(e)); }
   compTick();
+};
+$('cFix').onclick = async () => {   // vuelve a cargar en el PM5 la prueba de la sala
+  const s = COMP.data; if (!s) return;
+  if (R.running || R.d > 0.5) { await liberarPM5(); await new Promise(r => setTimeout(r, 1200)); resetRun(); }
+  const P = prof(); P.modo = s.modo; P.dist = s.dist; P.split = Math.min(s.split || 500, s.dist); normaliza(P); save(); cambioDistancia();
+  await programarPM5(true); compTick();
 };
 $('cFinal').onclick = async () => { try { await fb('PATCH', COMP.sala, { estado:'fin' }); } catch(e){ compMsg(errFb(e)); } compTick(); };
 $('cWa').onclick = () => {
