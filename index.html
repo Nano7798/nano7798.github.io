@@ -254,6 +254,14 @@ table.rs{border-collapse:collapse;font-size:13px;white-space:nowrap;width:100%}
 .rs td:nth-child(2),.rs th:nth-child(2){text-align:left}
 .rs tr.yo td{background:#e6f0f9}.rs tr.off td{color:#b23a3a}
 .cod{font-size:44px;font-weight:800;letter-spacing:.18em;text-align:center;color:var(--navy);padding:4px 0}
+#verPan{position:fixed;inset:0;z-index:70;background:var(--paper);color:var(--ink);padding:3vh 4vw;overflow:auto;display:flex;flex-direction:column}
+#verPan.hide{display:none}
+#verPan .vpHd{display:flex;justify-content:space-between;align-items:baseline;font-size:clamp(14px,2.6vh,26px);color:var(--muted)}#verPan .vpHd b{color:var(--cel)}
+#vpTit{font-size:clamp(22px,5vh,54px);font-weight:800;margin-top:1vh}
+#vpReloj{font-size:clamp(40px,11vh,130px);font-weight:800;line-height:1;margin:1vh 0 2vh;font-variant-numeric:tabular-nums}
+#verPan .boats{gap:1vh}#verPan .lane{height:clamp(34px,7vh,80px)}
+#verPan .lane .nm{width:24vw;font-size:clamp(14px,3.2vh,34px)}#verPan .lane .dd{width:20vw;font-size:clamp(14px,3.2vh,34px)}#verPan .lane .bote{width:clamp(46px,8vh,90px)}
+#verPan .rk .r{font-size:clamp(15px,3vh,32px)}#verPan .gap{display:none}#vpNota{font-size:clamp(14px,2.4vh,24px)}
 #cuenta{position:fixed;inset:0;z-index:80;background:rgba(11,37,69,.92);color:#fff;display:flex;align-items:center;justify-content:center;font-size:42vmin;font-weight:800;pointer-events:none}
 .lcomp{height:100%;display:flex;gap:1cqw}
 .lcomp .rk{flex:1;margin:0;justify-content:center;min-width:0}
@@ -457,6 +465,7 @@ nav button.on svg{stroke:var(--cel)}
 <main>
 <div class="msg" id="msg"></div>
 <div id="cuenta" class="hide"></div>
+<div id="verPan" class="hide"><div class="vpHd"><b>IndoorIRT · en vivo</b><span id="vpSala"></span></div><div id="vpTit"></div><div id="vpReloj"></div><div class="rk" id="vpRank"></div><div class="note" id="vpNota"></div></div>
 
 <section id="vInicio">
   <div class="hTit"><span>¿Qué remamos hoy?</span><div class="avatar" id="hAv" title="Ajustes"></div></div>
@@ -672,7 +681,7 @@ nav button.on svg{stroke:var(--cel)}
     <div class="lbl">Sala</div>
     <div class="cod" id="cCode"></div>
     <div class="note" id="cCfg" style="text-align:center"></div>
-    <div class="row"><button class="pri" id="cWa">Invitar por WhatsApp</button><button id="cCopia">Copiar link</button></div>
+    <div class="row"><button class="pri" id="cWa">Invitar por WhatsApp</button><button id="cCopia">Copiar link</button><button id="cVer">Transmitir carrera</button></div>
     <div id="arbPanel" class="hide">
       <div class="lbl" style="margin-top:10px">Árbitro · cámaras en vivo</div>
       <div id="arbGrid"></div>
@@ -812,7 +821,7 @@ nav button.on svg{stroke:var(--cel)}
 
 <script>
 'use strict';
-const APP_V = 102;
+const APP_V = 104;
 const KEY = 'ergoVivo.v2', KEYH = 'ergoVivo.hist';
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -909,7 +918,7 @@ const res = (tr, v) => v == null || !isFinite(v) ? '–' : esT(tr) ? mfmt(v) + '
 function difRes(tr, real, plan){
   const d = real - plan;
   if (esT(tr)) return (d >= 0.5 ? '+' : d <= -0.5 ? '−' : '±') + mfmt(Math.abs(d)) + ' m';
-  return fmtDif(d) + ' s';
+  return fmtDif(-d) + ' s';   // como en una regata: + adelante del objetivo, − atrás
 }
 const bien = (tr, real, plan) => esT(tr) ? real >= plan : real <= plan;
 const tituloDe = o => esT(o) ? fmt(o.dist, 0) + ' min' : mfmt(o.dist) + ' m';
@@ -1467,6 +1476,8 @@ function ingestAdd1(pace, avg, spm, hr){
 }
 function ingestAdd2(w, cal){ R.wAvg = w || null; if (cal != null) R.cal = cal; R.w = R.sw || R.wAvg; }
 function ingestStroke(dl, dt, rec, peakLb, count, avgLb, sdPm){
+  BTD.pal = (BTD.pal || 0) + 1;   // 5 paladas sin curva de fuerza: se vuelve a pedir al PM5 (una vez por conexión)
+  if (BTD.pal >= 5 && !BTD.reint && BTD.svc && !BTD.n['003d']) { BTD.reint = true; (async () => { try { const ch = await BTD.svc.getCharacteristic(U('003d')); await ch.stopNotifications().catch(() => {}); await ch.startNotifications(); } catch(e){} })(); }
   R.dl = dl > 0 ? dl : null; R.ratio = dt > 0 && rec > 0 ? rec / dt : null;
   R.peak = peakLb > 0 ? peakLb * 0.4536 : null; if (count) R.strokes = count;
   const ivOn = typeof IV !== 'undefined' && IV.activo;
@@ -1510,6 +1521,8 @@ function enUnidad(p){
 function finalizar(t, d){
   R.finished = true; R.running = false; R.t = t; R.d = d; R.lastT = t; R.lastD = d;
   terminar(); if (typeof compFin === 'function') compFin(); schedule();
+  // si el PM5 no tenía cargada esta prueba (remo libre u otra distancia) sigue contando: la app lo corta
+  clearTimeout(R.corteK); R.corteK = setTimeout(() => { if (R.finished && typeof R.wstate === 'number' && !WS_LIBRE.includes(R.wstate)) { liberarPM5(); pmEst('La prueba terminó: la app cortó el entrenamiento del PM5.'); } }, 2500);
 }
 const WT_SERIES = [6, 7, 8, 9, 12];   // tipos de entrenamiento del PM5 que son por intervalos
 function ingestGeneral(t, d, wstate, drag, wtype){
@@ -1589,7 +1602,7 @@ function renderVivo(){
     if (T) { const dm = R.d - planCum(Math.min(R.t, target)); ok = dm >= 0;
       el.textContent = (dm >= 0.5 ? '+' : dm <= -0.5 ? '−' : '±') + Math.round(Math.abs(dm)); $('deltaTxt').textContent = ok ? 'metros adelante' : 'metros atrás'; }
     else { const dl = R.t - planCum(Math.min(R.d, target)); ok = dl <= 0;
-      el.textContent = fmtDif(dl); $('deltaTxt').textContent = ok ? 'segundos adelante' : 'segundos atrás'; }
+      el.textContent = fmtDif(-dl); $('deltaTxt').textContent = ok ? 'segundos adelante' : 'segundos atrás'; }
     el.className = 'delta ' + (ok ? 'ok' : 'bad');
   } else { $('delta').textContent = '–'; $('delta').className = 'delta'; $('deltaTxt').textContent = 'esperando que empiece'; }
   $('pace').textContent = enUnidad(R.finished ? R.t / Math.max(1, R.d) * 500 : R.pace);
@@ -1622,7 +1635,7 @@ function renderVivo(){
     if (P.sinObj) dif = null;
     const pd = !P.sinObj && k < R.cross.length ? ` <span style="font-size:12px;color:${bien(tr, R.cross[k], cumP) ? 'var(--ok)' : 'var(--bad)'}">${difRes(tr, R.cross[k], cumP).replace(/ [sm]$/, '')}</span>` : '';
     h += `<tr><td>${eje(tr, x.b)}</td><td>${P.sinObj ? '–' : fmt(P.plan[k])}</td><td class="${cls}">${fmt(real)}</td>
-      <td class="${dif==null||Math.abs(dif)<0.05?'':(dif<0?'ok':'bad')}">${fmtDif(dif)}</td>
+      <td class="${dif==null||Math.abs(dif)<0.05?'':(dif<0?'ok':'bad')}">${dif==null?'–':fmtDif(-dif)}</td>
       <td class="pp">${pasa}${pd}</td><td style="color:var(--muted)">${P.ant[k] ? fmt(P.ant[k]) : '–'}</td></tr>`;
   });
   $('tbVivo').innerHTML = h;
@@ -1660,8 +1673,23 @@ let landOff = false, landS = Math.min(CFG.landS || 0, NLAND - 1), girado = false
 })();
 const esLand = () => window.matchMedia('(orientation:landscape)').matches && window.innerHeight < 620;
 // En competencia, si el celular no gira, la pantalla de botes se muestra horizontal igual (girada por la app)
-let forzUser = false;
-const forz = () => { try { return !esLand() && (forzUser || compForzar()); } catch(e){ return false; } };
+let forzUser = false, forzSen = false;
+const forz = () => { try { return !esLand() && (forzUser || forzSen || compForzar()); } catch(e){ return false; } };
+// Con el teléfono de costado en el soporte y la rotación bloqueada, Chrome no gira: el sensor lo detecta y la app gira la imagen
+// hacia el lado que corresponde. Si el sistema ya giró la pantalla (esLand) no hace nada.
+const SEN = { gx:0, gy:0, lado:0, desde:0 };
+window.addEventListener('devicemotion', e => {
+  const a = e.accelerationIncludingGravity; if (!a || a.x == null) return;
+  SEN.gx = SEN.gx * .9 + a.x * .1; SEN.gy = SEN.gy * .9 + a.y * .1;
+  const ios = /iPad|iPhone|iPod/.test(navigator.userAgent), gx = ios ? -SEN.gx : SEN.gx, gy = ios ? -SEN.gy : SEN.gy;
+  const lado = Math.abs(gx) > 6.5 && Math.abs(gy) < 4 ? Math.sign(gx) : gy > 6.5 ? 0 : SEN.lado;   // 1: de costado (arriba a la izquierda) · -1: al revés · 0: vertical
+  if (lado !== SEN.lado) { SEN.lado = lado; SEN.desde = Date.now(); return; }
+  if (SEN.ok === lado || Date.now() - SEN.desde < 800) return;   // tiene que quedar así un momento
+  SEN.ok = lado;
+  if (lado) { forzSen = true; landOff = false; document.body.classList.toggle('inv', lado < 0); }
+  else forzSen = false;
+  landVis(); schedule();
+});
 function landVis(){
   const fz = forz(), on = (esLand() || fz) && !landOff && (!$('vVivo').classList.contains('hide') || (IV.estado != null && !$('vIv').classList.contains('hide')));
   document.body.classList.toggle('forzado', fz && on);
@@ -1761,35 +1789,42 @@ function dibujaChart(box = $('chart'), H = 240, fs = 11){
   const m = { l:Math.round(fs * 4.6), r:24, t:fs + 4, b:Math.round(fs * 2.5) }, iw = W - m.l - m.r, ih = H - m.t - m.b;
   const reales = R.cross.map((c, k) => ritmoTramo(R.cross, k, tr)).filter(v => v);
   const parcial = R.running && R.cross.length < n ? parcialActual(tr, R.cross.length) : null;
-  // La escala sigue a lo que se está remando; el plan y el anterior entran solo si quedan cerca
-  const sp = R.samples.filter(q => q.p && q.d > 15).map(q => q.p).sort((a, b) => a - b);
+  // Eje horizontal: mientras se rema, llega un poco más allá de lo hecho (crece con la remada); al terminar, la prueba entera
+  const pos = T ? R.t : R.d, xmax = R.running && pos > 0 ? Math.min(target, Math.max(pos * 1.12, tr[0].b, target * .08)) : target;
+  // Ritmo promediado cada 10 s (palada por palada es un serrucho ilegible)
+  const prom = []; let bk = null;
+  R.samples.forEach(q => { if (!q.p || q.d <= 15) return; const b = Math.floor(q.t / 10); if (!bk || bk.b !== b) { bk = { b, sp:0, sx:0, n:0 }; prom.push(bk); } bk.sp += q.p; bk.sx += T ? q.t : q.d; bk.n++; });
+  const pts = prom.map(b => ({ x:b.sx / b.n, p:b.sp / b.n }));
+  // Escala vertical: sigue a lo remado; el plan y la anterior entran solo si quedan cerca
+  const sp = pts.map(q => q.p).sort((a, b) => a - b);
   let vals = [...reales, ...(parcial ? [parcial] : [])];
-  if (sp.length > 5) vals.push(sp[Math.floor(sp.length * .05)], sp[Math.floor(sp.length * .95)]);
+  if (sp.length > 2) vals.push(sp[Math.floor(sp.length * .05)], sp[Math.floor(sp.length * .95)]);
   const ref = [...P.plan, ...P.ant.filter(v => v)];
   if (!vals.length) vals = ref.slice();
-  else { const c = vals.reduce((a, b) => a + b, 0) / vals.length; ref.forEach(v => { if (Math.abs(v - c) <= 20) vals.push(v); }); }
-  let lo = Math.min(...vals) - 3, hi = Math.max(...vals) + 3;
-  if (hi - lo < 10) { const c = (hi + lo) / 2; lo = c - 5; hi = c + 5; }
-  const step = [1, 2, 5, 10, 15, 30, 60, 120, 300].find(x => (hi - lo) / x <= 6) || 600;
+  else { const c = vals.reduce((a, b) => a + b, 0) / vals.length; ref.forEach(v => { if (Math.abs(v - c) <= 8) vals.push(v); }); }
+  let lo = Math.min(...vals) - 1.5, hi = Math.max(...vals) + 1.5;
+  if (hi - lo < 6) { const c = (hi + lo) / 2; lo = c - 3; hi = c + 3; }
+  const step = [1, 2, 5, 10, 15, 30, 60, 120, 300].find(x => (hi - lo) / x <= 5) || 600;
   lo = Math.floor(lo / step) * step; hi = Math.ceil(hi / step) * step;
   const dentro = v => v >= lo && v <= hi;
-  const X = v => m.l + Math.min(v, target) / target * iw;
+  const X = v => m.l + Math.min(v, xmax) / xmax * iw;
   const Y = v => m.t + (Math.min(hi, Math.max(lo, v)) - lo) / (hi - lo) * ih;
   let s = `<svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg" font-family="Roboto,system-ui,sans-serif" font-size="${fs}">`;
   for (let v = lo; v <= hi + 1e-6; v += step) {
     s += `<line x1="${m.l}" x2="${W-m.r}" y1="${Y(v)}" y2="${Y(v)}" stroke="#2b2b2b"/>`;
     s += `<text x="${m.l-6}" y="${Y(v)+4}" text-anchor="end" fill="#9aa0a6">${fmt(v,0)}</text>`;
   }
-  const lbl = Math.ceil((n + 1) / 7);
-  [0, ...tr.map(x => x.b)].forEach((d, k) => {
+  let ultX = -1e9;   // marcas del eje sin que se pisen los números
+  [0, ...tr.map(x => x.b)].filter(d => d <= xmax + 1e-6).forEach((d, k) => {
     s += `<line x1="${X(d)}" x2="${X(d)}" y1="${m.t}" y2="${H-m.b}" stroke="#222222"/>`;
-    if ((k % lbl === 0 && n - k >= lbl * 0.7) || k === n) s += `<text x="${X(d)}" y="${H-m.b+fs+5}" text-anchor="${k === n ? 'end' : 'middle'}" fill="#9aa0a6">${eje(tr, d)}</text>`;
+    if (X(d) - ultX >= fs * 4.5 && X(d) <= W - m.r - fs * 5) { ultX = X(d); s += `<text x="${X(d)}" y="${H-m.b+fs+5}" text-anchor="middle" fill="#9aa0a6">${eje(tr, d)}</text>`; }
   });
-  const escalones = arr => arr.map((v, k) => v && tr[k] && dentro(v) ? `M${X(tr[k].a)},${Y(v)}H${X(tr[k].b)}` : '').join('');
-  if (R.samples.length > 2) {
-    const every = Math.max(1, Math.floor(R.samples.length / 400)); let dp = '';
-    R.samples.forEach((q, j) => { if (q.p && q.d > 15 && j % every === 0) dp += (dp ? 'L' : 'M') + X(T ? q.t : q.d).toFixed(1) + ',' + Y(q.p).toFixed(1); });
-    s += `<path d="${dp}" fill="none" stroke="${col}" stroke-opacity=".45" stroke-width="1.2"/>`;
+  if (xmax < target) s += `<text x="${W-m.r}" y="${H-m.b+fs+5}" text-anchor="end" fill="#9aa0a6">${eje(tr, Math.round(xmax))} →</text>`;
+  else s += `<text x="${X(target)}" y="${H-m.b+fs+5}" text-anchor="end" fill="#9aa0a6">${eje(tr, target)}</text>`;
+  const escalones = arr => arr.map((v, k) => v && tr[k] && tr[k].a < xmax && dentro(v) ? `M${X(tr[k].a)},${Y(v)}H${X(Math.min(tr[k].b, xmax))}` : '').join('');
+  if (pts.length > 1) {
+    const dp = pts.map((q, j) => (j ? 'L' : 'M') + X(q.x).toFixed(1) + ',' + Y(q.p).toFixed(1)).join('');
+    s += `<path d="${dp}" fill="none" stroke="${col}" stroke-opacity=".8" stroke-width="2.2" stroke-linejoin="round"/>`;
   }
   if (P.ant.some(v => v)) s += `<path d="${escalones(P.ant)}" fill="none" stroke="#8a8f99" stroke-width="2" stroke-dasharray="6 5"/>`;
   if (!P.sinObj) s += `<path d="${escalones(P.plan)}" fill="none" stroke="${col}" stroke-width="3"/>`;
@@ -1797,7 +1832,8 @@ function dibujaChart(box = $('chart'), H = 240, fs = 11){
   const rl = R.cross.map((c, k) => ritmoTramo(R.cross, k, tr));
   if (rl.length) {
     s += `<path d="${escalones(rl)}" fill="none" stroke="#ffffff" stroke-width="3.5"/>`;
-    if (n <= 12) rl.forEach((v, k) => { if (v) s += `<text x="${X((tr[k].a + tr[k].b)/2)}" y="${Y(v)-6}" text-anchor="middle" font-weight="700" fill="#ffffff">${fmt(v)}</text>`; });
+    let ux = -1e9;   // números de los parciales solo si entran sin pisarse
+    rl.forEach((v, k) => { const cx = X((tr[k].a + Math.min(tr[k].b, xmax)) / 2); if (v && cx - ux >= fs * 4.2) { ux = cx; s += `<text x="${cx}" y="${Y(v)-6}" text-anchor="middle" font-weight="700" fill="#ffffff">${fmt(v)}</text>`; } });
   }
   if (parcial) { const k = R.cross.length; s += `<path d="M${X(tr[k].a)},${Y(parcial)}H${X(T ? R.t : R.d)}" stroke="#ffffff" stroke-width="3" stroke-dasharray="2 3" fill="none"/>`; }
   s += `<text transform="translate(${fs+1} ${m.t+ih/2}) rotate(-90)" text-anchor="middle" fill="#9aa0a6">ritmo /500</text></svg>`;
@@ -2312,8 +2348,8 @@ const SVC_ROW = U('0030'), SVC_CTRL = U('0020');
 let dev = null, ctrlCh = null, intentos = 0, manual = false;
 const u16 = (v, o) => v.getUint8(o) | (v.getUint8(o+1) << 8);
 const u24 = (v, o) => v.getUint8(o) | (v.getUint8(o+1) << 8) | (v.getUint8(o+2) << 16);
-const PMW = { dur:0, tipo:0 };   // entrenamiento cargado en el PM5: duración (m o centésimas de s) y tipo (0x80 distancia, 0 tiempo)
-function onGeneral(v){ if (v.byteLength >= 18) { PMW.dur = u24(v, 14); PMW.tipo = v.getUint8(17); } if (v.byteLength >= 10) ingestGeneral(u24(v,0)/100, u24(v,3)/10, v.getUint8(8), v.byteLength > 18 ? v.getUint8(18) : null, v.getUint8(6)); }
+const PMW = { dur:0, tipo:0, ws:null, d:0 };   // entrenamiento cargado en el PM5: duración (m o centésimas de s) y tipo (0x80 distancia, 0 tiempo)
+function onGeneral(v){ if (v.byteLength >= 10) { PMW.ws = v.getUint8(8); PMW.d = u24(v, 3) / 10; } if (v.byteLength >= 18) { PMW.dur = u24(v, 14); PMW.tipo = v.getUint8(17); } if (v.byteLength >= 10) ingestGeneral(u24(v,0)/100, u24(v,3)/10, v.getUint8(8), v.byteLength > 18 ? v.getUint8(18) : null, v.getUint8(6)); }
 function onAdd1(v){ if (v.byteLength >= 11) ingestAdd1(u16(v,7)/100, u16(v,9)/100, v.getUint8(5), v.getUint8(6)); }
 function onAdd2(v){ if (v.byteLength >= 6) ingestAdd2(u16(v,4), v.byteLength >= 8 ? u16(v,6) : null); }
 function onStroke(v){ if (v.byteLength >= 20) ingestStroke(v.getUint8(6)/100, v.getUint8(7)/100, u16(v,8)/100, u16(v,12)/10, u16(v,18), u16(v,14)/10, u16(v,10)/100); }
@@ -2383,11 +2419,23 @@ function pm5Ocupado(explicito){
   if (WT_SERIES.includes(R.wtype) && R.wstate === 0) return 'el PM5 tiene series cargadas en el monitor (si querés otra cosa, elegila en la app)';
   return '';
 }
+let progOcup = false;   // dos pedidos seguidos (p. ej. al entrar a una sala) no se pisan: el segundo se descarta
 async function programarPM5(explicito){
+  if (progOcup) return; progOcup = true;
+  try { await programarPM5_(explicito); } finally { progOcup = false; }
+}
+async function programarPM5_(explicito){
   explicito = explicito === true;
   if (!dev || !dev.gatt.connected) return;
   if (R.running) { pmEst('No se puede programar con la remada en curso.'); return; }
-  const oc = pm5Ocupado(explicito);
+  let oc = pm5Ocupado(explicito);
+  // el remero eligió la prueba a propósito: lo que haya quedado andando en el PM5 (un remo libre empezado, otra distancia)
+  // se termina y se carga la prueba elegida. Las series en curso de la app no se tocan.
+  const pmEnMarcha = (typeof PMW.ws === 'number' && !WS_LIBRE.includes(PMW.ws)) || (PMW.ws === 0 && PMW.d > 0.5);
+  if ((oc || pmEnMarcha) && explicito && !(typeof IV !== 'undefined' && IV.activo)) {
+    pmEst('Terminando lo que tenía el PM5…'); await liberarPM5(); await new Promise(r => setTimeout(r, 1200));
+    R.wstate = 0; if (!R.running) resetRun(); oc = '';
+  }
   if (oc) { pmEst(`No se tocó el PM5: ${oc}.`);
     // al conectar no se pisa lo que tiene el monitor, pero se avisa bien visible cómo cargar la prueba de la app
     if (!explicito && TAB !== 'iv' && !(typeof IV !== 'undefined' && IV.activo)) avisoPM(`No cargué ${tituloDe(prof())} en el PM5 porque ${oc.replace(/\s*\(.*\)$/, '')}. Si vas a remar ${tituloDe(prof())}, tocá Programar (arriba, al lado de Desconectar) antes de empezar.`);
@@ -2443,7 +2491,7 @@ async function abrirGatt(){
   estado('Conectando…');
   const server = await dev.gatt.connect();
   R.wstate = null; BTD.desde = Date.now();
-  const svc = await server.getPrimaryService(SVC_ROW);
+  const svc = await server.getPrimaryService(SVC_ROW); BTD.svc = svc; BTD.reint = false;
   try { const sr = await svc.getCharacteristic(U('0034')); await sr.writeValue(new Uint8Array([2])); } catch(e){}
   let mux = false;
   try { await suscribir(svc, '0031', onGeneral); await suscribir(svc, '0032', onAdd1); await suscribir(svc, '0033', onAdd2); }
@@ -2687,7 +2735,7 @@ function compEntrar(code){
   COMP.finSnap = null; COMP.fotos = null; COMP.cerrada = false; COMP.salirArm = false; COMP.libre = false; COMP.autoK = null;
   document.body.classList.add('enSala');
   clearInterval(COMP.timer); clearInterval(COMP.tc);
-  COMP.timer = setInterval(compTick, 1000); COMP.tc = setInterval(compCuenta, 150); vidIniciar();
+  COMP.timer = setInterval(compTick, COMP.ver ? 2000 : 1000); COMP.tc = setInterval(compCuenta, 150); vidIniciar();
   compTick(); compRender();
 }
 async function compSalir(silencio, msg){
@@ -3042,7 +3090,7 @@ function compPrOk(s){   // 1: el PM5 tiene la prueba de la sala · 0: tiene otra
 }
 function compChk(s){
   const hr = (typeof hrExtVivo === 'function' && hrExtVivo()) || R.hr > 0;
-  return { pm:pmOn(), pr:compPrOk(s), pq:pmPrueba(), cero:!R.running && !R.finished && R.d < 0.5 && (R.wstate == null || R.wstate === 0), cam:!!CAM.stream, hr:!!hr };
+  return { pm:pmOn(), pr:compPrOk(s), pq:pmPrueba(), cero:!R.running && !R.finished && R.d < 0.5 && PMW.d < 0.5 && (PMW.ws == null || PMW.ws === 0), cam:!!CAM.stream, hr:!!hr };
 }
 function ckEstado(e, s){   // {c:'v'|'a'|'r', f:[problemas]}
   const k = e.ck, f = [];
@@ -3273,11 +3321,22 @@ function compRender(){
   if (COMP.esArb) $('cNota').textContent = '';
   if (s && s.prueba) { $('cCfg').textContent += ' · PRUEBA DE CÁMARAS (sin PM5, sin resultados)'; if (!COMP.esArb && !COMP.go) $('cNota').textContent = 'Sala de prueba: tocá «Estoy listo» aunque no tengas el PM5 conectado. Se prende tu cámara y el árbitro te ve.'; }
   $('cVid').parentNode.classList.toggle('hide', COMP.esArb); $('cCfg').textContent += COMP.esArb ? ' · árbitro' : '';
-  arbRender();
+  arbRender(); verRender();
   const miCk = s && !COMP.mirar && !COMP.esArb && yo && !s.t1 && !s.prueba ? ckEstado({ ...yo, pm:pmOn(), ck:compChk(s) }, s) : null;
   $('cFix').classList.toggle('hide', !(miCk && pmOn() && compPrOk(s) === 0));
   if (miCk) $('cNota').textContent = (miCk.c === 'v' ? '🟢 Tu equipo está en verde. ' : CK_IC[miCk.c] + ' ' + miCk.f.join(' · ') + '. ') + $('cNota').textContent;
   $('cSalir').textContent = COMP.salirArm ? 'Tocá de nuevo: se cierra la sala para todos' : 'Salir de la sala';
+}
+// ---- pantalla para mirar sin competir (link ?ver=CODIGO): para pasar al grupo o proyectar en una TV ----
+function verRender(){
+  const P = $('verPan'), on = !!(COMP.ver && COMP.sala); P.classList.toggle('hide', !on); if (!on) return;
+  const s = COMP.data; $('vpSala').textContent = 'Sala ' + COMP.sala;
+  if (!s) { $('vpTit').textContent = 'Conectando…'; $('vpReloj').textContent = ''; $('vpRank').innerHTML = ''; return; }
+  const n = srvNow(), term = compTerminada(s) || COMP.cerrada, L = compLista();
+  $('vpTit').textContent = tituloDe({ modo:s.modo, dist:s.dist, split:s.split }) + (term ? ' · resultados' : '');
+  $('vpReloj').textContent = term ? '' : s.estado === 'relargada' ? 'Salida en falso' : COMP.go && s.t0 ? fmt((n - s.t0) / 1000) : s.t1 ? 'Largando…' : '';
+  $('vpRank').innerHTML = term ? compPodioHtml() + compTablaHtml() : s.t1 ? compBoatsHtml() : (L.length ? L.map(e => `<div class="r"><span>${escH(e.n)}</span><span>${e.listo ? 'listo' : 'esperando'}</span></div>`).join('') : '<div class="note">Todavía no entró nadie.</div>');
+  $('vpNota').textContent = term ? '' : s.t1 ? '' : `Esperando la largada · ${L.filter(e => e.listo).length} de ${L.length} listos`;
 }
 function compVivoRender(){
   const c = $('compVivo'); if (!COMP.sala || !COMP.data || !COMP.data.t1) { c.classList.add('hide'); return; }
@@ -3415,6 +3474,10 @@ $('cWa').onclick = () => {
   const url = URL_APP + '?sala=' + COMP.sala, s = COMP.data;
   const txt = `Te invito a competir en IndoorIRT${s ? ' (' + tituloDe({ modo:s.modo, dist:s.dist, split:s.split }) + ')' : ''}${s && s.arb ? ', con árbitro: él va a ver tu cámara durante la prueba' : ''}.\nEntrá con este link desde Chrome, conectá tu PM5 y tocá "Estoy listo":\n${url}\nCódigo de sala: ${COMP.sala}`;
   compartirTexto(txt);
+};
+$('cVer').onclick = () => {
+  const url = URL_APP + '?ver=' + COMP.sala, s = COMP.data;
+  compartirTexto(`Carrera en vivo de IndoorIRT${s ? ' · ' + tituloDe({ modo:s.modo, dist:s.dist, split:s.split }) : ''}. Entrá con este link para seguirla, no hace falta ergo ni registrarse:\n${url}`);
 };
 $('cCopia').onclick = async () => { const url = URL_APP + '?sala=' + COMP.sala; try { await navigator.clipboard.writeText(url); compMsg('Link copiado: ' + url); } catch(e){ compMsg(url); } };
 $('cWaRes').onclick = () => compartirTexto(compTextoRes());
@@ -3617,7 +3680,7 @@ function ivCancelar(){
 function ivFila(x){
   const tiempo = x.m === 'd' ? fmt(x.tiempo) : fmt(x.v, 0), dist = x.m === 'd' ? mfmt(x.v) + ' m' : mfmt(x.dist) + ' m';
   let s = `${x.k + 1}: ${tiempo} · ${dist} · ${fmt(x.pace)}/500`;
-  if (x.o && x.pace) s += ` (obj ${fmt(x.o)} → ${fmtDif(x.pace - x.o)})`;
+  if (x.o && x.pace) s += ` (obj ${fmt(x.o)} → ${fmtDif(x.o - x.pace)})`;
   if (x.parcial) s += ' (parcial)';
   return s;
 }
@@ -3648,7 +3711,7 @@ function ivFotoSerie(x){
   const n = IV.rows.length, paso = Math.ceil(n / 10);
   const txt = `SERIE ${x.k + 1}/${n} · ${x.m === 'd' ? fmt(x.tiempo) : fmt(x.v, 0)} · ${mfmt(x.m === 'd' ? x.v : x.dist)} m · ritmo ${fmt(x.pace)}${x.parcial ? ' (parcial)' : ''}`;
   CAM.flash = { txt, hasta: performance.now() + 2000 };
-  if ((x.k + 1) % paso === 0 || x.k === n - 1) capturar(`Serie ${x.k + 1}`, [txt, x.o && x.pace ? `objetivo ${fmt(x.o)} → ${fmtDif(x.pace - x.o)}` : `s/m ${R.spm ?? '–'}`], String(x.k + 1).padStart(2, '0') + '_serie');
+  if ((x.k + 1) % paso === 0 || x.k === n - 1) capturar(`Serie ${x.k + 1}`, [txt, x.o && x.pace ? `objetivo ${fmt(x.o)} → ${fmtDif(x.o - x.pace)}` : `s/m ${R.spm ?? '–'}`], String(x.k + 1).padStart(2, '0') + '_serie');
 }
 function ivCamFinal(ses){
   if (!CAM.stream && !EV.photos.length) { IV.cam = false; return; }
@@ -3696,7 +3759,7 @@ async function ivArmarHoja(ses){
     [`${x.k + 1}${x.parcial ? '*' : ''}`, x.m === 'd' ? fmt(x.tiempo) : fmt(x.v, 0), mfmt(x.m === 'd' ? x.v : x.dist)].forEach((t, i) => g.fillText(t, pad + i * 170, y));
     g.fillStyle = color(); g.fillText(fmt(x.pace), pad + 510, y);
     g.fillStyle = '#1b1f2a'; g.fillText(x.o ? fmt(x.o) : '–', pad + 680, y);
-    g.fillStyle = df == null ? '#6b6f7a' : df <= 0.04 ? '#1f7a4d' : '#b3261e'; g.fillText(df == null ? '–' : fmtDif(df), pad + 850, y);
+    g.fillStyle = df == null ? '#6b6f7a' : df <= 0.04 ? '#1f7a4d' : '#b3261e'; g.fillText(df == null ? '–' : fmtDif(-df), pad + 850, y);
   });
   y = y0;
   for (let i = 0; i < fotos.length; i += 2) {
@@ -3732,11 +3795,11 @@ function ivLandV(){
     V.el = row.m === 'd' ? fmt(tS, 0) : String(Math.floor(dS)); V.elU = row.m === 'd' ? 'tiempo' : 'metros';
     V.avg = dS > 5 && tS > 2 ? fmt(tS / dS * 500, 0) : '–';
     V.proj = row.m === 'd' ? (dS > 20 ? fmt(tS / dS * row.v, 0) : '–') : (tS > 5 ? mfmt(dS / tS * row.v) + ' m' : '–');
-    if (row.o && R.pace) { const df = R.pace - row.o; V.plan = fmtDif(df); ok = df <= 0.04; bad = !ok; }
+    if (row.o && R.pace) { const df = R.pace - row.o; V.plan = fmtDif(-df); ok = df <= 0.04; bad = !ok; }
   } else if (E === 'descanso') {
     V.rest = fmt(Math.max(0, IV.restEnd - ivAhora()), 0); V.restU = 'descanso';
     V.el = last ? fmt(last.tiempo, 0) : '–'; V.elU = 'serie ' + IV.res.length; V.avg = last ? fmt(last.pace, 0) : '–';
-    V.proj = ivVal(rows[k]); if (last && last.o) { const df = last.pace - last.o; V.plan = fmtDif(df); ok = df <= 0.04; bad = !ok; }
+    V.proj = ivVal(rows[k]); if (last && last.o) { const df = last.pace - last.o; V.plan = fmtDif(-df); ok = df <= 0.04; bad = !ok; }
   } else if (E === 'arranque') { V.rest = '¡YA!'; V.restU = 'serie ' + (k + 1); V.el = '–'; V.elU = 'tiempo'; V.avg = '–'; V.proj = ivVal(row); }
   else if (E === 'fin') {
     const ps = IV.res.filter(x => x.pace && !x.parcial), medio = ps.length ? ps.reduce((a, b) => a + b.pace, 0) / ps.length : null;
@@ -3815,13 +3878,13 @@ function ivRender(){
       s1 = row.m === 'd' ? `serie de ${ivVal(row)}` : `${mfmt(dS)} m hasta ahora`;
     }
     b2 = R.pace ? fmt(R.pace) : '–'; const df = dif(R.pace, row.o); c2 = cls(df);
-    s2 = row.o ? `${objTxt(row)} · ahora ${fmtDif(df)}` : objTxt(row);
-    if (E === 'trabajo' && aS && row.o) s2 += ` · medio ${fmtDif(aS - row.o)}`;
+    s2 = row.o ? `${objTxt(row)} · ahora ${fmtDif(-df)}` : objTxt(row);
+    if (E === 'trabajo' && aS && row.o) s2 += ` · medio ${fmtDif(row.o - aS)}`;
   } else if (E === 'descanso') {
     const rem = Math.max(0, IV.restEnd - ivAhora()), prox = rows[Math.min(IV.k, n - 1)], ult = IV.res[IV.res.length - 1];
     band = `Descanso · serie ${k} de ${n} hecha`; bandObj = `sigue la ${k + 1}`;
     l1 = 'Descanso'; b1 = fmt(rem, 0); s1 = `próxima: ${ivVal(prox)} · ${objTxt(prox)}`;
-    l2 = `Serie ${ult.k + 1}`; b2 = fmt(ult.pace); const df = dif(ult.pace, ult.o); c2 = cls(df); s2 = ult.o ? `${objTxt(ult)} · ${fmtDif(df)}` : objTxt(ult);
+    l2 = `Serie ${ult.k + 1}`; b2 = fmt(ult.pace); const df = dif(ult.pace, ult.o); c2 = cls(df); s2 = ult.o ? `${objTxt(ult)} · ${fmtDif(-df)}` : objTxt(ult);
   } else if (E === 'fin') {
     const ps = IV.res.filter(x => x.pace && !x.parcial), medio = ps.length ? ps.reduce((a, b) => a + b.pace, 0) / ps.length : null;
     band = 'Series terminadas'; bandObj = `${IV.res.length} de ${n} hechas`;
@@ -3837,9 +3900,9 @@ function ivRender(){
   $('ivSpm').textContent = R.spm || '–'; $('ivW').textContent = R.w || '–'; $('ivH').textContent = R.hr || '–';
   let h = IV.res.map(x => {
     const df = x.o && x.pace ? x.pace - x.o : null;
-    return `<tr><td>${x.k + 1}${x.parcial ? '*' : ''}</td><td>${x.m === 'd' ? fmt(x.tiempo) : fmt(x.v, 0)}</td><td>${mfmt(x.m === 'd' ? x.v : x.dist)}</td><td class="pp">${fmt(x.pace)}</td><td>${x.o ? fmt(x.o) : '–'}</td><td class="${df == null ? '' : df <= 0.04 ? 'ok' : 'bad'}">${df == null ? '–' : fmtDif(df)}</td></tr>`;
+    return `<tr><td>${x.k + 1}${x.parcial ? '*' : ''}</td><td>${x.m === 'd' ? fmt(x.tiempo) : fmt(x.v, 0)}</td><td>${mfmt(x.m === 'd' ? x.v : x.dist)}</td><td class="pp">${fmt(x.pace)}</td><td>${x.o ? fmt(x.o) : '–'}</td><td class="${df == null ? '' : df <= 0.04 ? 'ok' : 'bad'}">${df == null ? '–' : fmtDif(-df)}</td></tr>`;
   }).join('');
-  if (E === 'trabajo') h += `<tr><td class="cur">${k + 1}</td><td class="cur">${fmt(tS)}</td><td class="cur">${mfmt(dS)}</td><td class="cur">${aS ? fmt(aS) : '–'}</td><td class="cur">${row.o ? fmt(row.o) : '–'}</td><td class="cur">${row.o && aS ? fmtDif(aS - row.o) : '–'}</td></tr>`;
+  if (E === 'trabajo') h += `<tr><td class="cur">${k + 1}</td><td class="cur">${fmt(tS)}</td><td class="cur">${mfmt(dS)}</td><td class="cur">${aS ? fmt(aS) : '–'}</td><td class="cur">${row.o ? fmt(row.o) : '–'}</td><td class="cur">${row.o && aS ? fmtDif(row.o - aS) : '–'}</td></tr>`;
   $('ivRes').innerHTML = h || '<tr><td colspan="6" class="note">Todavía no hay series terminadas.</td></tr>';
   $('ivWa').classList.toggle('hide', !IV.res.length || IV.activo); $('ivShare').classList.toggle('hide', !(EV.sheet && IV.ses) || IV.activo); $('ivFin').classList.toggle('hide', !IV.activo);
   $('ivCerrar').textContent = IV.activo ? 'Cancelar' : 'Cerrar';
@@ -5013,8 +5076,8 @@ $('btnUpd').onclick = async () => {
   location.reload();   // los datos guardados (carreras, perfiles) no se tocan
 };
 if ('serviceWorker' in navigator && window.isSecureContext) {
-  let recargado = false;
-  navigator.serviceWorker.addEventListener('controllerchange', () => { if (!recargado && !R.running) { recargado = true; location.reload(); } });
+  let recargado = false; const habiaSW = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (habiaSW && !recargado && !R.running) { recargado = true; location.reload(); } });
   navigator.serviceWorker.register('sw.js', { updateViaCache:'none' }).then(r => { r.update().catch(() => {}); }).catch(() => {});
 }
 let instalar = null;
@@ -5030,10 +5093,26 @@ if (location.protocol !== 'https:' && !['localhost','127.0.0.1'].includes(locati
   m.style.display = 'block';
 }
 else if (!navigator.bluetooth) { estado('Desconectado · sin Bluetooth en este navegador'); if (esIOS()) aviso(MSG_IOS); }
-(() => {   // link de invitación: ?sala=ABCD
-  const q = new URLSearchParams(location.search).get('sala');
+// Los links (?sala= y ?ver=) se guardan un momento: si la app se recarga sola al instalar una versión nueva,
+// se recarga sin el link y antes la persona quedaba en Inicio en vez de entrar a la sala.
+function linkParam(k){
+  let v = new URLSearchParams(location.search).get(k);
+  try {
+    if (v) sessionStorage.setItem('ergo_lk', JSON.stringify({ k, v, t:Date.now() }));
+    else { const g = JSON.parse(sessionStorage.getItem('ergo_lk') || 'null'); if (g && g.k === k && Date.now() - g.t < 30000) v = g.v; }
+  } catch(e){}
+  if (v) { try { history.replaceState(null, '', location.pathname); } catch(e){} setTimeout(() => { try { sessionStorage.removeItem('ergo_lk'); } catch(e){} }, 15000); }
+  return v;
+}
+(() => {   // link para mirar: ?ver=ABCD
+  const q = linkParam('ver');
   if (!q) return;
-  try { history.replaceState(null, '', location.pathname); } catch(e){}
+  COMP.ver = true; $('cCod').value = q.toUpperCase().slice(0, 4); tab('comp'); compUnir(q, true);
+  setInterval(verRender, 500);
+})();
+(() => {   // link de invitación: ?sala=ABCD
+  const q = linkParam('sala');
+  if (!q) return;
   $('cCod').value = q.toUpperCase().slice(0, 4); tab('comp'); compUnir(q, false);
 })();
 </script>
