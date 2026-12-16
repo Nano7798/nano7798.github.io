@@ -847,7 +847,7 @@ nav button.on svg{stroke:var(--cel)}
 
 <script>
 'use strict';
-const APP_V = 108;
+const APP_V = 109;
 const KEY = 'ergoVivo.v2', KEYH = 'ergoVivo.hist';
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -999,6 +999,19 @@ async function compartirTexto(txt){   // menú de compartir del celular: WhatsAp
   if (navigator.share) { try { await navigator.share({ text:txt }); return; } catch(e){ if (e.name === 'AbortError') return; } }
   window.open('https://wa.me/?text=' + encodeURIComponent(txt), '_blank');
 }
+// el video de la sesión se guarda en el teléfono (si entra) para poder bajarlo después desde el Registro
+async function guardarVideo(clave){
+  if (!EV.video || !EV.video.blob) return false;
+  try {
+    if (navigator.storage && navigator.storage.estimate) { const e = await navigator.storage.estimate(); if (e.quota && e.usage != null && e.quota - e.usage < EV.video.blob.size * 1.3) return false; }
+    await idb.put(clave, { blob:EV.video.blob, name:EV.video.name, hash:EV.video.hash }); return true;
+  } catch(e){ return false; }
+}
+async function bajarVideo(clave, txt){
+  let v = null; try { v = await idb.get(clave); } catch(e){}
+  if (!v || !v.blob) { aviso('El video de esta sesión no quedó guardado en el teléfono.'); return; }
+  compartir(v.blob, v.name || 'video.mp4', txt || '');
+}
 async function compartir(blob, nombre, txt){
   if (blob) {
     const files = [new File([blob], nombre, { type:blob.type || 'image/jpeg' })];
@@ -1129,6 +1142,7 @@ let TAB = 'inicio';
 function tituloHdr(){ $('titulo').textContent = 'IndoorIRT'; }
 const TEC_AVISO_V = 1;   // si cambia el texto del aviso, se sube y se vuelve a pedir la aceptación
 function tab(w){
+  if (w === 'vivo' && typeof IV !== 'undefined' && IV.activo) w = 'iv';   // con series en marcha, «En vivo» lleva a las series
   TAB = w; tituloHdr();
   ['inicio','aju','plan','vivo','hist','comp','iv'].forEach(x => {
     $({ inicio:'vInicio', aju:'vAju', plan:'vPlan', vivo:'vVivo', hist:'vHist', comp:'vComp', iv:'vIv' }[x]).classList.toggle('hide', w !== x);
@@ -1408,6 +1422,7 @@ function camFinal(rec){
       await armarHoja(rec); renderEv();
       if (autoDlOn()) archivosEv().filter(f => f.blob && !/\.txt$/.test(f.name)).forEach((f, i) => setTimeout(() => bajar(f), i * 500));   // fotos, collage y video a Descargas (se ven en la galería)
       try { await idb.put(rec.id, EV.sheet.blob); rec.collage = true; } catch(e){}
+      if (await guardarVideo(rec.id + '_v')) rec.videoG = true;
       const H = loadHist(), i = H.findIndex(x => x.id === rec.id); if (i >= 0) { H[i] = rec; saveHist(H); }
     }
   })().finally(() => { b.disabled = false; b.textContent = 'Compartir collage'; });
@@ -1772,7 +1787,7 @@ window.addEventListener('devicemotion', e => {
   landVis(); schedule();
 });
 function landVis(){
-  const fz = forz(), on = (esLand() || fz) && !landOff && (!$('vVivo').classList.contains('hide') || (IV.estado != null && !$('vIv').classList.contains('hide')));
+  const fz = forz(), on = (esLand() || fz) && !landOff && ((!$('vVivo').classList.contains('hide') && !IV.activo) || (IV.estado != null && !$('vIv').classList.contains('hide')));
   document.body.classList.toggle('forzado', fz && on);
   $('land').classList.toggle('hide', !on); document.body.style.overflow = on ? 'hidden' : '';
   const c = $('camCanvas');   // la vista de la cámara acompaña al modo activo
@@ -1819,7 +1834,7 @@ function renderLand(){
     pkPos: R.fc && R.fc.length > 3 ? Math.round(R.fc.indexOf(Math.max(...R.fc)) / (R.fc.length - 1) * 100) : 0,
     dlcm: R.dl ? Math.round(R.dl * 100) : 0
   };
-  const S = IV.estado != null && !$('vIv').classList.contains('hide') ? ivLandV() : null;
+  const S = IV.estado != null && (IV.activo || !$('vIv').classList.contains('hide')) ? ivLandV() : null;   // con series en marcha, siempre la vista de series
   if (S) Object.assign(V, S.V);
   L.querySelectorAll('[data-v]').forEach(el => { const v = V[el.dataset.v]; el.textContent = v == null ? '–' : v; });
   L.querySelectorAll('.vp').forEach(el => { el.classList.toggle('ok', S ? S.ok : d.classList.contains('ok')); el.classList.toggle('bad', S ? S.bad : d.classList.contains('bad')); });
@@ -2386,7 +2401,7 @@ function histItemSeries(x){
   return `<details class="h hs"><summary><span>${esc(x.nombre || CFG.activo)} · Series ${esc(ivResumen(x.rows).split(' · ')[0])}<br><small style="color:var(--muted)">${fecha}</small></span>
       <span style="text-align:right"><b>${medio ? fmt(medio) + '/500' : '–'}</b><br><small style="color:var(--muted)">${x.res.length} de ${x.rows.length} series · ritmo medio</small></span></summary>
     <div class="in"><div class="note" style="white-space:pre-line">${esc(ivResumen(x.rows))}\n${esc(x.res.map(ivFila).join('\n'))}</div>
-      <div class="row"><button class="sec" data-wa="${x.id}">WhatsApp</button><button class="sec" data-csv="${x.id}">CSV</button><button class="sec" data-ez="${x.id}">CSV ErgZone</button><button class="sec iaB iaC" data-ia="claude" data-ivid="${x.id}"><svg viewBox="0 0 24 24"><path d="M12 2l2.2 6.6L21 11l-6.8 2.4L12 20l-2.2-6.6L3 11l6.8-2.4z" fill="#c97a5a"/></svg>Analizar con Claude</button><button class="sec iaB iaG" data-ia="gpt" data-ivid="${x.id}"><svg viewBox="0 0 24 24" fill="none" stroke="#4fa58a" stroke-width="2" stroke-linejoin="round"><path d="M4 5h16v11H9l-5 4z"/><path d="M8 9.5h8M8 12.5h5"/></svg>Analizar con ChatGPT</button>${x.collage ? `<button class="sec" data-col="${x.id}">Collage</button>` : ''}<button class="sec" data-borra="${x.id}">Borrar</button></div></div></details>`;
+      <div class="row"><button class="sec" data-wa="${x.id}">WhatsApp</button><button class="sec" data-csv="${x.id}">CSV</button><button class="sec" data-ez="${x.id}">CSV ErgZone</button><button class="sec iaB iaC" data-ia="claude" data-ivid="${x.id}"><svg viewBox="0 0 24 24"><path d="M12 2l2.2 6.6L21 11l-6.8 2.4L12 20l-2.2-6.6L3 11l6.8-2.4z" fill="#c97a5a"/></svg>Analizar con Claude</button><button class="sec iaB iaG" data-ia="gpt" data-ivid="${x.id}"><svg viewBox="0 0 24 24" fill="none" stroke="#4fa58a" stroke-width="2" stroke-linejoin="round"><path d="M4 5h16v11H9l-5 4z"/><path d="M8 9.5h8M8 12.5h5"/></svg>Analizar con ChatGPT</button>${x.collage ? `<button class="sec" data-col="${x.id}">Collage</button>` : ''}${x.video ? `<button class="sec" data-ivv="${x.id}">Video</button>` : ''}<button class="sec" data-borra="${x.id}">Borrar</button></div></div></details>`;
 }
 function histItem(r, H){
   {
@@ -2406,7 +2421,7 @@ function histItem(r, H){
         <div class="foto"></div>
         <div class="row">
           <button class="pri" data-act="wa">WhatsApp al número</button>
-          <button data-act="share">Compartir${r.collage ? ' collage' : ''}</button>
+          <button data-act="share">Compartir${r.collage ? ' collage' : ''}</button>${r.videoG ? '<button data-act="vid">Video</button>' : ''}
         </div>
         <div class="row">
           <button data-act="ant">Usar como anterior</button>
@@ -2449,6 +2464,7 @@ $('hLista').addEventListener('click', async e => {
     if (r.pal && !(c.P && c.P.length)) { delete IA_CACHE[r.id]; await iaPrecargar(r.id, r.id + '_s', r.id + '_p'); c = IA_CACHE[r.id] || {}; }   // por si la precarga no había terminado
     iaAbrir(iaTextoRemada(r, c.S, c.P), bt.dataset.ia, { S:c.S, P:c.P, ini:r.inicio || new Date(r.fecha).getTime() - Math.round(r.tiempo * 1000), base:`IndoorIRT_${r.nombre}` }); return; }
   if (act === 'wa') waDirecto(textoDe(r));
+  else if (act === 'vid') bajarVideo(r.id + '_v', textoDe(r));
   else if (act === 'share') { let b = null; if (r.collage) { try { b = await idb.get(r.id); } catch(e){} } compartir(b, `${r.fecha.slice(0,10)}_${r.nombre}_resumen.jpg`, textoDe(r)); }
   else if (act === 'ant') usarComoAnterior(r);
   else if (act === 'lb') { const box = e.target.closest('details').querySelector('.lbh'); box.innerHTML = box.innerHTML ? '' : panelLb(r); }
@@ -2457,7 +2473,7 @@ $('hLista').addEventListener('click', async e => {
   else if (act === 'csv') { (async () => { let S = null; try { const a = await idb.get(r.id + '_s'); if (a && a.length) S = muestrasDe(a); } catch(e){} let Pl = null; try { Pl = palDe(await idb.get(r.id + '_p')); } catch(e){} bajarTexto(csvDe(r, S, Pl), `ergo_${r.nombre}_${r.dist}_${r.fecha.slice(0,10)}.csv`); })(); }   // con el detalle palada a palada si quedó guardado
   else if (act === 'del') {
     if (borrarId !== id) { borrarId = id; e.target.textContent = '¿Borrar? Tocá de nuevo'; setTimeout(() => { if (borrarId === id) { borrarId = null; e.target.textContent = 'Borrar'; } }, 4000); return; }
-    borrarId = null; saveHist(H.filter(x => x.id !== id)); try { await idb.del(id); await idb.del(id + '_s'); await idb.del(id + '_p'); } catch(e){} renderHist();
+    borrarId = null; saveHist(H.filter(x => x.id !== id)); try { await idb.del(id); await idb.del(id + '_s'); await idb.del(id + '_p'); await idb.del(id + '_v'); } catch(e){} renderHist();
   }
 });
 $('btnHCsv').onclick = () => {
@@ -3892,7 +3908,9 @@ function ivCamFinal(ses){
     if (EV.photos.length || EV.video) {
       await ivArmarHoja(ses); renderEv();
       if (ses.res.length) {
-        try { await idb.put('iv' + ses.id, EV.sheet.blob); const H = ivLoadH(), i = H.findIndex(x => x.id === ses.id); if (i >= 0) { H[i].collage = true; ivSaveH(H); } } catch(e){}
+        if (autoDlOn()) archivosEv().filter(f => f.blob && !/\.txt$/.test(f.name)).forEach((f, i) => setTimeout(() => bajar(f), i * 500));   // fotos, collage y video a Descargas, como en las carreras
+        const vg = await guardarVideo('ivv' + ses.id);
+        try { await idb.put('iv' + ses.id, EV.sheet.blob); const H = ivLoadH(), i = H.findIndex(x => x.id === ses.id); if (i >= 0) { H[i].collage = true; if (vg) H[i].video = true; ivSaveH(H); } } catch(e){}
         ivRenderHist();
       }
     }
@@ -4000,7 +4018,7 @@ function ivRenderHist(){
     const f = new Date(s.fecha), ps = s.res.filter(x => x.pace && !x.parcial), medio = ps.length ? ps.reduce((a, b) => a + b.pace, 0) / ps.length : null;
     return `<div class="card" style="margin-top:8px"><div class="lbl">${f.toLocaleDateString('es-AR')} ${f.toLocaleTimeString('es-AR', { hour12:false, hour:'2-digit', minute:'2-digit' })}</div>
       <div class="sub">${esc(ivResumen(s.rows))}</div><div class="sub">${s.res.length} series hechas${medio ? ' · ritmo medio ' + fmt(medio) + '/500' : ''}</div>
-      <div class="row"><button class="sec" data-wa="${s.id}">WhatsApp</button><button class="sec" data-csv="${s.id}">CSV</button><button class="sec" data-ez="${s.id}">CSV ErgZone</button><button class="sec iaB iaC" data-ia="claude" data-ivid="${s.id}"><svg viewBox="0 0 24 24"><path d="M12 2l2.2 6.6L21 11l-6.8 2.4L12 20l-2.2-6.6L3 11l6.8-2.4z" fill="#c97a5a"/></svg>Analizar con Claude</button><button class="sec iaB iaG" data-ia="gpt" data-ivid="${s.id}"><svg viewBox="0 0 24 24" fill="none" stroke="#4fa58a" stroke-width="2" stroke-linejoin="round"><path d="M4 5h16v11H9l-5 4z"/><path d="M8 9.5h8M8 12.5h5"/></svg>Analizar con ChatGPT</button>${s.collage ? `<button class="sec" data-col="${s.id}">Collage</button>` : ''}<button class="sec" data-borra="${s.id}">Borrar</button></div></div>`;
+      <div class="row"><button class="sec" data-wa="${s.id}">WhatsApp</button><button class="sec" data-csv="${s.id}">CSV</button><button class="sec" data-ez="${s.id}">CSV ErgZone</button><button class="sec iaB iaC" data-ia="claude" data-ivid="${s.id}"><svg viewBox="0 0 24 24"><path d="M12 2l2.2 6.6L21 11l-6.8 2.4L12 20l-2.2-6.6L3 11l6.8-2.4z" fill="#c97a5a"/></svg>Analizar con Claude</button><button class="sec iaB iaG" data-ia="gpt" data-ivid="${s.id}"><svg viewBox="0 0 24 24" fill="none" stroke="#4fa58a" stroke-width="2" stroke-linejoin="round"><path d="M4 5h16v11H9l-5 4z"/><path d="M8 9.5h8M8 12.5h5"/></svg>Analizar con ChatGPT</button>${s.collage ? `<button class="sec" data-col="${s.id}">Collage</button>` : ''}${s.video ? `<button class="sec" data-ivv="${s.id}">Video</button>` : ''}<button class="sec" data-borra="${s.id}">Borrar</button></div></div>`;
   }).join('');
   H.slice(0, 10).forEach(s => iaPrecargar('iv' + s.id, 'ivs' + s.id, 'ivp' + s.id));
 }
@@ -4009,13 +4027,14 @@ function ivHistClick(e){
   const H = ivLoadH();
   if (b.dataset.ivid) { const s = H.find(x => String(x.id) === b.dataset.ivid), c = IA_CACHE['iv' + b.dataset.ivid] || {}; if (s) iaAbrir(iaTextoSeries(s, c.S, c.P), b.dataset.ia, { S:c.S, P:c.P, real:true, ini:c.S && c.S.length ? c.S[0].ms : (s.id || new Date(s.fecha).getTime()), base:`IndoorIRT_series_${s.nombre || CFG.activo}` }); return; }
   if (b.dataset.wa) { const s = H.find(x => String(x.id) === b.dataset.wa); if (s) compartir(null, null, ivTexto(s)); }
+  if (b.dataset.ivv) { const s = H.find(x => String(x.id) === b.dataset.ivv); bajarVideo('ivv' + b.dataset.ivv, s ? ivTexto(s) : ''); return; }
   if (b.dataset.col) { const s = H.find(x => String(x.id) === b.dataset.col); if (s) idb.get('iv' + s.id).then(bl => compartir(bl, `${s.fecha.slice(0, 10)}_series.jpg`, ivTexto(s))).catch(() => compartir(null, null, ivTexto(s))); }
   if (b.dataset.csv) { const s = H.find(x => String(x.id) === b.dataset.csv); if (s) (async () => { let S = null, P = null; try { S = muestrasDe(await idb.get('ivs' + s.id)); } catch(e){} try { P = palDe(await idb.get('ivp' + s.id)); } catch(e){} bajarTexto(ivCsv(s, S, P), `series_${(s.nombre || CFG.activo)}_${s.fecha.slice(0, 10)}.csv`); })(); }
   if (b.dataset.ez) { const s = H.find(x => String(x.id) === b.dataset.ez); if (s) (async () => { let S = null, P = null; try { S = muestrasDe(await idb.get('ivs' + s.id)); } catch(e){} try { P = palDe(await idb.get('ivp' + s.id)); } catch(e){}
     const ini = S && S.length && S[0].ms ? S[0].ms : s.id; bajarErgZone(S, P, ini, true, `IndoorIRT_series_${s.nombre || CFG.activo}`); })(); }
   if (b.dataset.borra) {
     if (b.dataset.conf !== '1') { b.dataset.conf = '1'; b.textContent = '¿Borrar? Tocá de nuevo'; setTimeout(() => { if (b.isConnected) { b.dataset.conf = ''; b.textContent = 'Borrar'; } }, 4000); return; }
-    ivSaveH(H.filter(x => String(x.id) !== b.dataset.borra)); ['iv', 'ivs', 'ivp'].forEach(k => idb.del(k + b.dataset.borra).catch(() => {})); ivRenderHist(); renderHist(); }
+    ivSaveH(H.filter(x => String(x.id) !== b.dataset.borra)); ['iv', 'ivs', 'ivp', 'ivv'].forEach(k => idb.del(k + b.dataset.borra).catch(() => {})); ivRenderHist(); renderHist(); }
 }
 $('ivHist').addEventListener('click', ivHistClick);
 $('hLista').addEventListener('click', ivHistClick);
