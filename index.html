@@ -40,6 +40,10 @@ button:disabled{opacity:.45}
 #tecVis.full #tecOk{font-size:22px;padding:14px 16px}
 #tecVis.full #tecChips span{font-size:17px}
 
+.tecAvisoC{border-left:4px solid #e0a43a;font-size:15px;line-height:1.35}.tecAvisoC b{color:#e0a43a;margin-right:4px}.tecAvisoC a{color:#8fc3f0}
+#tecAviso{position:fixed;inset:0;z-index:95;background:rgba(0,0,0,.75);display:flex;align-items:center;justify-content:center;padding:16px}#tecAviso.hide{display:none}
+#tecAviso .taBox{background:var(--paper);color:var(--ink);border-radius:12px;padding:18px;max-width:560px;max-height:92vh;overflow:auto;font-size:16px;line-height:1.4}
+#tecAviso .taTit{display:block;font-size:20px;margin-bottom:6px}#tecAviso ul{padding-left:20px;margin:8px 0}#tecAviso li{margin:7px 0}#tecAviso .taBt{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
 .tecModos{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}.tecModos button{text-align:left;padding:10px 12px;border:2px solid transparent}
 .tecModos button b{display:block;font-size:17px}.tecModos button small{display:block;color:var(--muted);font-weight:400;margin-top:2px}.tecModos button.on{border-color:#8fc3f0;background:#24384b}
 #tecRec{position:absolute;right:8px;bottom:56px;background:#c4574f;color:#fff;border-radius:8px;padding:4px 10px;font-weight:700;font-size:16px}
@@ -262,6 +266,12 @@ table.rs{border-collapse:collapse;font-size:13px;white-space:nowrap;width:100%}
 #verPan .boats{gap:1vh}#verPan .lane{height:clamp(34px,7vh,80px)}
 #verPan .lane .nm{width:24vw;font-size:clamp(14px,3.2vh,34px)}#verPan .lane .dd{width:20vw;font-size:clamp(14px,3.2vh,34px)}#verPan .lane .bote{width:clamp(46px,8vh,90px)}
 #verPan .rk .r{font-size:clamp(15px,3vh,32px)}#verPan .gap{display:none}#vpNota{font-size:clamp(14px,2.4vh,24px)}
+#acceso{position:fixed;inset:0;z-index:99;background:var(--bg,#0f1115);display:flex;align-items:center;justify-content:center;padding:16px}#acceso.hide{display:none}
+#acceso .acBox{background:var(--paper);color:var(--ink);border-radius:12px;padding:20px;max-width:440px;width:100%}#acceso .acTit{display:block;font-size:21px;margin-bottom:8px}#acceso input{width:100%;margin:4px 0 10px}
+#acMsg{color:#ff8a80;font-weight:700}
+.accU{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:7px 0;border-bottom:1px solid #2a2f3a;font-size:14px}.accU.baja{opacity:.55}
+#arrPan{position:fixed;inset:0;z-index:90;background:#b3261e;color:#fff;display:flex;align-items:center;justify-content:center;text-align:center;padding:6vmin}
+#arrPan.ok{background:#1e6b3a}#arrPan.hide{display:none}#arrPan b{display:block;font-size:11vmin;line-height:1.05;margin-bottom:3vmin}#arrPan div div{font-size:5vmin;font-weight:700;line-height:1.25}
 #cuenta{position:fixed;inset:0;z-index:80;background:rgba(11,37,69,.92);color:#fff;display:flex;align-items:center;justify-content:center;font-size:42vmin;font-weight:800;pointer-events:none}
 .lcomp{height:100%;display:flex;gap:1cqw}
 .lcomp .rk{flex:1;margin:0;justify-content:center;min-width:0}
@@ -465,6 +475,18 @@ nav button.on svg{stroke:var(--cel)}
 <main>
 <div class="msg" id="msg"></div>
 <div id="cuenta" class="hide"></div>
+<div id="acceso" class="hide"><div class="acBox"><b class="acTit">IndoorIRT · prueba cerrada</b>
+<div class="sub">La app está en prueba con un grupo cerrado. Para entrar, poné tu nombre y el código que te pasó el administrador.</div>
+<span class="lbl">Nombre y apellido</span><input id="acNom" autocomplete="name">
+<span class="lbl">Código</span><input id="acCod" autocomplete="off" autocapitalize="off">
+<div class="row"><button id="acOk" class="pri">Entrar</button></div>
+<div class="note" id="acMsg"></div>
+<div class="note">Se registra tu nombre, la versión de la app y cuándo la usás, solo para controlar la prueba.</div></div></div>
+<div id="tecAviso" class="hide"><div class="taBox"><b class="taTit">Antes de usar el análisis de video</b><ul><li>La app está <b>en etapa de prueba</b>. Es una ayuda para entrenar, no reemplaza a un entrenador, a un profesor de educación física ni a un médico.</li>
+<li>El análisis del video es <b>solo orientativo</b>. Se basa en lo que la cámara alcanza a ver: con mala luz, ropa holgada, un ángulo distinto o partes del cuerpo tapadas, <b>puede medir mal los ángulos</b> o marcar errores que no son, y también puede no detectar errores reales.</li>
+<li>No cambies tu técnica solo por lo que diga la app. Cualquier corrección tiene que estar <b>guiada y supervisada por un profesional o responsable</b> (entrenador, profesor de educación física).</li>
+<li>Antes de usar la app y de entrenar, hacé <b>evaluar tu condición física</b> por un profesional de la salud.</li>
+<li>Si sentís dolor, mareo o molestias, <b>pará</b> y consultá. El uso de la app y del ergómetro es bajo tu propia responsabilidad.</li></ul><div class="taBt"><button id="taOk" class="pri">Entiendo y acepto</button><button id="taNo">Volver</button></div></div></div>
 <div id="verPan" class="hide"><div class="vpHd"><b>IndoorIRT · en vivo</b><span id="vpSala"></span></div><div id="vpTit"></div><div id="vpReloj"></div><div class="rk" id="vpRank"></div><div class="note" id="vpNota"></div></div>
 
 <section id="vInicio">
@@ -482,6 +504,7 @@ nav button.on svg{stroke:var(--cel)}
 </section>
 <section id="vTec" class="hide">
   <div class="atras" data-atras="1">‹ Atrás</div><div class="secTit">Técnica <small style="font-size:16px;color:var(--muted)">beta</small></div>
+  <div class="card tecAvisoC"><b>⚠ Importante</b> El análisis del video es solo orientativo y puede medir mal los ángulos. Cualquier cambio de técnica tiene que estar guiado por un entrenador o profesor de educación física, y tu condición física evaluada por un profesional. <a href="#" id="tecAvisoVer">Leer el aviso completo</a></div>
   <div class="card">
     <div class="sub">La app te guía por voz para ubicar el teléfono. Cuando la posición está bien, cuenta 3, 2, 1, graba 30 segundos de remada y analiza cada palada. El video no sale del teléfono, salvo que lo compartas.</div>
     <div class="sub" style="margin-top:10px"><b>¿Qué querés evaluar?</b></div>
@@ -506,6 +529,8 @@ nav button.on svg{stroke:var(--cel)}
     </div>
     <div class="sub" style="margin-top:10px"><b>Diagnóstico Bluetooth</b></div><div class="note" id="btDiagTxt"></div>
     <div class="row"><button id="btDiagCp">Copiar diagnóstico</button></div>
+    <div class="row"><button id="accAdmBt">Administrar acceso</button></div>
+    <div id="accAdm" class="hide"></div>
     <div class="note">«Actualizar app» baja la última versión. «Probar sin ergo» simula una remada para ver cómo funciona, sin PM5.</div>
   </div>
   <div class="card">
@@ -821,7 +846,7 @@ nav button.on svg{stroke:var(--cel)}
 
 <script>
 'use strict';
-const APP_V = 104;
+const APP_V = 107;
 const KEY = 'ergoVivo.v2', KEYH = 'ergoVivo.hist';
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -1101,13 +1126,14 @@ $('btnBorrar').onclick = () => {
 let TAB = 'inicio';
 // encabezado: siempre solo el nombre de la app (la prueba y la sección ya se leen en la pantalla)
 function tituloHdr(){ $('titulo').textContent = 'IndoorIRT'; }
+const TEC_AVISO_V = 1;   // si cambia el texto del aviso, se sube y se vuelve a pedir la aceptación
 function tab(w){
   TAB = w; tituloHdr();
   ['inicio','aju','plan','vivo','hist','comp','iv'].forEach(x => {
     $({ inicio:'vInicio', aju:'vAju', plan:'vPlan', vivo:'vVivo', hist:'vHist', comp:'vComp', iv:'vIv' }[x]).classList.toggle('hide', w !== x);
     $({ inicio:'tabInicio', aju:'tabAju', plan:'tabPlan', vivo:'tabVivo', hist:'tabHist', comp:'tabComp', iv:'tabIv' }[x]).classList.toggle('on', w === x || (x === 'inicio' && (w === 'plan' || w === 'iv' || w === 'tec')));
   });
-  $('vTec').classList.toggle('hide', w !== 'tec'); if (w === 'tec' && typeof tecListaGuard === 'function') tecListaGuard(); if (w !== 'tec' && typeof tecApagar === 'function') tecApagar();
+  $('vTec').classList.toggle('hide', w !== 'tec'); if (w === 'tec' && CFG.tecAviso !== TEC_AVISO_V) $('tecAviso').classList.remove('hide'); if (w === 'tec' && typeof tecListaGuard === 'function') tecListaGuard(); if (w !== 'tec' && typeof tecApagar === 'function') tecApagar();
   if (w === 'inicio') renderInicio();
   if (w === 'plan' || w === 'iv' || w === 'comp') { try { chkRender(); camRecordada(); } catch(e){} }
   window.scrollTo(0, 0);
@@ -1475,7 +1501,61 @@ function ingestAdd1(pace, avg, spm, hr){
   R.spm = spm || null; R.hr = hrExtVivo() ? HRX.v : ((hr && hr < 255) ? hr : null);
 }
 function ingestAdd2(w, cal){ R.wAvg = w || null; if (cal != null) R.cal = cal; R.w = R.sw || R.wAvg; }
+// ---- Control al arrancar: en las primeras paladas se verifica que el PM5 mida fuerza y tenga la prueba cargada.
+// Si no, la app frena, corta el PM5 (y reconecta si faltan datos), carga la prueba de nuevo y pide volver a largar.
+const ARR = { busy:false, ult:0 };
+function arrCartel(tit, sub, ms){
+  let el = $('arrPan'); if (!el) { el = document.createElement('div'); el.id = 'arrPan'; el.onclick = () => el.classList.add('hide'); document.body.appendChild(el); }
+  el.className = ms ? 'ok' : ''; el.innerHTML = `<div><b>${escH(tit)}</b><div>${escH(sub)}</div></div>`;
+  clearTimeout(ARR.tm); if (ms) ARR.tm = setTimeout(() => el.classList.add('hide'), ms);
+}
+function arrCheck(datosOk){
+  if ((typeof IV !== 'undefined' && IV.activo) || (typeof demo !== 'undefined' && demo) || !pmOn()) return;   // series (tienen su control), demo y sin PM5: no aplica
+  if (R.chkN == null) { R.chkN = 0; R.fc0 = BTD.n['003d'] || 0; }
+  R.chkN++; if (datosOk || (BTD.n['003d'] || 0) > R.fc0) R.chkOk = true;
+  const enCarrera = typeof COMP !== 'undefined' && COMP.sala && COMP.go;   // en plena carrera no se frena a nadie: solo se vuelve a pedir
+  if (R.chkN === 3 && !R.chkOk) arrPedir();
+  if (enCarrera || ARR.busy) return;
+  if (R.chkN === 3 && CFG.autoProg && !(typeof COMP !== 'undefined' && COMP.sala)) {
+    const P = prof(); if (compPrOk({ modo:P.modo === 'tiempo' ? 'tiempo' : 'dist', dist:P.dist }) === 0) { arrFix(`El PM5 no tenía cargada la prueba de ${tituloDe(P)} (tenía ${pmPrueba() || 'otra cosa'})`, false); return; }
+  }
+  if (R.chkN === 6 && !R.chkOk) arrFix('El PM5 no estaba mandando la fuerza ni el tiempo de drive', true);
+}
+async function arrPedir(){   // vuelve a pedir paladas y curva, sin cortar nada
+  if (!BTD.svc) return;
+  for (const id of ['0035', '003d']) { try { const ch = await BTD.svc.getCharacteristic(U(id)); await ch.stopNotifications().catch(() => {}); await ch.startNotifications(); } catch(e){} }
+}
+async function arrFix(motivo, reconectar){
+  if (ARR.busy) return;
+  if (Date.now() - ARR.ult < 180000) {   // ya se reinició hace poco y volvió a pasar: no se entra en un ciclo
+    R.chkN = 99; arrCartel('Revisá el PM5', `${motivo} y no se pudo arreglar solo. Apagá y prendé el monitor, y volvé a conectar.`);
+    avisoPM(`${motivo}. Apagá y prendé el PM5 y volvé a conectar antes de seguir.`); return;
+  }
+  ARR.busy = true; ARR.ult = Date.now();
+  R.running = false; R.tarde = true; R.chkN = 99;
+  arrCartel('Pará de remar', `${motivo}. La app está reiniciando el PM5…`); beep(330, 600);
+  try { navigator.vibrate && navigator.vibrate([300, 120, 300]); } catch(e){}
+  const dormir = ms => new Promise(r => setTimeout(r, ms));
+  try {
+    // se espera a que deje de remar (si no, el PM5 arranca otro remo libre y rechaza la prueba)
+    for (let i = 0; i < 120 && Date.now() - (PMW.movT || 0) < 2500; i++) await dormir(250);
+    arrCartel('Quedate quieto', `${motivo}. La app está reiniciando el PM5…`);
+    await liberarPM5(); await dormir(1200);
+    if (reconectar && dev && dev.gatt.connected) {
+      const n0 = BTD.n['0031'] || 0; try { dev.gatt.disconnect(); } catch(e){}
+      for (let i = 0; i < 40 && !(dev && dev.gatt.connected && (BTD.n['0031'] || 0) > n0 + 1); i++) await dormir(250);   // la app reconecta sola
+      await dormir(800);
+    }
+    resetRun(); await programarPM5(true); await dormir(1500);
+    if (CFG.autoProg && compPrOk({ modo:prof().modo === 'tiempo' ? 'tiempo' : 'dist', dist:prof().dist }) === 0) { await liberarPM5(); await dormir(1200); resetRun(); await programarPM5(true); await dormir(1500); }   // un segundo intento si el PM5 no la tomó
+    arrCartel('Volvé a largar', `El PM5 quedó en cero con ${tituloDe(prof())} cargado. Lo de recién no se guardó.`, 7000); beep(880, 300);
+  } catch(e) { arrCartel('Revisá el PM5', 'No se pudo reiniciar solo. Apagá y prendé el monitor, y volvé a conectar.'); }
+  ARR.busy = false; schedule();
+}
 function ingestStroke(dl, dt, rec, peakLb, count, avgLb, sdPm){
+  const datosOk = peakLb > 0 || dt > 0;
+  if (datosOk) PMW.fzT = Date.now();
+  if (R.running && count) arrCheck(datosOk);
   BTD.pal = (BTD.pal || 0) + 1;   // 5 paladas sin curva de fuerza: se vuelve a pedir al PM5 (una vez por conexión)
   if (BTD.pal >= 5 && !BTD.reint && BTD.svc && !BTD.n['003d']) { BTD.reint = true; (async () => { try { const ch = await BTD.svc.getCharacteristic(U('003d')); await ch.stopNotifications().catch(() => {}); await ch.startNotifications(); } catch(e){} })(); }
   R.dl = dl > 0 ? dl : null; R.ratio = dt > 0 && rec > 0 ? rec / dt : null;
@@ -1794,7 +1874,8 @@ function dibujaChart(box = $('chart'), H = 240, fs = 11){
   // Ritmo promediado cada 10 s (palada por palada es un serrucho ilegible)
   const prom = []; let bk = null;
   R.samples.forEach(q => { if (!q.p || q.d <= 15) return; const b = Math.floor(q.t / 10); if (!bk || bk.b !== b) { bk = { b, sp:0, sx:0, n:0 }; prom.push(bk); } bk.sp += q.p; bk.sx += T ? q.t : q.d; bk.n++; });
-  const pts = prom.map(b => ({ x:b.sx / b.n, p:b.sp / b.n }));
+  const pts0 = prom.map(b => ({ x:b.sx / b.n, p:b.sp / b.n }));
+  const W5 = [1, 2, 3, 2, 1], pts = pts0.map((q, i) => { let a = 0, w = 0; W5.forEach((k, j) => { const r = pts0[i + j - 2]; if (r) { a += r.p * k; w += k; } }); return { x:q.x, p:a / w }; });   // media móvil (~50 s): una tendencia armónica
   // Escala vertical: sigue a lo remado; el plan y la anterior entran solo si quedan cerca
   const sp = pts.map(q => q.p).sort((a, b) => a - b);
   let vals = [...reales, ...(parcial ? [parcial] : [])];
@@ -1823,8 +1904,11 @@ function dibujaChart(box = $('chart'), H = 240, fs = 11){
   else s += `<text x="${X(target)}" y="${H-m.b+fs+5}" text-anchor="end" fill="#9aa0a6">${eje(tr, target)}</text>`;
   const escalones = arr => arr.map((v, k) => v && tr[k] && tr[k].a < xmax && dentro(v) ? `M${X(tr[k].a)},${Y(v)}H${X(Math.min(tr[k].b, xmax))}` : '').join('');
   if (pts.length > 1) {
-    const dp = pts.map((q, j) => (j ? 'L' : 'M') + X(q.x).toFixed(1) + ',' + Y(q.p).toFixed(1)).join('');
-    s += `<path d="${dp}" fill="none" stroke="${col}" stroke-opacity=".8" stroke-width="2.2" stroke-linejoin="round"/>`;
+    const yc = v => Math.max(m.t, Math.min(H - m.b, Y(v))), q = pts.map(r => [X(r.x), yc(r.p)]), f = v => v.toFixed(1);
+    let dp = `M${f(q[0][0])},${f(q[0][1])}`;   // curva suave que pasa por los puntos (Catmull-Rom → Bézier)
+    for (let i = 0; i < q.length - 1; i++) { const a = q[i - 1] || q[i], b = q[i], c = q[i + 1], d = q[i + 2] || c;
+      dp += `C${f(b[0] + (c[0] - a[0]) / 6)},${f(b[1] + (c[1] - a[1]) / 6)} ${f(c[0] - (d[0] - b[0]) / 6)},${f(c[1] - (d[1] - b[1]) / 6)} ${f(c[0])},${f(c[1])}`; }
+    s += `<path d="${dp}" fill="none" stroke="${col}" stroke-opacity=".9" stroke-width="2.6" stroke-linecap="round"/>`;
   }
   if (P.ant.some(v => v)) s += `<path d="${escalones(P.ant)}" fill="none" stroke="#8a8f99" stroke-width="2" stroke-dasharray="6 5"/>`;
   if (!P.sinObj) s += `<path d="${escalones(P.plan)}" fill="none" stroke="${col}" stroke-width="3"/>`;
@@ -1843,6 +1927,9 @@ window.addEventListener('resize', () => schedule());
 
 /* ================= fin de la remada ================= */
 function terminar(){
+  if (!(typeof COMP !== 'undefined' && COMP.sala) && R.d < 100 && Math.max(R.pal.length, R.strokes || 0) < 10) {   // unos metros sueltos (p. ej. al cortar el PM5): no es una remada
+    R.finished = false; R.running = false; R.tarde = true; aviso(`No se guardó: fueron ${Math.round(R.d)} m sin paladas suficientes para ser una remada.`); return;
+  }
   if (!(R.t > 0) || R.cross.some(c => !(c > 0))) { R.finished = false; R.running = false; R.tarde = true; aviso('Se descartó una lectura inválida del PM5 (tiempo en cero o negativo).'); return; }
   const P = prof(), spm = R.samples.filter(q => q.spm).map(q => q.spm);
   REC = { id:Date.now().toString(36), fecha:new Date().toISOString(), nombre:CFG.activo, sinObj:!!P.sinObj, modo:P.modo === 'tiempo' ? 'tiempo' : 'dist', dist:P.dist, split:P.split,
@@ -2017,6 +2104,8 @@ const iaN = v => v == null || !isFinite(v) ? '–' : String(Math.round(v));
 const iaD = (v, d = 2) => v == null || !isFinite(v) ? '–' : (Math.round(v * 10 ** d) / 10 ** d).toFixed(d).replace('.', ',');
 // estadísticas de un grupo de paladas: técnica y forma de la curva (fuerzas en N)
 function iaGrupo(P){
+  let dA = null, kA = null;   // metros por palada: los del PM5, o la diferencia de distancia entre paladas (versiones viejas)
+  P = P.map(q => { const sd = q.sd != null ? q.sd : (dA != null && kA === q.k && q.d - dA > 2 && q.d - dA < 25 ? q.d - dA : null); dA = q.d; kA = q.k; return { ...q, sd }; });
   P = palLimpiar(P).filter(q => !q.parcial).map(q => ({ ...q, spm:q.spmOk }));   // sin la palada partida de cada intervalo y sin picos falsos de cadencia
   const lb = 4.448, m = f => { const v = P.map(f).filter(x => x != null && isFinite(x) && x > 0); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null; };
   const cs = P.filter(q => q.fc && q.fc.length > 5 && !curvaCortada(q.fc)).map(q => q.fc);
@@ -2027,21 +2116,48 @@ function iaGrupo(P){
   let f75 = null, regu = null;
   if (cs.length) { const v = cs.map(c => { const mx = Math.max(...c); return mx ? c[Math.round(.75 * (c.length - 1))] / mx : null; }).filter(x => x != null); f75 = v.length ? v.reduce((a, b) => a + b, 0) / v.length : null;
     const N = 20, nor = cs.map(c => { const mx = Math.max(...c) || 1; return Array.from({ length:N }, (_, i) => c[Math.round(i * (c.length - 1) / (N - 1))] / mx); }), pr = Array.from({ length:N }, (_, i) => nor.reduce((a, x) => a + x[i], 0) / nor.length);
-    regu = nor.length > 1 ? nor.reduce((a, x) => a + Math.sqrt(x.reduce((b, v, i) => b + (v - pr[i]) ** 2, 0) / N), 0) / nor.length : null; }
+    regu = nor.length >= 5 ? nor.reduce((a, x) => a + Math.sqrt(x.reduce((b, v, i) => b + (v - pr[i]) ** 2, 0) / N), 0) / nor.length : null; }
   const cv = f => { const v = P.map(f).filter(x => x != null && isFinite(x) && x > 0); if (v.length < 3) return null; const mu = v.reduce((a, b) => a + b, 0) / v.length; return Math.sqrt(v.reduce((a, b) => a + (b - mu) ** 2, 0) / v.length) / mu * 100; };
   return { f75, regu, cvW:cv(q => q.w), cvDl:cv(q => q.dl), n:P.length, spm:m(q => q.spm), w:m(q => q.w), dl:m(q => q.dl), dt:m(q => q.dt), rc:m(q => q.rc), pk:m(q => q.pk ? q.pk * lb : null),
     af:m(q => q.af ? q.af * lb : (q.fc && q.fc.length ? q.fc.reduce((a, b) => a + b, 0) / q.fc.length * lb : null)), sd:m(q => q.sd), hr:m(q => q.hr), dg:m(q => q.dg), curva, pico };
 }
-const iaFila = (nom, g, ritmo) => `${nom}: ritmo ${ritmo ? fmt(ritmo) : '–'} · ${iaN(g.spm)} s/m · ${iaN(g.w)} W · FC ${iaN(g.hr)} · drive ${iaD(g.dl)} m en ${iaD(g.dt)} s · recobro ${iaD(g.rc)} s · ${iaD(g.sd, 1)} m/palada · fuerza media ${iaN(g.af)} N, pico ${iaN(g.pk)} N${g.pico != null ? ` · pico de la curva al ${iaN(g.pico)}% del drive` : ''}${g.f75 != null ? ` · f75 ${iaD(g.f75)} (fuerza al 75% del drive / pico)` : ''}${g.regu != null ? ` · regularidad de la curva ${iaD(g.regu, 3)} (más bajo, más pareja)` : ''}${g.cvW != null ? ` · variación entre paladas: vatios ${iaN(g.cvW)}%, largo de drive ${iaN(g.cvDl)}%` : ''} · DF ${iaN(g.dg)}${g.curva ? ` · curva media (20 puntos, N): ${g.curva}` : ''} · ${g.n} paladas`;
+// una línea por parcial: solo lo que hay (sin campos vacíos); el tiempo de drive, si falta, se estima del ciclo de la palada
+function iaFila(nom, g, ritmo, plan){
+  const x = [`ritmo ${ritmo ? fmt(ritmo) : '–'}`];
+  if (plan) x.push(`plan ${fmt(plan)}`);
+  if (g.spm) x.push(`${iaD(g.spm, 1)} s/m`);
+  if (g.w) x.push(`${iaN(g.w)} W`);
+  if (g.hr) x.push(`FC ${iaN(g.hr)}`);
+  const dtE = !g.dt && g.spm && g.rc && 60 / g.spm - g.rc > 0.3 ? 60 / g.spm - g.rc : null;
+  if (g.dl) x.push(`drive ${iaD(g.dl)} m` + (g.dt ? ` en ${iaD(g.dt)} s` : dtE ? ` en ~${iaD(dtE)} s (estimado: ciclo menos recobro)` : ''));
+  if (g.rc) x.push(`recobro ${iaD(g.rc)} s`);
+  const dtR = g.dt || dtE; if (dtR && g.rc) x.push(`relación recobro/drive ${iaD(g.rc / dtR, 1)}`);
+  if (g.sd) x.push(`${iaD(g.sd, 1)} m/palada`);
+  if (g.af || g.pk) x.push(`fuerza media ${iaN(g.af)} N, pico ${iaN(g.pk)} N`);
+  if (g.pico != null) x.push(`pico de la curva al ${iaN(g.pico)}% del drive`);
+  if (g.f75 != null) x.push(`f75 ${iaD(g.f75)} (fuerza al 75% del drive / pico)`);
+  if (g.regu != null && g.regu > 0.0005) x.push(`regularidad de la curva ${iaD(g.regu, 3)} (más bajo, más pareja)`);
+  if (g.cvW != null) x.push(`variación entre paladas: vatios ${iaN(g.cvW)}%, largo de drive ${iaN(g.cvDl)}%`);
+  if (g.dg) x.push(`DF ${iaN(g.dg)}`);
+  if (g.curva) x.push(`curva media (20 puntos, N): ${g.curva}`);
+  x.push(`${g.n} paladas`);
+  return `${nom}: ${x.join(' · ')}`;
+}
 const IA_CONSIGNA = 'Sos entrenador/a de remo indoor (Concept2 RowErg, monitor PM5). Analizá este entrenamiento que registré con la app IndoorIRT. Decime en lenguaje simple: 1) cómo estuvo el reparto del esfuerzo y el ritmo, 2) qué muestra la técnica (largo y tiempo de drive, relación recobro/drive, metros por palada, forma y posición del pico de la curva de fuerza), 3) dos o tres cosas concretas para mejorar en la próxima. Si te adjunto los CSV (por segundo y curva de fuerza por palada), usalos para el detalle. Respondé en español.';
 function iaTextoRemada(rec, S, P){
+  if ((rec.distReal || 0) < 100 && Math.max((P && P.length) || 0, rec.strokes || 0) < 10) return null;   // unos metros sueltos: no hay nada que analizar
   const tr = tramosDe(rec.dist, rec.split, rec.modo), T = esT(rec), pt = cumDe(rec.plan, tr, rec.dist);
   let t = `${IA_CONSIGNA}\n\nDATOS\nRemero/a: ${rec.nombre} · ${new Date(rec.fecha).toLocaleString('es-AR', { hour12:false })}\nEntrenamiento: ${T ? 'tiempo fijo ' + fmt(rec.dist, 0) : 'distancia fija ' + rec.dist + ' m'}\nResultado: ${fmt(rec.tiempo)} · ${rec.distReal} m · media ${fmt(rec.tiempo / Math.max(1, rec.distReal) * 500)}/500 · ${rec.spm ?? '–'} s/m · ${rec.wAvg ?? '–'} W · FC ${rec.hrAvg ?? '–'}/${rec.hrMax ?? '–'} · drag ${rec.drag ?? '–'} · ${(P && P.length) || rec.strokes || '–'} paladas en total\n`;
-  if (!rec.sinObj) t += `Objetivo: ${res(tr, pt)} (${difRes(tr, resultado(rec), pt)})\n`;
+  if (!rec.sinObj) { const dv = resultado(rec) - pt;   // dicho en palabras para que no se confunda el signo
+    t += `Objetivo: ${res(tr, pt)} → ${Math.abs(dv) < 0.05 ? 'lo clavó' : T ? `hizo ${Math.round(Math.abs(dv))} m ${dv > 0 ? 'más' : 'menos'} que el objetivo` : `terminó ${iaD(Math.abs(dv), 1)} s ${dv > 0 ? 'más lento' : 'más rápido'} que el objetivo`}\n`; }
+  if (P && P.length) {   // si el PM5 no mandó algo, se dice claro para que no se analice
+    const sinF = !P.some(q => q.pk || q.af || (q.fc && q.fc.length)), sinDt = !P.some(q => q.dt);
+    if (sinF || sinDt) t += `IMPORTANTE: en esta remada el PM5 no envió ${[sinF && 'fuerza ni curva de fuerza', sinDt && 'tiempo de drive'].filter(Boolean).join(' ni ')}. No analices esos datos ni los supongas.\n`;
+  }
   t += '\nPOR PARCIAL\n';
   tr.forEach((x, k) => { const g = iaGrupo((P || []).filter(q => { const v = T ? q.t : q.d; return v > x.a && v <= x.b + (k === tr.length - 1 ? 1e9 : 0); }));
-    t += iaFila(`${eje(tr, x.b)}${T ? '' : ' m'}`, g, ritmoTramo(rec.cross, k, tr)) + '\n'; });
-  if (!P || !P.length) t += '(Esta remada no tiene datos por palada: se hizo con una versión anterior de la app o el PM5 no los mandó. Analizá solo con lo que hay y no pidas CSV.)\n';
+    t += iaFila(`${eje(tr, x.b)}${T ? '' : ' m'}`, g, ritmoTramo(rec.cross, k, tr), !rec.sinObj && !T && rec.plan ? rec.plan[k] : null) + '\n'; });
+  if (!P || !P.length) t += '(Esta remada no tiene datos por palada: se hizo con una versión anterior de la app. Analizá solo con lo que hay y no pidas CSV.)\n';
   return t;
 }
 function iaTextoSeries(s, S, P){
@@ -2051,7 +2167,23 @@ function iaTextoSeries(s, S, P){
   if (!P || !P.length) t += '(Esta sesión no tiene datos por palada.)\n';
   return t;
 }
-function iaAbrir(txt, cual){
+// con datos palada a palada se comparte el texto con los dos CSV (por segundo y curva de fuerza) adjuntos:
+// en el menú de compartir se elige la app de ChatGPT o de Claude y llegan las tres cosas juntas.
+async function iaAbrir(txt, cual, x){
+  if (!txt) { aviso('Esta remada es muy corta o no tiene datos para analizar.'); return; }
+  if (x && x.P && x.P.length && navigator.share && navigator.canShare) {
+    try {
+      const [a, b] = ergZone(x.S, x.P, x.ini, !!x.real), fe = new Date(x.ini).toISOString().slice(0, 10), base = (x.base || 'IndoorIRT').replace(/[^\w\-áéíóúñÁÉÍÓÚÑ]+/g, '_');
+      const files = [new File([a], `${base}_por_segundo_${fe}.csv`, { type:'text/csv' }), new File([b], `${base}_curva_de_fuerza_por_palada_${fe}.csv`, { type:'text/csv' })];
+      const t2 = txt.replace(/Si te adjunto los CSV \(por segundo y curva de fuerza por palada\), usalos para el detalle\./, 'Te adjunto dos CSV: uno por segundo y otro con la curva de fuerza de cada palada. Usalos para el detalle; no hace falta pedirlos.');
+      if (navigator.canShare({ files, text:t2 })) {
+        try { navigator.clipboard.writeText(t2).catch(() => {}); } catch(e){}
+        await navigator.share({ files, text:t2, title:'Análisis de remada' });
+        aviso(`Elegí ${cual === 'gpt' ? 'ChatGPT' : 'Claude'} en el menú: van el resumen y los dos CSV. Si el texto no aparece en el chat, pegalo (quedó copiado).`);
+        return;
+      }
+    } catch(e){ if (e && e.name === 'AbortError') return; }
+  }
   const MAX = 5500; let q = txt.length > MAX ? txt.slice(0, MAX) + '\n(recortado: el detalle completo está en los CSV)' : txt;
   try { navigator.clipboard.writeText(txt).catch(() => {}); } catch(e){}
   const url = (cual === 'gpt' ? 'https://chatgpt.com/?q=' : 'https://claude.ai/new?q=') + encodeURIComponent(q);
@@ -2106,8 +2238,9 @@ function hojaCsv(txt, file){
 $('btnCsv').onclick = () => { if (REC) bajarTexto(csvDe(REC, R.samples, R.pal), `ergo_${REC.nombre}_${REC.dist}_${REC.fecha.slice(0,10)}.csv`); };
 // lo mismo que en el Registro, al terminar (también en competencias): CSV ErgZone y análisis con IA
 $('btnEz').onclick = () => { if (!REC) return; const ini = REC.inicio || new Date(REC.fecha).getTime() - Math.round(REC.tiempo * 1000); bajarErgZone(R.samples, R.pal, ini, false, `IndoorIRT_${REC.nombre}`); };
-$('btnIaC').onclick = () => { if (REC) iaAbrir(iaTextoRemada(REC, R.samples, R.pal), 'claude'); };
-$('btnIaG').onclick = () => { if (REC) iaAbrir(iaTextoRemada(REC, R.samples, R.pal), 'gpt'); };
+const iaCtxR = () => ({ S:R.samples, P:R.pal, ini:REC.inicio || new Date(REC.fecha).getTime() - Math.round(REC.tiempo * 1000), base:`IndoorIRT_${REC.nombre}` });
+$('btnIaC').onclick = () => { if (REC) iaAbrir(iaTextoRemada(REC, R.samples, R.pal), 'claude', iaCtxR()); };
+$('btnIaG').onclick = () => { if (REC) iaAbrir(iaTextoRemada(REC, R.samples, R.pal), 'gpt', iaCtxR()); };
 function usarComoAnterior(rec){
   const P = CFG.perfiles[rec.nombre] || prof(); const tr = tramosDe(rec.dist, rec.split, rec.modo);
   if (incompleta(rec)) { aviso('Esa carrera está incompleta: no se puede usar como anterior.'); return; }
@@ -2116,6 +2249,9 @@ function usarComoAnterior(rec){
   save(); renderPlan(); renderVivo(); aviso(`Guardado como anterior de ${rec.nombre}.`);
 }
 $('btnAnt').onclick = () => { if (REC) usarComoAnterior(REC); };
+$('taOk').onclick = () => { CFG.tecAviso = TEC_AVISO_V; CFG.tecAvisoF = new Date().toISOString(); save(); $('tecAviso').classList.add('hide'); };
+$('taNo').onclick = () => { $('tecAviso').classList.add('hide'); tab('inicio'); };
+$('tecAvisoVer').onclick = e => { e.preventDefault(); $('tecAviso').classList.remove('hide'); };
 $('btnNuevo').onclick = async () => { await liberarPM5(); resetRun(); aviso(''); renderVivo(); if (dev && dev.gatt.connected && CFG.autoProg) setTimeout(() => programarPM5(true), 900); };
 /* ---- diálogo al terminar ---- */
 function abrirMenu(){
@@ -2310,7 +2446,7 @@ $('hLista').addEventListener('click', async e => {
   const id = e.target.closest('details').dataset.id, H = loadHist(), r = H.find(x => x.id === id); if (!r) return;
   if (act === 'ia') { let c = IA_CACHE[r.id] || {};
     if (r.pal && !(c.P && c.P.length)) { delete IA_CACHE[r.id]; await iaPrecargar(r.id, r.id + '_s', r.id + '_p'); c = IA_CACHE[r.id] || {}; }   // por si la precarga no había terminado
-    iaAbrir(iaTextoRemada(r, c.S, c.P), bt.dataset.ia); return; }
+    iaAbrir(iaTextoRemada(r, c.S, c.P), bt.dataset.ia, { S:c.S, P:c.P, ini:r.inicio || new Date(r.fecha).getTime() - Math.round(r.tiempo * 1000), base:`IndoorIRT_${r.nombre}` }); return; }
   if (act === 'wa') waDirecto(textoDe(r));
   else if (act === 'share') { let b = null; if (r.collage) { try { b = await idb.get(r.id); } catch(e){} } compartir(b, `${r.fecha.slice(0,10)}_${r.nombre}_resumen.jpg`, textoDe(r)); }
   else if (act === 'ant') usarComoAnterior(r);
@@ -2349,7 +2485,7 @@ let dev = null, ctrlCh = null, intentos = 0, manual = false;
 const u16 = (v, o) => v.getUint8(o) | (v.getUint8(o+1) << 8);
 const u24 = (v, o) => v.getUint8(o) | (v.getUint8(o+1) << 8) | (v.getUint8(o+2) << 16);
 const PMW = { dur:0, tipo:0, ws:null, d:0 };   // entrenamiento cargado en el PM5: duración (m o centésimas de s) y tipo (0x80 distancia, 0 tiempo)
-function onGeneral(v){ if (v.byteLength >= 10) { PMW.ws = v.getUint8(8); PMW.d = u24(v, 3) / 10; } if (v.byteLength >= 18) { PMW.dur = u24(v, 14); PMW.tipo = v.getUint8(17); } if (v.byteLength >= 10) ingestGeneral(u24(v,0)/100, u24(v,3)/10, v.getUint8(8), v.byteLength > 18 ? v.getUint8(18) : null, v.getUint8(6)); }
+function onGeneral(v){ if (v.byteLength >= 10) { const dN = u24(v, 3) / 10; if (Math.abs(dN - PMW.d) > 0.2) PMW.movT = Date.now(); PMW.ws = v.getUint8(8); PMW.d = dN; } if (v.byteLength >= 18) { PMW.dur = u24(v, 14); PMW.tipo = v.getUint8(17); } if (v.byteLength >= 10) ingestGeneral(u24(v,0)/100, u24(v,3)/10, v.getUint8(8), v.byteLength > 18 ? v.getUint8(18) : null, v.getUint8(6)); }
 function onAdd1(v){ if (v.byteLength >= 11) ingestAdd1(u16(v,7)/100, u16(v,9)/100, v.getUint8(5), v.getUint8(6)); }
 function onAdd2(v){ if (v.byteLength >= 6) ingestAdd2(u16(v,4), v.byteLength >= 8 ? u16(v,6) : null); }
 function onStroke(v){ if (v.byteLength >= 20) ingestStroke(v.getUint8(6)/100, v.getUint8(7)/100, u16(v,8)/100, u16(v,12)/10, u16(v,18), u16(v,14)/10, u16(v,10)/100); }
@@ -2419,6 +2555,20 @@ function pm5Ocupado(explicito){
   if (WT_SERIES.includes(R.wtype) && R.wstate === 0) return 'el PM5 tiene series cargadas en el monitor (si querés otra cosa, elegila en la app)';
   return '';
 }
+// Al conectar: el PM5 queda en cero sí o sí, sin restos de entrenamientos anteriores.
+// · series de la app en curso (reconexión en medio de las series) o ya pasadas al PM5: no se toca nada
+// · armando series en la app: se corta lo que haya quedado andando; las series se pasan con su botón
+// · lo demás: se corta lo que tenga el PM5 (otra prueba, un remo libre, series cargadas a mano) y se carga la prueba de la app
+async function pmAlConectar(){
+  if (R.running || !dev || !dev.gatt.connected) return;
+  if ((typeof IV !== 'undefined' && IV.activo) || (typeof IVC !== 'undefined' && IVC.enPM5)) return;
+  if (TAB === 'iv') {
+    const enMarcha = (typeof PMW.ws === 'number' && !WS_LIBRE.includes(PMW.ws)) || PMW.d > 0.5 || R.d > 0.5;
+    if (enMarcha) { await liberarPM5(); resetRun(); }
+    return;
+  }
+  resetRun(); await programarPM5(true);
+}
 let progOcup = false;   // dos pedidos seguidos (p. ej. al entrar a una sala) no se pisan: el segundo se descarta
 async function programarPM5(explicito){
   if (progOcup) return; progOcup = true;
@@ -2475,8 +2625,10 @@ const BT_NOM = { '0031':'estado', '0032':'ritmo', '0033':'parcial', '0035':'pala
 async function suscribir(svc, id, fn){
   try {
     const ch = await svc.getCharacteristic(U(id));
-    ch.addEventListener('characteristicvaluechanged', e => { const t = Date.now(); BTD.n[id] = (BTD.n[id] || 0) + 1;
-      if ((id === '0031' || id === '0080') && BTD.ult[id] && R.d > 0) BTD.hueco = Math.max(BTD.hueco, t - BTD.ult[id]); BTD.ult[id] = t; fn(e.target.value); });
+    const vie = (BTD.h || (BTD.h = {}))[id]; if (vie) try { vie.ch.removeEventListener('characteristicvaluechanged', vie.fn); } catch(e){}
+    const fnH = e => { const t = Date.now(); BTD.n[id] = (BTD.n[id] || 0) + 1;
+      if ((id === '0031' || id === '0080') && BTD.ult[id] && R.d > 0) BTD.hueco = Math.max(BTD.hueco, t - BTD.ult[id]); BTD.ult[id] = t; fn(e.target.value); };
+    ch.addEventListener('characteristicvaluechanged', fnH); BTD.h[id] = { ch, fn:fnH };
     await ch.startNotifications(); BTD.sub[id] = 'ok';
   } catch(e) { BTD.sub[id] = 'no'; throw e; }
 }
@@ -2503,7 +2655,8 @@ async function abrirGatt(){
   estado('Conectado · ' + (dev.name || 'PM5'));
   $('btnCon').textContent = 'Desconectar'; $('pmBar').classList.remove('hide'); pmEst('PM5 conectado');
   pedirWakeLock();
-  if (CFG.autoProg && !R.running) setTimeout(() => programarPM5(false), 2000);   // espera el primer estado del PM5
+  // al conectar, el PM5 queda en cero con la prueba de la app sí o sí: se corta lo que haya quedado (otra prueba, un remo libre, la de ayer)
+  if (CFG.autoProg && !R.running) setTimeout(pmAlConectar, 2000);   // espera el primer estado del PM5
 }
 const esIOS = () => /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 const MSG_IOS = 'En iPhone, Safari y Chrome no permiten Bluetooth desde una página web. Instalá el navegador Bluefy (gratis en la App Store), abrí la app desde ahí y conectá el PM5.';
@@ -3053,6 +3206,15 @@ function compRecall(s){
   }
   if (COMP.rlAck !== s.rl) { COMP.rlAck = s.rl; fb('PATCH', `${COMP.sala}/rem/${COMP.id}`, { rdy:s.rl, sa:null }).catch(() => { COMP.rlAck = null; }); }
 }
+// antes de largar: si el remero hizo paladas de calentamiento, al quedarse quieto la app deja el PM5 en cero con la prueba
+function compLimpiar(s, n){
+  if (COMP.mirar || COMP.esArb || COMP.rlBusy || ARR.busy || !pmOn() || !CFG.autoProg) return;
+  const yo = (s.rem || {})[COMP.id]; if (!yo || yo.dq) return;
+  if (!(PMW.d > 0.5 || R.running || R.d > 0.5) || mvAhora() || Date.now() - (PMW.movT || 0) < 4000) { COMP.limpK = null; return; }   // espera 4 s quieto
+  if (!COMP.limpK) { COMP.limpK = n; return; }
+  COMP.limpK = null; COMP.rlBusy = true;
+  (async () => { try { R.running = false; R.tarde = true; await liberarPM5(); await new Promise(r => setTimeout(r, 1500)); resetRun(); if (CFG.autoProg) await programarPM5(true); compMsg('Listo: tu PM5 quedó en cero con la prueba cargada.'); } catch(e){} COMP.rlBusy = false; })();
+}
 // quien dirige (el árbitro, o el que armó la sala si no hay árbitro) larga de nuevo cuando todos están quietos y en cero
 function compRelanzar(s, n){
   if (COMP.relLanz === s.rl) return;
@@ -3090,7 +3252,7 @@ function compPrOk(s){   // 1: el PM5 tiene la prueba de la sala · 0: tiene otra
 }
 function compChk(s){
   const hr = (typeof hrExtVivo === 'function' && hrExtVivo()) || R.hr > 0;
-  return { pm:pmOn(), pr:compPrOk(s), pq:pmPrueba(), cero:!R.running && !R.finished && R.d < 0.5 && PMW.d < 0.5 && (PMW.ws == null || PMW.ws === 0), cam:!!CAM.stream, hr:!!hr };
+  return { pm:pmOn(), pr:compPrOk(s), pq:pmPrueba(), cero:!R.running && !R.finished && R.d < 0.5 && PMW.d < 0.5 && (PMW.ws == null || PMW.ws === 0), fz:!!(PMW.fzT && Date.now() - PMW.fzT < 15 * 60000), cam:!!CAM.stream, hr:!!hr };
 }
 function ckEstado(e, s){   // {c:'v'|'a'|'r', f:[problemas]}
   const k = e.ck, f = [];
@@ -3099,6 +3261,8 @@ function ckEstado(e, s){   // {c:'v'|'a'|'r', f:[problemas]}
   if (!k) return { c:'a', f:['app sin actualizar'] };
   const want = tituloDe({ modo:s.modo, dist:s.dist, split:s.split });
   if (k.pr === 0) f.push(`PM5 en ${k.pq || 'otra prueba'}, no en ${want}`);
+  if (k.fz === undefined) f.push('app desactualizada: cerrala y abrila de nuevo');
+  else if (!k.fz) f.push('hacé unas paladas para probar que el PM5 mida la fuerza');
   if (!k.cero) f.push('PM5 no está en cero');
   const rojo = f.length > 0;
   if (k.pr == null) f.push('no se pudo leer la prueba del PM5');
@@ -3123,6 +3287,7 @@ async function compTick(){
     COMP.data = s; COMP.err = 0;
     const n = srvNow();
     if (s.estado === 'relargada') { compRecall(s); if (s.arb ? COMP.esArb : COMP.host) compRelanzar(s, n); }
+    else if (!s.t1 && !s.prueba) compLimpiar(s, n);
     if (s.t0 && n >= s.t0) COMP.go = true;
     if (COMP.esArb) arbControl(s, n);
     const yo0 = s.rem && s.rem[COMP.id];
@@ -3841,7 +4006,7 @@ function ivRenderHist(){
 function ivHistClick(e){
   const b = e.target.closest('button'); if (!b) return;
   const H = ivLoadH();
-  if (b.dataset.ivid) { const s = H.find(x => String(x.id) === b.dataset.ivid), c = IA_CACHE['iv' + b.dataset.ivid] || {}; if (s) iaAbrir(iaTextoSeries(s, c.S, c.P), b.dataset.ia); return; }
+  if (b.dataset.ivid) { const s = H.find(x => String(x.id) === b.dataset.ivid), c = IA_CACHE['iv' + b.dataset.ivid] || {}; if (s) iaAbrir(iaTextoSeries(s, c.S, c.P), b.dataset.ia, { S:c.S, P:c.P, real:true, ini:c.S && c.S.length ? c.S[0].ms : (s.id || new Date(s.fecha).getTime()), base:`IndoorIRT_series_${s.nombre || CFG.activo}` }); return; }
   if (b.dataset.wa) { const s = H.find(x => String(x.id) === b.dataset.wa); if (s) compartir(null, null, ivTexto(s)); }
   if (b.dataset.col) { const s = H.find(x => String(x.id) === b.dataset.col); if (s) idb.get('iv' + s.id).then(bl => compartir(bl, `${s.fecha.slice(0, 10)}_series.jpg`, ivTexto(s))).catch(() => compartir(null, null, ivTexto(s))); }
   if (b.dataset.csv) { const s = H.find(x => String(x.id) === b.dataset.csv); if (s) (async () => { let S = null, P = null; try { S = muestrasDe(await idb.get('ivs' + s.id)); } catch(e){} try { P = palDe(await idb.get('ivp' + s.id)); } catch(e){} bajarTexto(ivCsv(s, S, P), `series_${(s.nombre || CFG.activo)}_${s.fecha.slice(0, 10)}.csv`); })(); }
@@ -5110,11 +5275,78 @@ function linkParam(k){
   COMP.ver = true; $('cCod').value = q.toUpperCase().slice(0, 4); tab('comp'); compUnir(q, true);
   setInterval(verRender, 500);
 })();
+// ---- Acceso: prueba cerrada con un código del grupo ----
+// El código (guardado como hash en la base) lo pone y lo cambia el administrador desde Ajustes. Mientras no haya código, la app está abierta.
+// Quien ya entró sigue entrando aunque se cambie el código; el administrador puede dar de baja un teléfono.
+const ACC = { h:null, a:null };
+async function accHash(t, sal){ const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode((sal || 'indoorirt:') + String(t).trim().toLowerCase())); return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join(''); }
+function accRegistrar(nuevo){ const pa = { n:CFG.accNom || CFG.activo || '', u:{ '.sv':'timestamp' }, v:APP_V }; if (nuevo) pa.t = { '.sv':'timestamp' }; return fb('PATCH', `_acceso/u/${COMP.id}`, pa).catch(() => {}); }
+function accPedir(msg){ $('acceso').classList.remove('hide'); $('acMsg').textContent = msg || ''; if (!$('acNom').value && CFG.accNom) $('acNom').value = CFG.accNom; }
+async function accInicio(){
+  if (COMP.ver) return;   // ver una transmisión no pide código
+  let a; try { a = await fb('GET', '_acceso'); } catch(e){ a = undefined; }
+  if (a === undefined) { if (CFG.accHay && !CFG.acc) accPedir('Para entrar la primera vez necesitás internet.'); return; }
+  if (!a || !a.h) return;   // todavía no hay código: la app sigue abierta
+  if (!CFG.accHay) { CFG.accHay = true; save(); }
+  const baja = !!(a.b && a.b[COMP.id]);
+  if (CFG.acc && !baja) { accRegistrar(false); return; }
+  if (baja && CFG.acc) { CFG.acc = false; save(); }
+  ACC.h = a.h; accPedir(baja ? 'El administrador dio de baja este teléfono. Si es un error, hablá con él.' : '');
+}
+$('acOk').onclick = async () => {
+  const nom = $('acNom').value.trim(), cod = $('acCod').value.trim();
+  if (nom.length < 3) { $('acMsg').textContent = 'Poné tu nombre y apellido.'; return; }
+  if (!cod) { $('acMsg').textContent = 'Poné el código.'; return; }
+  let a; try { a = await fb('GET', '_acceso'); } catch(e){ $('acMsg').textContent = 'Sin conexión: probá de nuevo con internet.'; return; }
+  if (a && a.b && a.b[COMP.id]) { $('acMsg').textContent = 'Este teléfono está dado de baja. Hablá con el administrador.'; return; }
+  if (a && a.h && await accHash(cod) !== a.h) { $('acMsg').textContent = 'Código incorrecto.'; return; }
+  CFG.acc = true; CFG.accNom = nom; save(); await accRegistrar(true);
+  $('acceso').classList.add('hide'); $('acCod').value = '';
+};
+// panel del administrador (Ajustes): PIN propio; la primera vez se elige el PIN y el código del grupo
+$('accAdmBt').onclick = () => { const el = $('accAdm'); el.classList.toggle('hide'); if (!el.classList.contains('hide')) accAdmPin(); };
+function accAdmPin(msg){
+  $('accAdm').innerHTML = `<div class="sub" style="margin-top:8px">PIN de administrador</div><input id="aaPin" type="password" inputmode="numeric" autocomplete="off"><div class="row"><button id="aaEnt">Entrar</button></div><div class="note">${escH(msg || '')}</div>`;
+  $('aaEnt').onclick = async () => {
+    const pin = $('aaPin').value.trim(); if (pin.length < 4) { accAdmPin('El PIN tiene que tener al menos 4 caracteres.'); return; }
+    let a; try { a = await fb('GET', '_acceso'); } catch(e){ accAdmPin('Sin conexión.'); return; }
+    if (!a || !a.adm) { accAdmPrimera(pin); return; }
+    if (await accHash(pin, 'adm:') !== a.adm) { accAdmPin('PIN incorrecto.'); return; }
+    ACC.pin = pin; accAdmVer(a);
+  };
+}
+function accAdmPrimera(pin){
+  $('accAdm').innerHTML = `<div class="sub" style="margin-top:8px"><b>Primera configuración</b>. El PIN que pusiste queda como PIN de administrador (no lo pierdas). Ahora elegí el código para el grupo de prueba.</div><input id="aaCod" autocomplete="off" autocapitalize="off" placeholder="código del grupo"><div class="row"><button id="aaGuarda" class="pri">Activar prueba cerrada</button></div><div class="note" id="aaMsg"></div>`;
+  $('aaGuarda').onclick = async () => {
+    const cod = $('aaCod').value.trim(); if (cod.length < 4) { $('aaMsg').textContent = 'El código tiene que tener al menos 4 caracteres.'; return; }
+    try { await fb('PATCH', '_acceso', { adm:await accHash(pin, 'adm:'), h:await accHash(cod) }); } catch(e){ $('aaMsg').textContent = 'No se pudo guardar: ' + e.message; return; }
+    CFG.acc = true; CFG.accHay = true; if (!CFG.accNom) CFG.accNom = CFG.activo; save(); await accRegistrar(true);
+    ACC.pin = pin; accAdmVer(await fb('GET', '_acceso'), 'Listo: desde ahora la app pide el código. Pasáselo al grupo de prueba.');
+  };
+}
+function accAdmVer(a, msg){
+  const U = Object.entries((a && a.u) || {}).sort((x, y) => (y[1].u || 0) - (x[1].u || 0)), B = (a && a.b) || {};
+  const f = t => t ? new Date(t).toLocaleString('es-AR', { day:'2-digit', month:'2-digit', hour:'2-digit', minute:'2-digit' }) : '–';
+  $('accAdm').innerHTML = `<div class="note" style="color:#8fd19e">${escH(msg || '')}</div>
+    <div class="sub" style="margin-top:8px"><b>Cambiar el código del grupo</b> (los que ya entraron siguen entrando)</div>
+    <input id="aaCod" autocomplete="off" autocapitalize="off" placeholder="código nuevo"><div class="row"><button id="aaCamb">Cambiar código</button></div>
+    <div class="sub" style="margin-top:12px"><b>Quién usa la app</b> · ${U.length} teléfono${U.length === 1 ? '' : 's'}</div>
+    ${U.map(([id, u]) => `<div class="accU${B[id] ? ' baja' : ''}"><span><b>${escH(u.n || 'sin nombre')}</b>${id === COMP.id ? ' (este teléfono)' : ''}<br><small>entró ${f(u.t)} · último uso ${f(u.u)} · v${u.v || '?'}</small></span>${id === COMP.id ? '' : `<button data-aab="${id}">${B[id] ? 'Reactivar' : 'Dar de baja'}</button>`}</div>`).join('') || '<div class="note">Todavía nadie entró con el código.</div>'}`;
+  $('aaCamb').onclick = async () => {
+    const cod = $('aaCod').value.trim(); if (cod.length < 4) { accAdmVer(a, 'El código tiene que tener al menos 4 caracteres.'); return; }
+    try { await fb('PATCH', '_acceso', { h:await accHash(cod) }); accAdmVer(await fb('GET', '_acceso'), 'Código cambiado. Los nuevos van a necesitar este.'); } catch(e){ accAdmVer(a, 'No se pudo cambiar: ' + e.message); }
+  };
+  $('accAdm').querySelectorAll('[data-aab]').forEach(b => b.onclick = async () => {
+    const id = b.dataset.aab;
+    try { if (B[id]) await fb('DELETE', `_acceso/b/${id}`); else await fb('PATCH', '_acceso/b', { [id]:true }); accAdmVer(await fb('GET', '_acceso')); } catch(e){ accAdmVer(a, 'No se pudo: ' + e.message); }
+  });
+}
 (() => {   // link de invitación: ?sala=ABCD
   const q = linkParam('sala');
   if (!q) return;
   $('cCod').value = q.toUpperCase().slice(0, 4); tab('comp'); compUnir(q, false);
 })();
+accInicio();
 </script>
 </body>
 </html>
