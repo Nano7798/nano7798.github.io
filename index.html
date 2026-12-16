@@ -477,9 +477,9 @@ nav button.on svg{stroke:var(--cel)}
 <div id="cuenta" class="hide"></div>
 <div id="acceso" class="hide"><div class="acBox"><b class="acTit">IndoorIRT · prueba cerrada</b>
 <div class="sub">La app está en prueba con un grupo cerrado. Para entrar, poné tu nombre y el código que te pasó el administrador.</div>
-<span class="lbl">Nombre y apellido</span><input id="acNom" autocomplete="name">
+<div id="acForm"><span class="lbl">Nombre y apellido</span><input id="acNom" autocomplete="name">
 <span class="lbl">Código</span><input id="acCod" autocomplete="off" autocapitalize="off">
-<div class="row"><button id="acOk" class="pri">Entrar</button></div>
+<div class="row"><button id="acOk" class="pri">Entrar</button></div></div>
 <div class="note" id="acMsg"></div>
 <div class="note">Se registra tu nombre, la versión de la app y cuándo la usás, solo para controlar la prueba.</div></div></div>
 <div id="tecAviso" class="hide"><div class="taBox"><b class="taTit">Antes de usar el análisis de video</b><ul><li>La app está <b>en etapa de prueba</b>. Es una ayuda para entrenar, no reemplaza a un entrenador, a un profesor de educación física ni a un médico.</li>
@@ -529,6 +529,7 @@ nav button.on svg{stroke:var(--cel)}
     </div>
     <div class="sub" style="margin-top:10px"><b>Diagnóstico Bluetooth</b></div><div class="note" id="btDiagTxt"></div>
     <div class="row"><button id="btDiagCp">Copiar diagnóstico</button></div>
+    <div class="note" id="accEst"></div>
     <div class="row"><button id="accAdmBt">Administrar acceso</button></div>
     <div id="accAdm" class="hide"></div>
     <div class="note">«Actualizar app» baja la última versión. «Probar sin ergo» simula una remada para ver cómo funciona, sin PM5.</div>
@@ -846,7 +847,7 @@ nav button.on svg{stroke:var(--cel)}
 
 <script>
 'use strict';
-const APP_V = 107;
+const APP_V = 108;
 const KEY = 'ergoVivo.v2', KEYH = 'ergoVivo.hist';
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -5281,18 +5282,27 @@ function linkParam(k){
 const ACC = { h:null, a:null };
 async function accHash(t, sal){ const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode((sal || 'indoorirt:') + String(t).trim().toLowerCase())); return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join(''); }
 function accRegistrar(nuevo){ const pa = { n:CFG.accNom || CFG.activo || '', u:{ '.sv':'timestamp' }, v:APP_V }; if (nuevo) pa.t = { '.sv':'timestamp' }; return fb('PATCH', `_acceso/u/${COMP.id}`, pa).catch(() => {}); }
-function accPedir(msg){ $('acceso').classList.remove('hide'); $('acMsg').textContent = msg || ''; if (!$('acNom').value && CFG.accNom) $('acNom').value = CFG.accNom; }
+function accPedir(msg, form = true){ $('acceso').classList.remove('hide'); $('acForm').classList.toggle('hide', !form); $('acMsg').textContent = msg || ''; if (!$('acNom').value && CFG.accNom) $('acNom').value = CFG.accNom; }
+function accEstado(t){ ACC.est = t; const el = $('accEst'); if (el) el.textContent = 'Acceso: ' + t; }
+// Si este teléfono todavía no entró con el código, la app queda tapada hasta poder consultar la base: nunca pasa sin verificar.
 async function accInicio(){
-  if (COMP.ver) return;   // ver una transmisión no pide código
-  let a; try { a = await fb('GET', '_acceso'); } catch(e){ a = undefined; }
-  if (a === undefined) { if (CFG.accHay && !CFG.acc) accPedir('Para entrar la primera vez necesitás internet.'); return; }
-  if (!a || !a.h) return;   // todavía no hay código: la app sigue abierta
+  if (COMP.ver) { $('acceso').classList.add('hide'); return; }   // ver una transmisión no pide código
+  clearTimeout(ACC.rt);
+  if (!CFG.acc) accPedir('Verificando el acceso…', false);
+  let a; try { a = await fb('GET', '_acceso'); } catch(e){
+    accEstado(`no se pudo consultar la base (${e.message}).`);
+    if (!CFG.acc) { accPedir(`No se pudo verificar el acceso (${e.message}). Revisá la conexión: reintento solo en unos segundos.`, false); ACC.rt = setTimeout(accInicio, 8000); }
+    return;
+  }
+  if (!a || !a.h) { accEstado('prueba abierta: todavía no hay código.'); $('acceso').classList.add('hide'); return; }
   if (!CFG.accHay) { CFG.accHay = true; save(); }
   const baja = !!(a.b && a.b[COMP.id]);
-  if (CFG.acc && !baja) { accRegistrar(false); return; }
+  if (CFG.acc && !baja) { accEstado(`prueba cerrada activa · este teléfono habilitado (${CFG.accNom || CFG.activo}).`); $('acceso').classList.add('hide'); accRegistrar(false); return; }
   if (baja && CFG.acc) { CFG.acc = false; save(); }
+  accEstado(baja ? 'este teléfono está dado de baja.' : 'prueba cerrada activa · falta poner el código.');
   ACC.h = a.h; accPedir(baja ? 'El administrador dio de baja este teléfono. Si es un error, hablá con él.' : '');
 }
+document.addEventListener('visibilitychange', () => { if (!document.hidden && !CFG.acc) accInicio(); });   // al volver a la app se verifica de nuevo
 $('acOk').onclick = async () => {
   const nom = $('acNom').value.trim(), cod = $('acCod').value.trim();
   if (nom.length < 3) { $('acMsg').textContent = 'Poné tu nombre y apellido.'; return; }
@@ -5301,9 +5311,10 @@ $('acOk').onclick = async () => {
   if (a && a.b && a.b[COMP.id]) { $('acMsg').textContent = 'Este teléfono está dado de baja. Hablá con el administrador.'; return; }
   if (a && a.h && await accHash(cod) !== a.h) { $('acMsg').textContent = 'Código incorrecto.'; return; }
   CFG.acc = true; CFG.accNom = nom; save(); await accRegistrar(true);
-  $('acceso').classList.add('hide'); $('acCod').value = '';
+  $('acceso').classList.add('hide'); $('acCod').value = ''; accEstado(`prueba cerrada activa · este teléfono habilitado (${nom}).`);
 };
 // panel del administrador (Ajustes): PIN propio; la primera vez se elige el PIN y el código del grupo
+if (!ACC.est) accEstado('consultando…');
 $('accAdmBt').onclick = () => { const el = $('accAdm'); el.classList.toggle('hide'); if (!el.classList.contains('hide')) accAdmPin(); };
 function accAdmPin(msg){
   $('accAdm').innerHTML = `<div class="sub" style="margin-top:8px">PIN de administrador</div><input id="aaPin" type="password" inputmode="numeric" autocomplete="off"><div class="row"><button id="aaEnt">Entrar</button></div><div class="note">${escH(msg || '')}</div>`;
@@ -5319,8 +5330,11 @@ function accAdmPrimera(pin){
   $('accAdm').innerHTML = `<div class="sub" style="margin-top:8px"><b>Primera configuración</b>. El PIN que pusiste queda como PIN de administrador (no lo pierdas). Ahora elegí el código para el grupo de prueba.</div><input id="aaCod" autocomplete="off" autocapitalize="off" placeholder="código del grupo"><div class="row"><button id="aaGuarda" class="pri">Activar prueba cerrada</button></div><div class="note" id="aaMsg"></div>`;
   $('aaGuarda').onclick = async () => {
     const cod = $('aaCod').value.trim(); if (cod.length < 4) { $('aaMsg').textContent = 'El código tiene que tener al menos 4 caracteres.'; return; }
-    try { await fb('PATCH', '_acceso', { adm:await accHash(pin, 'adm:'), h:await accHash(cod) }); } catch(e){ $('aaMsg').textContent = 'No se pudo guardar: ' + e.message; return; }
-    CFG.acc = true; CFG.accHay = true; if (!CFG.accNom) CFG.accNom = CFG.activo; save(); await accRegistrar(true);
+    const hA = await accHash(pin, 'adm:'), hC = await accHash(cod);
+    try { await fb('PATCH', '_acceso', { adm:hA, h:hC }); } catch(e){ $('aaMsg').textContent = `La base de datos no aceptó guardar el código (${e.message}). La prueba sigue abierta.`; return; }
+    let chk = null; try { chk = await fb('GET', '_acceso'); } catch(e){}
+    if (!chk || chk.h !== hC || chk.adm !== hA) { $('aaMsg').textContent = 'Se mandó el código pero al volver a leerlo no está guardado. La prueba sigue abierta.'; return; }
+    CFG.acc = true; CFG.accHay = true; if (!CFG.accNom) CFG.accNom = CFG.activo; save(); await accRegistrar(true); accEstado(`prueba cerrada activa · este teléfono habilitado (${CFG.accNom}).`);
     ACC.pin = pin; accAdmVer(await fb('GET', '_acceso'), 'Listo: desde ahora la app pide el código. Pasáselo al grupo de prueba.');
   };
 }
@@ -5334,7 +5348,8 @@ function accAdmVer(a, msg){
     ${U.map(([id, u]) => `<div class="accU${B[id] ? ' baja' : ''}"><span><b>${escH(u.n || 'sin nombre')}</b>${id === COMP.id ? ' (este teléfono)' : ''}<br><small>entró ${f(u.t)} · último uso ${f(u.u)} · v${u.v || '?'}</small></span>${id === COMP.id ? '' : `<button data-aab="${id}">${B[id] ? 'Reactivar' : 'Dar de baja'}</button>`}</div>`).join('') || '<div class="note">Todavía nadie entró con el código.</div>'}`;
   $('aaCamb').onclick = async () => {
     const cod = $('aaCod').value.trim(); if (cod.length < 4) { accAdmVer(a, 'El código tiene que tener al menos 4 caracteres.'); return; }
-    try { await fb('PATCH', '_acceso', { h:await accHash(cod) }); accAdmVer(await fb('GET', '_acceso'), 'Código cambiado. Los nuevos van a necesitar este.'); } catch(e){ accAdmVer(a, 'No se pudo cambiar: ' + e.message); }
+    const hC = await accHash(cod);
+    try { await fb('PATCH', '_acceso', { h:hC }); const chk = await fb('GET', '_acceso'); accAdmVer(chk, chk && chk.h === hC ? 'Código cambiado y verificado. Los nuevos van a necesitar este.' : 'Se mandó pero al volver a leerlo no está guardado: probá de nuevo.'); } catch(e){ accAdmVer(a, 'No se pudo cambiar: ' + e.message); }
   };
   $('accAdm').querySelectorAll('[data-aab]').forEach(b => b.onclick = async () => {
     const id = b.dataset.aab;
