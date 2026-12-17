@@ -496,8 +496,8 @@ nav button.on svg{stroke:var(--cel)}
   <div id="hListaCrear">
     <div class="opc" data-go="d"><div class="ic"><svg viewBox="0 0 24 24"><path d="M3 5v14M21 5v14M6 12h12M14 8l4 4-4 4"/></svg></div><span>Distancia<small>Un tramo por metros</small></span><i>›</i></div>
     <div class="opc" data-go="t"><div class="ic"><svg viewBox="0 0 24 24"><circle cx="12" cy="13" r="7"/><path d="M12 13l3-3M10 3h4M12 3v3"/></svg></div><span>Tiempo<small>Un tramo por minutos</small></span><i>›</i></div>
-    <div class="opc" data-go="c"><div class="ic"><svg viewBox="0 0 24 24"><path d="M4 4v16h16M8 16V9M11 16V9M14 16V9M17 16V9"/></svg></div><span>Series iguales<small>Mismo tramo y descanso</small></span><i>›</i></div>
-    <div class="opc" data-go="v"><div class="ic"><svg viewBox="0 0 24 24"><path d="M4 4v16h16M8 16V8M11 16v-4M14 16V6M17 16v-6"/></svg></div><span>Series a medida<small>Cada serie distinta</small></span><i>›</i></div>
+    <div class="opc" data-go="c"><div class="ic"><svg viewBox="0 0 24 24"><path d="M4 4v16h16M8 16V9M11 16V9M14 16V9M17 16V9"/></svg></div><span>Intervalos fijos<small>Mismo tramo y descanso</small></span><i>›</i></div>
+    <div class="opc" data-go="v"><div class="ic"><svg viewBox="0 0 24 24"><path d="M4 4v16h16M8 16V8M11 16v-4M14 16V6M17 16v-6"/></svg></div><span>Intervalos variables<small>Cada intervalo distinto</small></span><i>›</i></div>
     <div class="opc" data-go="tec"><div class="ic"><svg viewBox="0 0 24 24"><circle cx="9" cy="5" r="2"/><path d="M9 7l-1 6 5 2 2 6M8 13l-4 4M13 15h7M6 21h14"/></svg></div><span>Técnica (beta)<small>Te filmás de costado y la app analiza la palada</small></span><i>›</i></div>
   </div>
   <div id="hListaRec" class="hide"></div>
@@ -803,29 +803,29 @@ nav button.on svg{stroke:var(--cel)}
   </div>
   <div id="ivCamSlot"></div>
   <div id="ivSetup">
-    <div class="card">
-      <div class="lbl">Armar series</div>
-      <div class="row"><div><span class="lbl">Cantidad</span><input id="ivGenN" value="8" inputmode="numeric"></div>
-        <div><span class="lbl">Tipo de serie</span><select id="ivGenModo"><option value="d">Por metros</option><option value="t">Por tiempo</option></select></div></div>
-      <div class="row"><div><span class="lbl" id="ivGenValLbl">Metros de cada serie</span><input id="ivGenVal" value="200" inputmode="decimal"></div>
-        <div><span class="lbl">Descanso</span><input id="ivGenRest" value="1:00" inputmode="text" placeholder="1:30 o 130"></div>
+    <div class="hTabs" id="ivTipoSel"><button data-ivt="fijo">Intervalos fijos</button><button data-ivt="var">Intervalos variables</button></div>
+    <div class="card" id="ivFijoCard">
+      <div class="lbl">Intervalos fijos</div><div class="sub">Todos iguales: misma distancia o tiempo y mismo descanso.</div>
+      <div class="row"><div><span class="lbl">Cantidad</span><input id="ivGenN" inputmode="numeric"></div>
+        <div><span class="lbl">Tipo</span><select id="ivGenModo"><option value="d">Por metros</option><option value="t">Por tiempo</option></select></div></div>
+      <div class="row"><div><span class="lbl" id="ivGenValLbl">Metros de cada uno</span><input id="ivGenVal" inputmode="decimal"></div>
+        <div><span class="lbl">Descanso</span><input id="ivGenRest" inputmode="text" placeholder="1:30 o 130"></div>
         <div><span class="lbl">Ritmo objetivo /500</span><input id="ivGenObj" placeholder="opcional" inputmode="decimal"></div></div>
-      <div class="row"><button class="pri" id="ivGen">Generar series</button></div>
-      <div class="note">Descanso: 60 = 1:00 · 0 = sin descanso. Ritmo: 118 = 1:58. Después podés cambiar cada serie en la tabla de abajo para armar series variables (por ejemplo 500 m, 250 m y 1:00).</div>
+      <div class="sub" id="ivFijoRes" style="margin-top:10px"></div>
+      <div class="note">Descanso: 60 = 1:00 · 0 = sin descanso. Ritmo: 118 = 1:58. Límites del PM5: hasta 50 intervalos, de 100 m o 0:20 como mínimo, descanso hasta 9:55.</div>
     </div>
-    <div class="card">
-      <div class="lbl">Series</div><div class="sub" id="ivResumenTxt"></div>
+    <div class="card" id="ivVarCard">
+      <div class="lbl">Intervalos variables</div><div class="sub" id="ivResumenTxt"></div>
       <div id="ivTb" class="ivl"></div>
-      <div class="row"><button id="ivAdd">Agregar serie</button></div>
-      <div class="note">Valor: metros o tiempo (1:00). Obj: ritmo objetivo por 500 m, opcional. Desc.: descanso que viene después de esa serie.</div>
+      <div class="row"><button id="ivAdd">Agregar intervalo</button></div>
+      <div class="note">Cada fila es un intervalo: metros o tiempo (1:00), el descanso que viene después y el ritmo objetivo por 500 m (opcional). Límites del PM5: hasta 50 intervalos, de 100 m o 0:20 como mínimo, descanso hasta 9:55.</div>
     </div>
     <div class="card">
-      <div class="lbl">Antes de empezar</div>
+      <div class="lbl">Cargar y remar</div>
       <div class="sub" id="ivPm"></div>
-      <div class="row"><button class="pri" id="ivProgSer">Pasar las series al PM5</button><button id="ivProg">Plan B: PM5 corriendo 2 h seguidas</button></div>
-      <div class="note" id="ivProgNota">«Pasar las series al PM5» carga cada serie con su descanso y su ritmo objetivo en el monitor (hasta 50 series, de 100 m o 0:20 como mínimo). Revisá en el PM5 que estén todas antes de empezar.<br><b>Plan B</b>, solo si el PM5 no acepta las series: el monitor corre un reloj largo sin cortes y la app cuenta cada serie y cada descanso.</div>
-      <div class="note">Después de cargar las series tocá Empezar. La primera serie arranca con la primera palada, y las siguientes con el aviso «Ya» al terminar cada descanso.</div>
-      <div class="row"><button class="pri" id="ivIni">Empezar series</button><button id="ivDemo">Probar sin ergo (demo ×10)</button></div>
+      <div class="row"><button class="pri" id="ivProgSer">Cargar en el PM5</button></div>
+      <div class="note">Igual que ErgData: la app carga los intervalos en el PM5 y el monitor cuenta todo (tiempos, metros y descansos). La app muestra y guarda lo que manda el PM5. Después de cargar, empezá a remar: el primer intervalo arranca con la primera palada y los siguientes cuando el PM5 termina cada descanso.</div>
+      <div class="row"><button id="ivDemo">Probar sin ergo (demo ×10)</button></div>
     </div>
     <div id="ivHistCard" class="hide"><div class="lbl" style="margin-top:14px">Sesiones anteriores</div><div id="ivHist"></div></div>
   </div>
@@ -847,7 +847,7 @@ nav button.on svg{stroke:var(--cel)}
 
 <script>
 'use strict';
-const APP_V = 109;
+const APP_V = 111;
 const KEY = 'ergoVivo.v2', KEYH = 'ergoVivo.hist';
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -1626,7 +1626,7 @@ function ingestGeneral(t, d, wstate, drag, wtype){
   if (typeof IV !== 'undefined' && IV.activo) { ivTick(t, d, wstate, drag); schedule(); return; }
   // series cargadas en el PM5 y el remero arrancó sin tocar Empezar: la app pasa sola a contar las series
   if (typeof IVC !== 'undefined' && IVC.enPM5 && d > 2 && !(wstate >= 10 && wstate <= 12)) {
-    ivEmpezar(); if (IV.activo) { IV.pt = 0; IV.pd = 0; IV.t0 = 0; IV.d0 = 0; IV.dRef = 0; if (TAB !== 'iv' && TAB !== 'vivo') tab('iv'); ivTick(t, d, wstate, drag); schedule(); return; }
+    ivEmpezar(true); if (IV.activo) { if (TAB !== 'iv' && TAB !== 'vivo') tab('iv'); ivTick(t, d, wstate, drag); schedule(); return; }
   }
   // el PM5 está haciendo series que la app no conoce: no se cuenta como una remada única
   if (!R.running && WT_SERIES.includes(R.wtype) && d > 0) {
@@ -2179,7 +2179,7 @@ function iaTextoRemada(rec, S, P){
 function iaTextoSeries(s, S, P){
   let t = `${IA_CONSIGNA}\n\nDATOS\nRemero/a: ${s.nombre || CFG.activo} · ${new Date(s.fecha).toLocaleString('es-AR', { hour12:false })}\nEntrenamiento: series · ${ivResumen(s.rows)} · ${(P && P.length) || '–'} paladas en total\n\nPOR SERIE\n`;
   s.rows.forEach((r, i) => { const x = s.res.find(y => y.k === i), g = iaGrupo((P || []).filter(q => q.k === i + 1 && q.fase !== 'descanso'));
-    t += iaFila(`Serie ${i + 1} (${r.m === 'd' ? r.v + ' m' : fmt(r.v, 0)}, descanso ${r.r ? fmt(r.r, 0) : '0:00'}${r.o ? ', objetivo ' + fmt(r.o) : ''})${x ? ` → ${fmt(x.tiempo)} · ${Math.round(x.dist)} m${x.parcial ? ' (incompleta)' : ''}` : ' → no hecha'}`, g, x && x.pace) + '\n'; });
+    t += iaFila(`Serie ${i + 1} (${r.m === 'd' ? r.v + ' m' : fmt(r.v, 0)}, descanso ${r.r ? fmt(r.r, 0) : '0:00'}${r.o ? ', objetivo ' + fmt(r.o) : ''})${x ? ` → ${fmt(x.tiempo)} · ${Math.round(x.dist)} m${x.parcial ? ' (incompleta)' : ''}${x.rd ? ` · remó ${Math.round(x.rd)} m en el descanso` : ''}` : ' → no hecha'}`, g, x && x.pace) + '\n'; });
   if (!P || !P.length) t += '(Esta sesión no tiene datos por palada.)\n';
   return t;
 }
@@ -2209,9 +2209,10 @@ async function iaAbrir(txt, cual, x){
 // CSV de una sesión de series: estructura, resultados, por segundo y por palada
 function ivCsv(s, S, P){
   const ini = S && S.length ? S[0].ms : (s.id || new Date(s.fecha).getTime());
-  let c = `IndoorIRT;v${APP_V}\nRemero/a;${s.nombre || CFG.activo}\nInicio;${isoLocal(ini)}\nFin;${isoLocal(new Date(s.fecha).getTime())}\nTipo;Intervalos (${s.rows.length})\nDrag factor promedio;${dragProm(P)}\nPM5 (número de serie);${s.pm5 || ''}\nCódigo de verificación del PM5;no disponible por Bluetooth (verlo en el monitor)\n\nESTRUCTURA Y RESULTADOS\nintervalo;tipo;programado;ritmo_objetivo_s500;descanso_programado;tiempo;metros;ritmo_s500;s/m;watts;fc;completo\n`;
+  let c = `IndoorIRT;v${APP_V}\nRemero/a;${s.nombre || CFG.activo}\nInicio;${isoLocal(ini)}\nFin;${isoLocal(new Date(s.fecha).getTime())}\nTipo;Intervalos (${s.rows.length})\nDrag factor promedio;${dragProm(P)}\nPM5 (número de serie);${s.pm5 || ''}\nCódigo de verificación del PM5;no disponible por Bluetooth (verlo en el monitor)\n\nESTRUCTURA Y RESULTADOS\nintervalo;tipo;programado;ritmo_objetivo_s500;descanso_programado;tiempo;metros;ritmo_s500;s/m;watts;fc;completo;metros_en_descanso;dato\n`;
   s.rows.forEach((r, i) => { const x = s.res.find(y => y.k === i);
-    c += `${i + 1};${r.m === 'd' ? 'metros' : 'tiempo'};${r.m === 'd' ? r.v : fmt(r.v, 0)};${r.o ? fmt(r.o) : ''};${r.r ? fmt(r.r, 0) : '0:00'};${x ? fmt(x.tiempo) : ''};${x ? Math.round(x.dist) : ''};${x && x.pace ? fmt(x.pace) : ''};${x && x.spm ? Math.round(x.spm) : ''};${x && x.w ? Math.round(x.w) : ''};${x && x.hr ? Math.round(x.hr) : ''};${x ? (x.parcial ? 'no' : 'sí') : 'no hecho'}\n`; });
+    c += `${i + 1};${r.m === 'd' ? 'metros' : 'tiempo'};${r.m === 'd' ? r.v : fmt(r.v, 0)};${r.o ? fmt(r.o) : ''};${r.r ? fmt(r.r, 0) : '0:00'};${x ? fmt(x.tiempo) : ''};${x ? Math.round(x.dist) : ''};${x && x.pace ? fmt(x.pace) : ''};${x && x.spm ? Math.round(x.spm) : ''};${x && x.w ? Math.round(x.w) : ''};${x && x.hr ? Math.round(x.hr) : ''};${x ? (x.parcial ? 'no' : 'sí') : 'no hecho'};${x && x.rd ? Math.round(x.rd) : ''};${x ? (x.pm5 ? 'PM5' : 'app') : ''}\n`; });
+  if (s.res.length) c += `\n${ivTotales(s.res)}\n`;
   if (S && S.length > 1) c += '\nPOR SEGUNDO (hora real, incluye pausas)\n' + porSegundo(S, true);
   if (P && P.length) c += '\nPOR PALADA\n' + porPalada(P);
   return c;
@@ -2400,7 +2401,7 @@ function histItemSeries(x){
   const fecha = f.toLocaleString('es-AR', { dateStyle:'short', timeStyle:'short', hour12:false });
   return `<details class="h hs"><summary><span>${esc(x.nombre || CFG.activo)} · Series ${esc(ivResumen(x.rows).split(' · ')[0])}<br><small style="color:var(--muted)">${fecha}</small></span>
       <span style="text-align:right"><b>${medio ? fmt(medio) + '/500' : '–'}</b><br><small style="color:var(--muted)">${x.res.length} de ${x.rows.length} series · ritmo medio</small></span></summary>
-    <div class="in"><div class="note" style="white-space:pre-line">${esc(ivResumen(x.rows))}\n${esc(x.res.map(ivFila).join('\n'))}</div>
+    <div class="in"><div class="note" style="white-space:pre-line">${esc(ivResumen(x.rows))}\n${esc(x.res.map(ivFila).join('\n'))}\n${esc(ivTotales(x.res))}</div>
       <div class="row"><button class="sec" data-wa="${x.id}">WhatsApp</button><button class="sec" data-csv="${x.id}">CSV</button><button class="sec" data-ez="${x.id}">CSV ErgZone</button><button class="sec iaB iaC" data-ia="claude" data-ivid="${x.id}"><svg viewBox="0 0 24 24"><path d="M12 2l2.2 6.6L21 11l-6.8 2.4L12 20l-2.2-6.6L3 11l6.8-2.4z" fill="#c97a5a"/></svg>Analizar con Claude</button><button class="sec iaB iaG" data-ia="gpt" data-ivid="${x.id}"><svg viewBox="0 0 24 24" fill="none" stroke="#4fa58a" stroke-width="2" stroke-linejoin="round"><path d="M4 5h16v11H9l-5 4z"/><path d="M8 9.5h8M8 12.5h5"/></svg>Analizar con ChatGPT</button>${x.collage ? `<button class="sec" data-col="${x.id}">Collage</button>` : ''}${x.video ? `<button class="sec" data-ivv="${x.id}">Video</button>` : ''}<button class="sec" data-borra="${x.id}">Borrar</button></div></div></details>`;
 }
 function histItem(r, H){
@@ -2503,8 +2504,10 @@ const u16 = (v, o) => v.getUint8(o) | (v.getUint8(o+1) << 8);
 const u24 = (v, o) => v.getUint8(o) | (v.getUint8(o+1) << 8) | (v.getUint8(o+2) << 16);
 const PMW = { dur:0, tipo:0, ws:null, d:0 };   // entrenamiento cargado en el PM5: duración (m o centésimas de s) y tipo (0x80 distancia, 0 tiempo)
 function onGeneral(v){ if (v.byteLength >= 10) { const dN = u24(v, 3) / 10; if (Math.abs(dN - PMW.d) > 0.2) PMW.movT = Date.now(); PMW.ws = v.getUint8(8); PMW.d = dN; } if (v.byteLength >= 18) { PMW.dur = u24(v, 14); PMW.tipo = v.getUint8(17); } if (v.byteLength >= 10) ingestGeneral(u24(v,0)/100, u24(v,3)/10, v.getUint8(8), v.byteLength > 18 ? v.getUint8(18) : null, v.getUint8(6)); }
-function onAdd1(v){ if (v.byteLength >= 11) ingestAdd1(u16(v,7)/100, u16(v,9)/100, v.getUint8(5), v.getUint8(6)); }
+function onAdd1(v){ if (v.byteLength >= 13) { R.restD = u16(v, 11); if (typeof IV !== 'undefined' && IV.usaPM5) ivRestD(); } if (v.byteLength >= 11) ingestAdd1(u16(v,7)/100, u16(v,9)/100, v.getUint8(5), v.getUint8(6)); }
 function onAdd2(v){ if (v.byteLength >= 6) ingestAdd2(u16(v,4), v.byteLength >= 8 ? u16(v,6) : null); }
+// dato exacto de cada serie que cierra el PM5: tiempo (décimas, como muestra el monitor) y metros de la serie
+function onSplit(v){ if (v.byteLength >= 18) ivSplitPM5({ t:u24(v, 6) / 10, d:u24(v, 9), rt:u16(v, 12), rd:u16(v, 14), tipo:v.getUint8(16), n:v.getUint8(17) }); }
 function onStroke(v){ if (v.byteLength >= 20) ingestStroke(v.getUint8(6)/100, v.getUint8(7)/100, u16(v,8)/100, u16(v,12)/10, u16(v,18), u16(v,14)/10, u16(v,10)/100); }
 function onStroke2(v){ if (v.byteLength >= 9) ingestStroke2(u16(v,3), u16(v,5), u16(v,7)); }
 function fcFlush(){
@@ -2525,7 +2528,7 @@ function onForce(v){
 function onMux(v){
   const id = v.getUint8(0), d = new DataView(v.buffer, v.byteOffset + 1, v.byteLength - 1);
   if (id === 0x31) onGeneral(d); else if (id === 0x32) onAdd1(d); else if (id === 0x33) onAdd2(d);
-  else if (id === 0x35) onStroke(d); else if (id === 0x36) onStroke2(d); else if (id === 0x3D) onForce(d); else if (id === 0x39) onFin(d);
+  else if (id === 0x35) onStroke(d); else if (id === 0x36) onStroke2(d); else if (id === 0x3D) onForce(d); else if (id === 0x39) onFin(d); else if (id === 0x37) onSplit(d);
 }
 function estado(t){ $('estado').textContent = t + ' · v' + APP_V; if (typeof renderInicio === 'function') try { renderInicio(); } catch(e){} if (typeof chkRender === 'function') try { chkRender(); } catch(e){} }
 function pmEst(t){ $('pmEst').textContent = t; }
@@ -2638,7 +2641,7 @@ function onFin(v){   // resumen de fin de entrenamiento: trae el drag factor med
 $('btnProg').onclick = () => programarPM5(true);
 
 const BTD = { sub:{}, n:{}, ult:{}, hueco:0, desde:0 };   // diagnóstico: qué datos llegan del PM5 y cada cuánto
-const BT_NOM = { '0031':'estado', '0032':'ritmo', '0033':'parcial', '0035':'palada', '0036':'palada 2', '003d':'curva', '0039':'final', '0080':'todo junto' };
+const BT_NOM = { '0037':'serie del PM5', '0031':'estado', '0032':'ritmo', '0033':'parcial', '0035':'palada', '0036':'palada 2', '003d':'curva', '0039':'final', '0080':'todo junto' };
 async function suscribir(svc, id, fn){
   try {
     const ch = await svc.getCharacteristic(U(id));
@@ -2665,7 +2668,7 @@ async function abrirGatt(){
   let mux = false;
   try { await suscribir(svc, '0031', onGeneral); await suscribir(svc, '0032', onAdd1); await suscribir(svc, '0033', onAdd2); }
   catch(e) { mux = true; await suscribir(svc, '0080', onMux); }
-  if (!mux) for (const [id, fn] of [['0035', onStroke], ['0036', onStroke2], ['003d', onForce], ['0039', onFin]]) { try { await suscribir(svc, id, fn); } catch(e){} }
+  if (!mux) for (const [id, fn] of [['0035', onStroke], ['0036', onStroke2], ['003d', onForce], ['0039', onFin], ['0037', onSplit]]) { try { await suscribir(svc, id, fn); } catch(e){} }
   try { const cs = await server.getPrimaryService(SVC_CTRL); ctrlCh = await cs.getCharacteristic(U('0021')); } catch(e) { ctrlCh = null; }
   intentos = 0;
   try { const di = await server.getPrimaryService(U('0010')); PM5INFO.serie = new TextDecoder().decode(await (await di.getCharacteristic(U('0012'))).readValue()).replace(/\0/g, '').trim(); } catch(e){ const m = (dev.name || '').match(/\d{6,}/); PM5INFO.serie = m ? m[0] : null; }
@@ -3695,15 +3698,28 @@ $('btnDemo').onclick = () => {
 // Cada serie: m 'd' (metros) o 't' (segundos), v valor, o ritmo objetivo /500 (o null), r descanso en segundos después de la serie.
 const KEYIV = 'ergoVivo.iv', KEYIVH = 'ergoVivo.ivh';
 let IVC = (() => {
-  try { const j = JSON.parse(localStorage.getItem(KEYIV)); if (j && Array.isArray(j.rows) && j.rows.length) return j; } catch(e){}
-  return { rows: Array.from({ length:8 }, () => ({ m:'d', v:200, o:null, r:60 })) };
+  let j = null; try { j = JSON.parse(localStorage.getItem(KEYIV)); } catch(e){}
+  const c = j && Array.isArray(j.rows) && j.rows.length ? j : { rows:[{ m:'d', v:500, o:null, r:60 }, { m:'d', v:250, o:null, r:60 }, { m:'t', v:60, o:null, r:60 }] };
+  if (!c.tipo) {   // configuración de versiones anteriores: si todas las filas son iguales, son intervalos fijos
+    const r0 = c.rows[0], igual = j && c.rows.every(r => r.m === r0.m && r.v === r0.v && r.r === r0.r && r.o === r0.o);
+    c.tipo = !j || igual ? 'fijo' : 'var';
+    if (!c.fijo) c.fijo = igual ? { n:Math.min(50, c.rows.length), m:r0.m, v:r0.v, r:r0.r || 0, o:r0.o || null } : null;
+  }
+  if (!c.fijo) c.fijo = { n:8, m:'d', v:500, r:60, o:null };
+  return c;
 })();
+// intervalos que se van a cargar: los fijos se mandan al PM5 como N intervalos iguales (así el PM5 termina solo al final, como en ErgData)
+function ivRows(tipo){
+  const F = IVC.fijo;
+  return (tipo || IVC.tipo) === 'fijo' ? Array.from({ length:F.n }, () => ({ m:F.m, v:F.v, o:F.o || null, r:F.r || 0 })) : IVC.rows.map(r => ({ ...r }));
+}
 IVC.enPM5 = false;   // «series cargadas en el PM5» vale solo para esta conexión: no se guarda entre aperturas de la app
 const ivSave = () => { try { const { enPM5, ...guardar } = IVC; localStorage.setItem(KEYIV, JSON.stringify(guardar)); } catch(e){} };
 const ivLoadH = () => { try { return JSON.parse(localStorage.getItem(KEYIVH)) || []; } catch(e){ return []; } };
 const ivSaveH = H => { try { localStorage.setItem(KEYIVH, JSON.stringify(H.slice(-30))); } catch(e){} };
 
 const IV = { cam:false, ses:null, activo:false, estado:null, k:0, res:[], clock:0, lastTick:0, vel:1, restEnd:0, lastSec:null, pt:null, pd:null, t0:0, d0:0, acc:null, demo:null, tm:null, id:null };
+const WS_TRAB = [1, 4, 5, 6, 7], WS_DESC = [3, 8, 9];   // estados del PM5: remando un intervalo / en descanso
 const ivVal = r => r.m === 'd' ? mfmt(r.v) + ' m' : fmt(r.v, 0);
 const ivPace = (m, v, tiempo, dist) => dist > 0 ? tiempo / dist * 500 : null;
 const ivAcc = () => ({ n:0, spm:0, ns:0, hr:0, nh:0, w:0, nw:0 });
@@ -3718,6 +3734,10 @@ function ivResumen(rows){
   return base + ` · ${trab ? mfmt(trab) + ' m' : ''}${trab && tt ? ' + ' : ''}${tt ? fmt(tt, 0) + ' de remo' : ''} · ${fmt(desc, 0)} de descanso`;
 }
 function ivRenderSetup(){
+  const fijo = IVC.tipo === 'fijo';
+  document.querySelectorAll('#ivTipoSel [data-ivt]').forEach(b => b.classList.toggle('on', b.dataset.ivt === IVC.tipo));
+  $('ivFijoCard').classList.toggle('hide', !fijo); $('ivVarCard').classList.toggle('hide', fijo);
+  ivFijoMostrar();
   $('ivTb').innerHTML = IVC.rows.map((r, i) => `<div class="ivc"><div class="n">${i + 1}</div><div class="f">
     <label>${r.m === 'd' ? 'Metros' : 'Tiempo'}<input data-k="v" data-i="${i}" value="${r.m === 'd' ? r.v : fmt(r.v, 0)}" inputmode="${r.m === 'd' ? 'decimal' : 'text'}"></label>
     <label>Descanso<input data-k="r" data-i="${i}" value="${r.r ? fmt(r.r, 0) : '0'}" inputmode="text"></label>
@@ -3728,52 +3748,66 @@ function ivRenderSetup(){
   ivRenderHist();
 }
 function ivParseRest(s){ s = String(s).trim(); if (s === '' || s === '0') return 0; return parseT(s); }
+// valores que acepta el PM5 en un intervalo
+function ivValOk(m, s){
+  const v = m === 'd' ? Math.round(parseFloat(String(s).replace(',', '.'))) : parseT(s);
+  if (m === 'd' ? !(v >= 100 && v <= 20000) : !(v >= 20 && v <= 3600)) { aviso(m === 'd' ? 'Metros por intervalo: entre 100 y 20.000 (el PM5 no acepta menos de 100 m).' : 'Tiempo por intervalo: entre 0:20 y 1:00:00 (el PM5 no acepta menos de 0:20). Ej.: 60 = 1:00 · 400 = 4:00'); return null; }
+  aviso(''); return v;
+}
+function ivRestOk(s){
+  const v = ivParseRest(s);
+  if (v == null || !(v >= 0) || v > 595) { aviso('Descanso: de 0 a 9:55, el máximo del PM5. Ej.: 60 = 1:00 · 0 = sin descanso'); return null; }
+  aviso(''); return Math.round(v);
+}
+function ivFijoMostrar(){
+  const F = IVC.fijo;
+  $('ivGenN').value = F.n; $('ivGenModo').value = F.m; $('ivGenValLbl').textContent = F.m === 't' ? 'Tiempo de cada uno' : 'Metros de cada uno';
+  $('ivGenVal').value = F.m === 'd' ? F.v : fmt(F.v, 0); $('ivGenRest').value = F.r ? fmt(F.r, 0) : '0'; $('ivGenObj').value = F.o ? fmt(F.o) : '';
+  $('ivFijoRes').textContent = ivResumen(ivRows('fijo'));
+}
+function ivFijoCambio(e){
+  const F = IVC.fijo, id = e.target.id, s = e.target.value.trim();
+  if (id === 'ivGenN') { const n = Math.round(parseFloat(s.replace(',', '.'))); if (n >= 1 && n <= 50) { F.n = n; aviso(''); } else aviso('La cantidad tiene que estar entre 1 y 50 (el máximo del PM5).'); }
+  else if (id === 'ivGenModo') { F.m = s === 't' ? 't' : 'd'; F.v = F.m === 'd' ? 500 : 60; }
+  else if (id === 'ivGenVal') { const v = ivValOk(F.m, s); if (v) F.v = v; }
+  else if (id === 'ivGenRest') { const v = ivRestOk(s); if (v != null) F.r = v; }
+  else if (id === 'ivGenObj') { if (!s) { F.o = null; aviso(''); } else { const v = parseT(s); if (v) { F.o = v; aviso(''); } else aviso('No entendí el ritmo objetivo. Ej.: 118 = 1:58'); } }
+  ivSave(); ivFijoMostrar();
+}
+['ivGenN', 'ivGenModo', 'ivGenVal', 'ivGenRest', 'ivGenObj'].forEach(id => $(id).addEventListener('change', ivFijoCambio));
+$('ivTipoSel').onclick = e => { const b = e.target.closest('[data-ivt]'); if (!b || IV.activo) return; IVC.tipo = b.dataset.ivt; ivSave(); aviso(''); ivRenderSetup(); ivRender(); };
 $('ivTb').addEventListener('change', e => {
   const el = e.target, i = +el.dataset.i, k = el.dataset.k, r = IVC.rows[i]; if (!r || !k) return;
-  if (k === 'm') { r.m = el.value; r.v = r.m === 'd' ? 200 : 60; }
-  else if (k === 'v') {
-    const v = r.m === 'd' ? parseFloat(el.value.replace(',', '.')) : parseT(el.value);
-    if (!(v > 0) || (r.m === 'd' ? (v < 20 || v > 20000) : (v < 10 || v > 3600))) { aviso(r.m === 'd' ? 'La distancia de la serie tiene que estar entre 20 y 20.000 m.' : 'El tiempo de la serie tiene que estar entre 0:10 y 1:00:00. Ej.: 60 = 1:00 · 400 = 4:00'); }
-    else { r.v = r.m === 'd' ? Math.round(v) : v; aviso(''); }
-  }
+  if (k === 'm') { r.m = el.value; r.v = r.m === 'd' ? 500 : 60; }
+  else if (k === 'v') { const v = ivValOk(r.m, el.value); if (v) r.v = v; }
   else if (k === 'o') {
     if (el.value.trim() === '') { r.o = null; aviso(''); }
     else { const v = parseT(el.value); if (!v) aviso('No entendí ese ritmo. Ej.: 118 = 1:58 · 118,5 = 1:58,5'); else { r.o = v; aviso(''); } }
   }
-  else if (k === 'r') { const v = ivParseRest(el.value); if (v == null || v > 3600) aviso('No entendí ese descanso. Ej.: 60 = 1:00 · 0 = sin descanso'); else { r.r = v; aviso(''); } }
+  else if (k === 'r') { const v = ivRestOk(el.value); if (v != null) r.r = v; }
   ivSave(); ivRenderSetup();
 });
 $('ivTb').addEventListener('click', e => {
   const u = e.target.closest('[data-dup]');
-  if (u) { if (IVC.rows.length >= 60) { aviso('Máximo 60 series.'); return; } const i = +u.dataset.dup; IVC.rows.splice(i + 1, 0, { ...IVC.rows[i] }); ivSave(); ivRenderSetup(); return; }
+  if (u) { if (IVC.rows.length >= 50) { aviso('El PM5 acepta hasta 50 intervalos.'); return; } const i = +u.dataset.dup; IVC.rows.splice(i + 1, 0, { ...IVC.rows[i] }); ivSave(); ivRenderSetup(); return; }
   const b = e.target.closest('[data-del]'); if (!b) return;
-  if (IVC.rows.length < 2) { aviso('Tiene que quedar al menos una serie.'); return; }
+  if (IVC.rows.length < 2) { aviso('Tiene que quedar al menos un intervalo.'); return; }
   IVC.rows.splice(+b.dataset.del, 1); ivSave(); ivRenderSetup();
 });
-$('ivAdd').onclick = () => { const l = IVC.rows[IVC.rows.length - 1]; if (IVC.rows.length >= 60) { aviso('Máximo 60 series.'); return; } IVC.rows.push({ m:l.m, v:l.v, o:l.o, r:l.r }); ivSave(); ivRenderSetup(); };
-$('ivGenModo').onchange = () => { const T = $('ivGenModo').value === 't'; $('ivGenValLbl').textContent = T ? 'Tiempo de cada serie' : 'Metros de cada serie'; $('ivGenVal').value = T ? '1:00' : '200'; };
-$('ivGen').onclick = () => {
-  const n = Math.round(parseFloat($('ivGenN').value.replace(',', '.'))), m = $('ivGenModo').value;
-  const v = m === 'd' ? Math.round(parseFloat($('ivGenVal').value.replace(',', '.'))) : parseT($('ivGenVal').value);
-  const r = ivParseRest($('ivGenRest').value), o = $('ivGenObj').value.trim() ? parseT($('ivGenObj').value) : null;
-  if (!(n >= 1 && n <= 60)) { aviso('La cantidad de series tiene que estar entre 1 y 60.'); return; }
-  if (!(v > 0) || (m === 'd' ? (v < 20 || v > 20000) : (v < 10 || v > 3600))) { aviso(m === 'd' ? 'Metros por serie: entre 20 y 20.000.' : 'Tiempo por serie: entre 0:10 y 1:00:00. Ej.: 60 = 1:00'); return; }
-  if (r == null || r > 3600) { aviso('No entendí el descanso. Ej.: 60 = 1:00 · 0 = sin descanso'); return; }
-  if ($('ivGenObj').value.trim() && !o) { aviso('No entendí el ritmo objetivo. Ej.: 118 = 1:58'); return; }
-  IVC.rows = Array.from({ length:n }, () => ({ m, v, o, r })); aviso(''); ivSave(); ivRenderSetup();
-};
-
+$('ivAdd').onclick = () => { const l = IVC.rows[IVC.rows.length - 1]; if (IVC.rows.length >= 50) { aviso('El PM5 acepta hasta 50 intervalos.'); return; } IVC.rows.push({ m:l.m, v:l.v, o:l.o, r:l.r }); ivSave(); ivRenderSetup(); };
 // ---- sesión ----
 function ivAhora(){ return IV.clock; }
-function ivEmpezar(){
+function ivEmpezar(conPM5){
   if (R.running) { aviso('Hay una remada en curso: terminala antes de empezar las series.'); return; }
   if (IV.activo) return;
   if (IV.cam) { aviso('Esperá un momento: se está armando el collage de la sesión anterior.'); return; }
   resetEv(); EV.finalP = null; IV.cam = true; IV.ses = null;
   if (CAM.stream) { if (CAM.rec) { CAM.keep = false; CAM.rec.stop(); } else armarRec(); }
   IV.activo = true; IV.estado = 'listo'; IV.k = 0; IV.res = []; IV.acc = ivAcc(); IV.id = Date.now();
-  IV.pt = R.t || 0; IV.pd = R.d || 0; IV.t0 = IV.pt; IV.d0 = IV.pd; IV.dRef = IV.pd;
-  IV.clock = 0; IV.lastTick = Date.now(); IV.lastSec = null; IV.rows = IVC.rows.map(r => ({ ...r }));
+  IV.usaPM5 = !!conPM5; IV.spl = {}; IV.estFin = null; IV.wsTrab = false; IV.pmRest = false;
+  if (IV.usaPM5) { IV.pt = null; IV.pd = null; IV.t0 = 0; IV.d0 = 0; IV.dRef = 0; }   // el PM5 recién cargado cuenta desde cero
+  else { IV.pt = R.t || 0; IV.pd = R.d || 0; IV.t0 = IV.pt; IV.d0 = IV.pd; IV.dRef = IV.pd; }
+  IV.clock = 0; IV.lastTick = Date.now(); IV.lastSec = null; IV.rows = ivRows();
   R.pal = []; R.samples = []; IV.ini = Date.now();
   clearInterval(IV.tm); IV.tm = setInterval(ivReloj, 250);
   pedirWakeLock(); aviso(''); ivRender();
@@ -3782,57 +3816,129 @@ function ivSerieFin(res){
   const a = IV.acc, k = IV.k, row = IV.rows[k];
   res.k = k; res.m = row.m; res.v = row.v; res.o = row.o;
   res.spm = ivProm(a.spm, a.ns); res.hr = ivProm(a.hr, a.nh); res.w = ivProm(a.w, a.nw);
-  res.pace = ivPace(row.m, row.v, res.tiempo, res.dist);
+  res.pace = ivPace(row.m, row.v, res.tiempo, res.dist); res.rt = row.r || 0; if (res.rd == null) res.rd = 0;
   IV.res.push(res); IV.acc = ivAcc();
+  ivAplicarPM5();
+}
+// El PM5 manda al cerrar cada intervalo su tiempo y sus metros exactos (0x0037), y también el descanso remado.
+// Esos datos reemplazan la cuenta de la app: el Registro queda igual que la pantalla del PM5.
+// El dato se asigna al intervalo en curso (si ya va avanzado) o al último cerrado, siempre que coincida con lo programado.
+function ivSplitPM5(x){
+  if (!IV.usaPM5 || !IV.rows || !IV.estado) return;
+  if (!(x.t > 0) || !(x.d > 0)) return;
+  const coincide = k => { const r = IV.rows[k]; return r && (r.m === 'd' ? Math.abs(x.d - r.v) <= 1 : Math.abs(x.t - r.v) <= 0.6); };
+  const nuevo = k => { const z = IV.spl[k]; if (!z) return true; if ((x.rd || 0) > (z.rd || 0)) { z.rd = x.rd; ivAplicarPM5(); } return false; };
+  if (IV.activo && IV.estado === 'trabajo') {
+    const k = IV.k, row = IV.rows[k], prog = row.m === 'd' ? (IV.pd - IV.d0) / row.v : (IV.pt - IV.t0) / row.v;
+    if (prog >= 0.5 && coincide(k)) {
+      if (!nuevo(k)) return;
+      IV.spl[k] = x; ivCerrarSerie(row.m === 'd' ? { tiempo:x.t, dist:row.v } : { tiempo:row.v, dist:x.d }); return;
+    }
+  }
+  const u = IV.res[IV.res.length - 1]; if (!u || u.parcial || !coincide(u.k)) return;
+  if (!nuevo(u.k)) return;
+  IV.spl[u.k] = x; ivAplicarPM5();
+}
+function ivAplicarPM5(){
+  if (!IV.spl || !IV.res) return;
+  let cambio = false;
+  IV.res.forEach(r => { const x = IV.spl[r.k]; if (!x || r.parcial) return;
+    if (!r.pm5) { if (r.m === 'd') r.tiempo = x.t; else r.dist = x.d; r.pace = ivPace(r.m, r.v, r.tiempo, r.dist); r.pm5 = true; cambio = true; }
+    if (x.rd > 0 && r.rd !== x.rd) { r.rd = x.rd; r.rdPM5 = true; cambio = true; } });
+  if (!cambio) return;
+  if (IV.ses && IV.ses.id === IV.id) { const H = ivLoadH(), i = H.findIndex(z => z.id === IV.id); if (i >= 0) { H[i].res = IV.res; ivSaveH(H); } try { ivRenderHist(); } catch(e){} }
+  ivRender();
+}
+// tiempo y metros del intervalo cuando la app lo cierra sin el dato del PM5 (provisorio: el 0x0037 lo corrige)
+function ivEstimar(row, pt, pd, t, d){
+  const tS = (t == null ? pt : t) - IV.t0, dS = (d == null ? pd : d) - IV.d0, ritmo = R.pace || (dS > 5 && tS > 2 ? tS / dS * 500 : 120);
+  if (row.m === 'd') {
+    if (d != null && d - IV.d0 >= row.v && d > pd) return { tiempo: Math.max(0.1, pt + (row.v - (pd - IV.d0)) * (t - pt) / (d - pd) - IV.t0), dist: row.v };
+    return { tiempo: Math.max(0.1, tS + Math.max(0, row.v - dS) * ritmo / 500), dist: row.v };
+  }
+  if (t != null && t - IV.t0 >= row.v && t > pt) return { tiempo: row.v, dist: Math.max(0, pd + (IV.t0 + row.v - pt) * (d - pd) / (t - pt) - IV.d0) };
+  return { tiempo: row.v, dist: Math.max(0, tS > row.v ? dS * row.v / tS : dS + (row.v - tS) * 500 / ritmo) };
 }
 function ivSonido(f, ms){ try { beep(f, ms); } catch(e){} try { navigator.vibrate && navigator.vibrate(Math.min(ms, 400)); } catch(e){} }
 function ivTick(t, d, ws, drag){
   if (drag) R.drag = drag;
-  const pt = IV.pt == null ? t : IV.pt, pd = IV.pd == null ? d : IV.pd;
-  if (t + 1 < pt) { IV.t0 += t - pt; IV.d0 += d - pd; IV.dRef += d - pd; }   // el PM5 reinició su reloj: se acomodan las referencias
+  const pt = IV.pt == null ? t : IV.pt, pd = IV.pd == null ? d : IV.pd, P = IV.usaPM5;
+  const ceroT = t + 1 < pt, ceroD = d + 15 < pd;   // el PM5 puso su reloj o sus metros en cero
+  // Con el PM5 manda el monitor: si pasó al descanso, terminó o arrancó el intervalo siguiente, la app cierra el intervalo ya
+  if (P && IV.estado === 'trabajo') {
+    const row = IV.rows[IV.k], prog = row.m === 'd' ? (pd - IV.d0) / row.v : (pt - IV.t0) / row.v;
+    if (IV.wsTrab && prog >= 0.6 && (WS_DESC.includes(ws) || (ws >= 10 && ws <= 12) || ceroT || ceroD)) {
+      ivCerrarSerie(IV.estFin ? IV.estFin.r : (ceroT || ceroD) ? ivEstimar(row, pt, pd) : ivEstimar(row, pt, pd, t, d)); if (!IV.activo) return;
+    } else if (IV.wsTrab && (ws === 11 || ws === 12)) { ivTerminar(true); return; }   // cortaron el entrenamiento en el PM5 a mitad del intervalo
+  }
+  if (P && IV.estado === 'trabajo') { if (ceroT) IV.t0 = 0; if (ceroD) IV.d0 = 0; }   // el PM5 cuenta este intervalo desde cero
+  else { if (ceroT) IV.t0 += t - pt; if (ceroT || ceroD) { IV.d0 += d - pd; IV.dRef += d - pd; } }
   IV.pt = t; IV.pd = d; R.t = t; R.d = d; R.lastT = t; R.lastD = d; R.wstate = ws;
   if (IV.estado !== 'listo') R.samples.push({ t, d, p:R.pace, spm:R.spm, w:R.w, hr:R.hr, ms:Date.now(), k:IV.estado === 'descanso' ? IV.k : IV.k + 1, fase:IV.estado });
-  if (IV.estado === 'descanso' && IVC.enPM5) {   // el PM5 avisa cuándo está en descanso (estado 3) y cuándo arranca la serie siguiente
-    if (ws === 3) IV.pmRest = true;
-    else if (IV.pmRest) { IV.pmRest = false; IV.estado = 'arranque'; ivSonido(1000, 600); }
+  if (IV.estado === 'descanso' && P) {   // el descanso lo cuenta el PM5: la app sigue sus estados
+    if (WS_DESC.includes(ws)) {
+      if (!IV.pmRest) { IV.pmRest = true; ivRestD(); }
+    }
+    else if (ws >= 10 && ws <= 12) { IV.rdSeg = { u:IV.res[IV.res.length - 1], hasta:Date.now() + 2500 }; ivTerminar(false); return; }
+    else if (IV.pmRest && WS_TRAB.includes(ws)) { IV.pmRest = false; ivFinDescanso(); if (!IV.activo) return; }
   }
   if (IV.estado === 'listo') {
-    if (d - IV.dRef > 2) { IV.estado = 'trabajo'; IV.t0 = pt; IV.d0 = pd; ivSonido(1000, 300); capturar('Inicio', [`INICIO · ${ivResumen(IV.rows).split(' · ').slice(0, 2).join(' · ')}`, `${hoyStr()} ${horaStr()}`], '00_inicio'); }
+    const arranco = P && ws != null ? WS_TRAB.includes(ws) && d > 2 : d - IV.dRef > 2;
+    if (arranco) { IV.estado = 'trabajo'; if (P) { IV.t0 = 0; IV.d0 = 0; } else { IV.t0 = pt; IV.d0 = pd; } IV.wsTrab = !P || WS_TRAB.includes(ws); IV.estFin = null;
+      ivSonido(1000, 300); capturar('Inicio', [`INICIO · ${ivResumen(IV.rows).split(' · ').slice(0, 2).join(' · ')}`, `${hoyStr()} ${horaStr()}`], '00_inicio'); }
     else { ivRender(); return; }
   }
-  if (IV.estado === 'arranque') { IV.estado = 'trabajo'; IV.t0 = t; IV.d0 = d; IV.acc = ivAcc(); }
+  if (IV.estado === 'arranque') { IV.estado = 'trabajo'; IV.acc = ivAcc(); IV.estFin = null; IV.wsTrab = !P || WS_TRAB.includes(ws);
+    if (P && d < 25) { IV.d0 = 0; IV.t0 = t < 10 ? 0 : t - (R.pace ? d * R.pace / 500 : 0); } else { IV.t0 = t; IV.d0 = d; } }
   if (IV.estado !== 'trabajo') { ivRender(); return; }
+  if (WS_TRAB.includes(ws)) IV.wsTrab = true;
   const a = IV.acc, row = IV.rows[IV.k];
   a.n++; if (R.spm) { a.spm += R.spm; a.ns++; } if (R.hr) { a.hr += R.hr; a.nh++; } if (R.w) { a.w += R.w; a.nw++; }
-  let fin = null;
-  if (row.m === 'd') {
-    if (d - IV.d0 >= row.v) {
-      const dd = d - pd, tc = dd > 0 ? pt + (row.v - (pd - IV.d0)) * (t - pt) / dd : t;
-      fin = { tiempo: Math.max(0.1, tc - IV.t0), dist: row.v };
-    }
-  } else if (t - IV.t0 >= row.v) {
-    const dt = t - pt, dc = dt > 0 ? pd + (IV.t0 + row.v - pt) * (d - pd) / dt : d;
-    fin = { tiempo: row.v, dist: Math.max(0, dc - IV.d0) };
-  }
-  if (fin) {
-    ivSerieFin(fin); ivFotoSerie(IV.res[IV.res.length - 1]);
-    if (IV.k >= IV.rows.length - 1) { ivTerminar(false); return; }
-    ivSonido(800, 500);
-    const rest = row.r || 0; IV.k++;
-    if (rest > 0) { IV.estado = 'descanso'; IV.restEnd = ivAhora() + rest; IV.lastSec = null; IV.pmRest = false; }
-    else IV.estado = 'arranque';
+  const llego = row.m === 'd' ? d - IV.d0 >= row.v : t - IV.t0 >= row.v;
+  if (llego) {
+    if (!P) { ivCerrarSerie(ivEstimar(row, pt, pd, t, d)); return; }
+    // con el PM5 se espera su aviso (dato del intervalo o cambio de estado); si en 3 s no llega, cierra la app con su cuenta
+    if (!IV.estFin) IV.estFin = { r:ivEstimar(row, pt, pd, t, d), ms:Date.now() };
+    else if (Date.now() - IV.estFin.ms > 3000) { ivCerrarSerie(IV.estFin.r); return; }
   }
   ivRender();
+}
+function ivCerrarSerie(fin){
+  const row = IV.rows[IV.k], ultima = IV.k >= IV.rows.length - 1, rest = row.r || 0;
+  IV.estFin = null;
+  ivSerieFin(fin); ivFotoSerie(IV.res[IV.res.length - 1]);
+  if (ultima && !(IV.usaPM5 && rest > 0)) { ivTerminar(false); return; }   // con descanso al final, el PM5 lo hace (y cuenta sus metros) antes de terminar
+  ivSonido(800, 500); IV.k++;
+  if (rest > 0) { IV.estado = 'descanso'; IV.restEnd = ivAhora() + rest; IV.lastSec = null; IV.pmRest = false; IV.rdMin = null; }
+  else IV.estado = 'arranque';
+  ivRender();
+}
+// metros remados en el descanso (0x0032 del PM5): se siguen durante el descanso y 2,5 s después, para no perder el último dato
+function ivRestD(){
+  if (!IV.usaPM5 || R.restD == null) return;
+  let u = null;
+  if (IV.activo && IV.estado === 'descanso' && IV.pmRest) u = IV.res[IV.res.length - 1];
+  else if (IV.rdSeg && Date.now() < IV.rdSeg.hasta) u = IV.rdSeg.u;
+  if (!u || u.rdPM5) return;
+  IV.rdMin = IV.rdMin == null ? R.restD : Math.min(IV.rdMin, R.restD);
+  const v = Math.max(u.rd || 0, R.restD - IV.rdMin);
+  if (v !== u.rd) { u.rd = v; if (!IV.activo && IV.ses && IV.ses.id === IV.id) { const H = ivLoadH(), i = H.findIndex(z => z.id === IV.id); if (i >= 0) { H[i].res = IV.res; ivSaveH(H); } } }
+}
+function ivFinDescanso(){
+  IV.rdSeg = { u:IV.res[IV.res.length - 1], hasta:Date.now() + 2500 };
+  if (IV.k >= IV.rows.length) { ivTerminar(false); return; }
+  IV.estado = 'arranque'; ivSonido(1000, 600);
 }
 function ivReloj(){
   const now = Date.now(); IV.clock += (now - IV.lastTick) / 1000 * IV.vel; IV.lastTick = now;
   if (!IV.activo) return;
   if (IV.estado === 'descanso') {
     const rem = IV.restEnd - ivAhora(), sec = Math.ceil(rem);
-    if (sec !== IV.lastSec) { IV.lastSec = sec; if (sec >= 1 && sec <= 3) ivSonido(660, 150); }
-    if (rem <= 0 && !(IVC.enPM5 && IV.pmRest)) { IV.estado = 'arranque'; ivSonido(1000, 600); }   // si el PM5 sigue en descanso, se espera a que él arranque
-  }
-  ivRender();
+    if (sec !== IV.lastSec) { IV.lastSec = sec; if (sec >= 1 && sec <= 3 && IV.k < IV.rows.length) ivSonido(660, 150); }
+    // con el PM5, el descanso termina cuando él lo dice; si nunca avisó que estaba en descanso, la app sigue a los 3 s de la cuenta
+    if (rem <= 0 && !(IV.usaPM5 && (IV.pmRest || rem > -3))) ivFinDescanso();
+  } else if (IV.estado === 'trabajo' && IV.estFin && Date.now() - IV.estFin.ms > 3000) ivCerrarSerie(IV.estFin.r);
+  if (IV.activo) ivRender();
 }
 function ivTerminar(parcial){
   if (!IV.activo) return;
@@ -3847,8 +3953,7 @@ function ivTerminar(parcial){
     idb.put('ivs' + IV.id, muestrasGuardar(R.samples)).catch(() => {}); if (R.pal.length) idb.put('ivp' + IV.id, palGuardar(R.pal)).catch(() => {}); }
   ivCamFinal(IV.ses);
   ivSonido(600, 700);
-  if (parcial) { try { liberarPM5(); } catch(e){} }   // «Terminar ahora»: el PM5 corta el entrenamiento en el momento
-  else if (!IVC.enPM5) setTimeout(() => { try { liberarPM5(); } catch(e){} }, 3000);   // con el PM5 en 2 h seguidas: termina ese entrenamiento; con las series en el PM5 se deja su resultado
+  if (parcial) { try { liberarPM5(); } catch(e){} }   // «Terminar ahora»: el PM5 corta el entrenamiento en el momento (si terminó solo, queda su resultado en pantalla)
   IVC.enPM5 = false;
   ivRender(); ivRenderSetup();
 }
@@ -3862,14 +3967,21 @@ function ivCancelar(){
 function ivFila(x){
   const tiempo = x.m === 'd' ? fmt(x.tiempo) : fmt(x.v, 0), dist = x.m === 'd' ? mfmt(x.v) + ' m' : mfmt(x.dist) + ' m';
   let s = `${x.k + 1}: ${tiempo} · ${dist} · ${fmt(x.pace)}/500`;
+  if (x.rt) s += ` · desc. ${fmt(x.rt, 0)}${x.rd ? ' (' + Math.round(x.rd) + ' m)' : ''}`;
   if (x.o && x.pace) s += ` (obj ${fmt(x.o)} → ${fmtDif(x.o - x.pace)})`;
   if (x.parcial) s += ' (parcial)';
   return s;
+}
+// totales como los muestra el PM5: tiempo y metros de remo, sin los descansos
+function ivTotales(res){
+  const ok = res.filter(x => x.tiempo > 0), T = ok.reduce((a, x) => a + (x.m === 'd' ? x.tiempo : x.v), 0), D = ok.reduce((a, x) => a + (x.m === 'd' ? x.v : x.dist), 0), RD = res.reduce((a, x) => a + (x.rd || 0), 0);
+  return ok.length ? `Total: ${fmt(T)} · ${mfmt(D)} m · ritmo ${fmt(D > 0 ? T / D * 500 : null)}/500${RD ? ` · en los descansos ${mfmt(RD)} m` : ''}` : '';
 }
 function ivTexto(s){
   const f = new Date(s.fecha), ps = s.res.filter(x => x.pace && !x.parcial);
   let t = `IndoorIRT · Series\n${f.toLocaleDateString('es-AR')} ${f.toLocaleTimeString('es-AR', { hour12:false, hour:'2-digit', minute:'2-digit' })}\n${ivResumen(s.rows)}\n\n`;
   t += s.res.map(ivFila).join('\n');
+  if (s.res.length) t += '\n' + ivTotales(s.res);
   if (ps.length > 1) {
     const mejor = ps.reduce((a, b) => b.pace < a.pace ? b : a), peor = ps.reduce((a, b) => b.pace > a.pace ? b : a);
     const medio = ps.reduce((a, b) => a + b.pace, 0) / ps.length;
@@ -4044,7 +4156,7 @@ function ivRender(){
   const vis = IV.estado != null;
   $('ivLive').classList.toggle('hide', !vis); $('ivSetup').classList.toggle('hide', IV.activo);
   if (!vis) return;
-  const rows = IV.rows || IVC.rows, n = rows.length, k = Math.min(IV.k, n - 1), row = rows[k], E = IV.estado;
+  const rows = IV.rows || ivRows(), n = rows.length, k = Math.min(IV.k, n - 1), row = rows[k], E = IV.estado;
   const objTxt = r => r && r.o ? `objetivo ${fmt(r.o)}` : 'sin ritmo objetivo';
   let band = '', bandObj = '', l1 = '', b1 = '–', s1 = '', l2 = 'Ritmo /500', b2 = '–', s2 = '', c2 = '';
   const dif = (p, o) => p && o ? p - o : null, cls = x => x == null ? '' : x <= 0.04 ? 'var(--ok)' : 'var(--bad)';
@@ -4067,8 +4179,9 @@ function ivRender(){
     if (E === 'trabajo' && aS && row.o) s2 += ` · medio ${fmtDif(row.o - aS)}`;
   } else if (E === 'descanso') {
     const rem = Math.max(0, IV.restEnd - ivAhora()), prox = rows[Math.min(IV.k, n - 1)], ult = IV.res[IV.res.length - 1];
-    band = `Descanso · serie ${k} de ${n} hecha`; bandObj = `sigue la ${k + 1}`;
-    l1 = 'Descanso'; b1 = fmt(rem, 0); s1 = `próxima: ${ivVal(prox)} · ${objTxt(prox)}`;
+    const fin = IV.k >= n;
+    band = fin ? `Descanso final · ${n} de ${n} hechas` : `Descanso · serie ${k} de ${n} hecha`; bandObj = fin ? 'el PM5 cierra al terminar el descanso' : `sigue la ${k + 1}`;
+    l1 = 'Descanso'; b1 = fmt(rem, 0); s1 = fin ? `remaste ${mfmt(ult.rd || 0)} m en el descanso` : `próxima: ${ivVal(prox)} · ${objTxt(prox)}`;
     l2 = `Serie ${ult.k + 1}`; b2 = fmt(ult.pace); const df = dif(ult.pace, ult.o); c2 = cls(df); s2 = ult.o ? `${objTxt(ult)} · ${fmtDif(-df)}` : objTxt(ult);
   } else if (E === 'fin') {
     const ps = IV.res.filter(x => x.pace && !x.parcial), medio = ps.length ? ps.reduce((a, b) => a + b.pace, 0) / ps.length : null;
@@ -4095,19 +4208,9 @@ function ivRender(){
   $('ivPm').textContent = pm ? 'PM5 conectado' : 'PM5 sin conectar (usá el botón Conectar PM5 de la pestaña En vivo)';
   if (!$('vIv').classList.contains('hide')) renderLand();
 }
-$('ivIni').onclick = ivEmpezar;
 $('ivFin').onclick = () => ivTerminar(true);
 $('ivCerrar').onclick = () => { if (IV.activo) { if (!confirm('¿Cancelar las series? No se guarda nada.')) return; } ivCancelar(); };
 $('ivWa').onclick = () => { if (!IV.res.length) return; compartir(null, null, ivTexto({ fecha:new Date(IV.id).toISOString(), rows:IV.rows, res:IV.res })); };
-async function ivProgramarPM5(){
-  IVC.enPM5 = false;
-  if (!dev || !dev.gatt.connected) { aviso('Conectá el PM5 primero: botón Conectar en Antes de empezar.'); return; }
-  if (!ctrlCh) { aviso('Este PM5 no aceptó control remoto: programá a mano un entrenamiento largo por tiempo.'); return; }
-  { const oc = pm5Ocupado(true); if (oc) { aviso(`No se puede programar: ${oc}.`); return; } }
-  try { await escribirPM5(frameTiempo(7200, 600)); aviso('PM5 programado: 2 horas por tiempo, para que el reloj siga corriendo durante los descansos.'); }
-  catch(e){ aviso('El PM5 no aceptó la programación: programá a mano un entrenamiento largo por tiempo.'); }
-}
-$('ivProg').onclick = ivProgramarPM5;
 // Series programadas en el PM5 como intervalos variables (formato del ejemplo oficial de Concept2)
 function ivFramesPM5(rows, maxLen = 100){
   const u16 = v => [(v >> 8) & 255, v & 255], partes = [];
@@ -4129,23 +4232,27 @@ function ivFramesPM5(rows, maxLen = 100){
 }
 function ivSeriesOk(rows){
   if (!rows.length) return 'No hay series.';
-  if (rows.length > 50) return 'El PM5 acepta hasta 50 series.';
+  if (rows.length > 50) return 'El PM5 acepta hasta 50 intervalos.';
   for (const [i, r] of rows.entries()) {
-    if (r.m === 'd' ? r.v < 100 : r.v < 20) return `La serie ${i + 1} es muy corta para el PM5 (mínimo 100 m o 0:20).`;
-    if ((r.r || 0) > 595) return `El descanso de la serie ${i + 1} supera el máximo del PM5 (9:55).`;
+    if (r.m === 'd' ? r.v < 100 : r.v < 20) return `El intervalo ${i + 1} es muy corto para el PM5 (mínimo 100 m o 0:20).`;
+    if ((r.r || 0) > 595) return `El descanso del intervalo ${i + 1} supera el máximo del PM5 (9:55).`;
   }
   return null;
 }
 async function ivProgSeries(){
-  if (!dev || !dev.gatt.connected) { aviso('Conectá el PM5 primero: botón Conectar en Antes de empezar.'); return; }
-  if (!ctrlCh) { aviso('Este PM5 no aceptó control remoto: cargá las series a mano en el monitor.'); return; }
-  if (R.running || IV.activo) { aviso('Terminá la remada o las series en curso antes de programar.'); return; }
-  { const oc = pm5Ocupado(true); if (oc) { aviso(`No se pueden pasar las series: ${oc}. Terminalo en el PM5 (botón Menu) o tocá Cancelar.`); return; } }
-  const err = ivSeriesOk(IVC.rows); if (err) { aviso(err); return; }
+  if (IV.demo) { aviso('Pará la demo antes de cargar los intervalos.'); return; }
+  if (!dev || !dev.gatt.connected) { aviso('Conectá el PM5 primero (botón Conectar de arriba).'); return; }
+  if (!ctrlCh) { aviso('Este PM5 no acepta que la app le cargue entrenamientos. Actualizá el firmware del PM5 (con ErgData o PM5 Utility) y volvé a conectar.'); return; }
+  if (R.running || IV.activo) { aviso('Terminá la remada o los intervalos en curso antes de cargar otros.'); return; }
+  { const oc = pm5Ocupado(true); if (oc) { aviso(`No se pueden cargar los intervalos: ${oc}. Terminalo en el PM5 (botón Menu) o tocá Cancelar.`); return; } }
+  const rows = ivRows(), err = ivSeriesOk(rows); if (err) { aviso(err); return; }
+  if (IV.cargando) return; IV.cargando = true; $('ivProgSer').disabled = true;
   try {
-    for (const f of ivFramesPM5(IVC.rows)) { await escribirPM5(f); await new Promise(r => setTimeout(r, 200)); }
-    IVC.enPM5 = true; aviso(`Series cargadas en el PM5 (${IVC.rows.length}). Revisá en el monitor que estén todas y después tocá «Empezar series».`);
-  } catch(e){ aviso('El PM5 no aceptó las series: probá de nuevo o cargalas a mano.'); }
+    for (const f of ivFramesPM5(rows)) { await escribirPM5(f); await new Promise(r => setTimeout(r, 200)); }
+    IVC.enPM5 = true; ivEmpezar(true);
+    if (IV.activo) aviso(`Intervalos cargados en el PM5 (${rows.length}). Cuando quieras, empezá a remar.`);
+  } catch(e){ aviso('El PM5 no aceptó los intervalos: tocá «Cargar en el PM5» de nuevo.'); }
+  finally { IV.cargando = false; $('ivProgSer').disabled = false; }
 }
 $('ivProgSer').onclick = ivProgSeries;
 
@@ -4237,7 +4344,7 @@ $('hListaCrear').onclick = e => {
     const quiere = g === 't' ? 'tiempo' : 'dist';
     if ((esT(prof()) ? 'tiempo' : 'dist') !== quiere) { $('modo').value = quiere; $('modo').onchange({ target:$('modo') }); }
     $('planTit').textContent = g === 't' ? 'Tiempo' : 'Distancia'; tab('plan');
-  } else if (g === 'tec') { tab('tec'); } else { tab('iv'); setTimeout(() => { const c = g === 'c' ? $('ivGen') : $('ivTb'); c.scrollIntoView({ block:'center' }); }, 50); }
+  } else if (g === 'tec') { tab('tec'); } else { if (!IV.activo) { IVC.tipo = g === 'c' ? 'fijo' : 'var'; ivSave(); ivRenderSetup(); } tab('iv'); setTimeout(() => { const c = $(IVC.tipo === 'fijo' ? 'ivFijoCard' : 'ivVarCard'); c.scrollIntoView({ block:'start' }); }, 50); }
 };
 document.addEventListener('click', e => { if (e.target.closest('[data-atras]')) tab('inicio'); });
 
