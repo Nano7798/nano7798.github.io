@@ -448,6 +448,9 @@ nav button.on svg{stroke:var(--cel)}
 #btnStop{position:fixed;top:calc(env(safe-area-inset-top) + 10px);left:10px;z-index:96;width:66px;height:66px;border-radius:50%;padding:0;border:0;background:#f2d40c;color:#111;box-shadow:0 2px 10px rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center}
 #btnStop svg{width:28px;height:28px;fill:#111}
 #btnStop.hide{display:none}
+#btnStop .stTxt{display:none;font:800 20px system-ui,sans-serif;margin-left:8px}
+#btnStop.arm{width:auto;padding:0 22px;border-radius:33px;background:#ffe14a;box-shadow:0 0 0 4px rgba(242,212,12,.35),0 2px 10px rgba(0,0,0,.5)}
+#btnStop.arm .stTxt{display:inline}
 #land #btnStop{position:absolute;top:2cqh;left:2cqw;width:15cqh;height:15cqh}
 </style>
 </head>
@@ -473,7 +476,7 @@ nav button.on svg{stroke:var(--cel)}
   </div>
   <button id="fdCerrar">Volver</button>
 </div></div>
-<button id="btnStop" class="hide" aria-label="Terminar el entrenamiento"><svg viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="2"/></svg></button>
+<button id="btnStop" class="hide" aria-label="Terminar el entrenamiento"><svg viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="2"/></svg><span class="stTxt">Terminar</span></button>
 <div id="land" class="hide">
   <div class="lb2" id="lScreens"></div>
   <div class="ln"><span id="lDots" style="display:flex;gap:1.3cqw;align-items:center"></span><em id="lRec"></em></div>
@@ -854,7 +857,7 @@ nav button.on svg{stroke:var(--cel)}
 
 <script>
 'use strict';
-const APP_V = 114;
+const APP_V = 117;
 const KEY = 'ergoVivo.v2', KEYH = 'ergoVivo.hist';
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -983,12 +986,16 @@ function textoDe(rec){
   const tr = tramosDe(rec.dist, rec.split, rec.modo), pt = cumDe(rec.plan, tr, rec.dist), val = resultado(rec);
   const fecha = new Date(rec.fecha).toLocaleString('es-AR', { dateStyle:'short', timeStyle:'short', hour12:false });
   let t = `*${rec.nombre} · ${tituloDe(rec)}* · ${fecha}\n`;
-  if (incompleta(rec)) t += `*Incompleta: ${mfmt(rec.distReal)} m en ${fmt(rec.tiempo)}*\n`;
+  if (incompleta(rec)) t += `*Incompleta: ${mfmt(rec.distReal)} m en ${fmt(rec.tiempo)}* (media ${fmt(rec.tiempo / Math.max(1, rec.distReal) * 500)}/500)\n`;
   else t += (esT(rec) ? `*Metros: ${mfmt(rec.distReal)}*` : `*Tiempo: ${fmt(rec.tiempo)}*`) + ` (media ${fmt(rec.tiempo / Math.max(1, rec.distReal) * 500)}/500)\n`;
   if (!rec.sinObj) t += `Objetivo ${res(tr, pt)} → ${difRes(tr, val, pt)}\n`;
   if (rec.ant && rec.ant.length && rec.ant.every(v => v)) { const at = cumDe(rec.ant, tr, rec.dist); t += `Anterior ${res(tr, at)} → ${difRes(tr, val, at)}\n`; }
   t += rec.sinObj ? `\nParciales (ritmo · pasa por):\n` : `\nParciales (ritmo real / plan · pasa por):\n`;
-  tr.forEach((x, k) => { t += `${eje(tr, x.b)}: ${fmt(ritmoTramo(rec.cross, k, tr))}${rec.sinObj ? '' : ' / ' + fmt(rec.plan[k])} · ${res(tr, rec.cross[k])}\n`; });
+  tr.forEach((x, k) => { if (incompleta(rec) && rec.cross[k] == null) return; t += `${eje(tr, x.b)}: ${fmt(ritmoTramo(rec.cross, k, tr))}${rec.sinObj ? '' : ' / ' + fmt(rec.plan[k])} · ${res(tr, rec.cross[k])}\n`; });
+  if (incompleta(rec) && !esT(rec)) {   // lo remado después del último parcial, como la última fila del PM5
+    const nk = rec.cross.filter(v => v != null).length, b = nk ? tr[nk - 1].b : 0, c = nk ? rec.cross[nk - 1] : 0, m = rec.distReal - b;
+    if (m > 0 && rec.tiempo > c) t += `${mfmt(rec.distReal)}: ${fmt((rec.tiempo - c) / m * 500)} · ${fmt(rec.tiempo)} (últimos ${mfmt(m)} m)\n`;
+  }
   t += `\ns/m medio ${rec.spm ?? '–'} · drag ${rec.drag ?? '–'}`;
   if (rec.wAvg) t += ` · ${rec.wAvg} W`;
   if (rec.cal) t += ` · ${rec.cal} cal`;
@@ -1514,7 +1521,7 @@ $('btnShareAll').onclick = async () => {
 let R, REC = null;
 function resetRun(){
   const wt = R && R.wtype;
-  R = { wtype:wt, running:false, finished:false, tarde:false, t:0, d:0, lastT:0, lastD:0, pace:null, avg:null, spm:null, hr:null, w:null, sw:null, wAvg:null, cal:null, calh:null, dl:null, ratio:null, peak:null, strokes:null, fc:null, drag:null, wstate:0, cross:[], samples:[], spc:[], pal:[] };
+  R = { wtype:wt, running:false, finished:false, tarde:false, t:0, d:0, lastT:0, lastD:0, pace:null, avg:null, spm:null, hr:null, w:null, sw:null, wAvg:null, cal:null, calh:null, dl:null, ratio:null, peak:null, strokes:null, fc:null, drag:null, wstate:0, cross:[], samples:[], spc:[], pal:[], pmS:[], pmN:0, pmSpm:null };
   REC = null;
   $('fin').classList.add('hide'); $('lbVivo').innerHTML = ''; $('finDlg').classList.add('hide');
   resetEv(); EV.finalP = null;
@@ -1665,6 +1672,7 @@ function ingestGeneral(t, d, wstate, drag, wtype){
       if (a >= mark && a > la) { const c = lo + (mark - la) * (o - lo) / (a - la); R.cross.push(c); camPaso(k, c); }
       else break;
     }
+    crossPM5();
     R.samples.push({ t, d, p:R.pace, spm:R.spm, w:R.w, hr:R.hr, ms:Date.now() });
     if (R.cross.length >= n) { T ? finalizar(P.dist, R.cross[n-1]) : finalizar(R.cross[n-1], P.dist); return; }
     if (finPM && d > 0) {   // el PM5 terminó su entrenamiento: la app termina con él
@@ -1967,7 +1975,7 @@ function terminar(){
   const P = prof(), spm = R.samples.filter(q => q.spm).map(q => q.spm);
   REC = { id:Date.now().toString(36), fecha:new Date().toISOString(), nombre:CFG.activo, sinObj:!!P.sinObj, modo:P.modo === 'tiempo' ? 'tiempo' : 'dist', dist:P.dist, split:P.split,
     tiempo:Math.round(R.t*10)/10, distReal:Math.round(R.d), cross:R.cross.map(v => Math.round(v*10)/10),
-    plan:P.plan.slice(), ant:P.ant.slice(), drag:R.drag, spm:spm.length ? Math.round(spm.reduce((a, b) => a + b, 0) / spm.length) : null,
+    plan:P.plan.slice(), ant:P.ant.slice(), drag:R.drag, spm:R.pmSpm ? R.pmSpm : spm.length ? Math.round(spm.reduce((a, b) => a + b, 0) / spm.length) : null,
     fotos:0, video:false, collage:false };
   const med = f => { const v = R.samples.map(f).filter(x => x); return v.length ? Math.round(v.reduce((a, b) => a + b, 0) / v.length) : null; };
   REC.cal = R.cal; REC.strokes = R.strokes; REC.wAvg = R.wAvg || med(q => q.w); REC.hrAvg = med(q => q.hr);
@@ -2108,7 +2116,7 @@ function ergZone(S, P, ini, real){
       const sc = u && u.k === k ? u.sc : (u ? 0 : ''), mismo = u && u.k === k;
       // cadencia: la del PM5, salvo un pico falso (se usa la de la última palada); vatios: en la pausa el PM5 deja el último valor fijo, se usan los de la palada
       const cad = quieto ? 0 : mismo && u.spmOk && q.spm && (q.spm > u.spmOk * 1.4 || q.spm < u.spmOk / 1.4) ? u.spmOk : q.spm ?? '';
-      const pot = quieto ? 0 : rest || sc === 0 ? (mismo && u.w != null && sc ? u.w : '') : q.w ?? '';
+      const pot = quieto ? 0 : rest || sc === 0 ? '' : q.w ?? '';   // en el descanso el PM5 no manda vatios: se deja vacío (no el último valor)
       c1.push([k, rest ? 'yes' : 'no', uni + sec, q.hr ?? '', cad, n1(d), pot, quieto || !q.p ? '' : n1(q.p), sc,
         u ? Math.round(u.ts * 1000) : '', u ? n2(u.dl) : '', u ? n2(u.dt) : '', u ? n2(u.rc) : '', u ? n2(u.sd) : '', u ? n2(u.fm) : '', u ? n2(u.fp) : '', u && u.dg != null ? u.dg : ''].join(','));
     }
@@ -2299,15 +2307,13 @@ const STOP = { on:false, ult:null, fin:null };
 async function pararAhora(){
   if (STOP.on) return;
   if (typeof IV !== 'undefined' && IV.activo) {
-    if (IV.estado === 'listo') { if (!confirm('¿Cancelar? Se descargan los intervalos del PM5.')) return; ivCancelar(); return; }
-    if (!confirm('¿Terminar ahora? Se corta el entrenamiento del PM5 y se guarda lo remado.')) return;
+    if (IV.estado === 'listo') { ivCancelar(); return; }
     IV.parando = true; await liberarPM5();
     for (let i = 0; i < 25 && IV.activo; i++) await new Promise(r => setTimeout(r, 100));   // la app cierra con el último dato del PM5 (ivTick)
     if (IV.activo) ivTerminar(true);
     IV.parando = false; esperarQuePare(false); verRegistro(); return;
   }
   if (!R.running || R.finished) return;
-  if (!confirm('¿Terminar ahora? Se corta el entrenamiento del PM5 y se guarda lo remado.')) return;
   STOP.on = true; STOP.ult = { t:R.t, d:R.d }; STOP.fin = null;
   await liberarPM5();
   for (let i = 0; i < 25 && !STOP.fin; i++) await new Promise(r => setTimeout(r, 100));   // hasta 2,5 s para el resumen del PM5
@@ -2347,9 +2353,14 @@ setInterval(() => {   // el botón amarillo aparece solo con un entrenamiento en
   try { v = !(typeof COMP !== 'undefined' && COMP.sala) && !demo && !IV.demo && ((R.running && !R.finished) || IV.activo); } catch(e){}
   const b = $('btnStop'), L = $('land'), enL = !L.classList.contains('hide');
   if (enL && b.parentNode !== L) L.appendChild(b); else if (!enL && b.parentNode !== document.body) document.body.insertBefore(b, L);
-  b.classList.toggle('hide', !v);
+  b.classList.toggle('hide', !v); if (!v) b.classList.remove('arm');
 }, 400);
-$('btnStop').onclick = pararAhora;
+// dos pasos, como ErgData: el primer toque despliega «Terminar» (4 s) y el segundo corta. Así no se para por accidente al pasar de pantalla.
+$('btnStop').onclick = () => {
+  const b = $('btnStop');
+  if (!b.classList.contains('arm')) { b.classList.add('arm'); clearTimeout(b._tm); b._tm = setTimeout(() => b.classList.remove('arm'), 4000); return; }
+  clearTimeout(b._tm); b.classList.remove('arm'); pararAhora();
+};
 $('fdTerm').onclick = () => { cerrarFin(); terminarAhora(); };
 $('fdVert').onclick = () => { cerrarFin(); salirLand(); };
 function abrirFin(resTxt, det){ $('fdTerm').classList.add('hide'); $('fdLbl').textContent = 'Guardado'; $('fdWa').classList.remove('hide'); $('fdCerrar').textContent = 'Volver'; $('fdVert').classList.toggle('hide', !(esLand() || document.body.classList.contains('forzado'))); $('fdComp').classList.toggle('hide', !(typeof COMP !== 'undefined' && COMP.sala)); $('fdRes').textContent = resTxt; $('fdTxt').textContent = det; $('fdDesc').classList.toggle('hide', !(dev && dev.gatt.connected)); $('finDlg').classList.remove('hide'); }
@@ -2591,7 +2602,33 @@ function onGeneral(v){ if (v.byteLength >= 10) { const dN = u24(v, 3) / 10; if (
 function onAdd1(v){ if (v.byteLength >= 13) { R.restD = u16(v, 11); if (typeof IV !== 'undefined' && IV.usaPM5) ivRestD(); } if (v.byteLength >= 11) ingestAdd1(u16(v,7)/100, u16(v,9)/100, v.getUint8(5), v.getUint8(6)); }
 function onAdd2(v){ if (v.byteLength >= 6) ingestAdd2(u16(v,4), v.byteLength >= 8 ? u16(v,6) : null); }
 // dato exacto de cada serie que cierra el PM5: tiempo (décimas, como muestra el monitor) y metros de la serie
-function onSplit(v){ if (v.byteLength >= 18) ivSplitPM5({ t:u24(v, 6) / 10, d:u24(v, 9), rt:u16(v, 12), rd:u16(v, 14), tipo:v.getUint8(16), n:v.getUint8(17) }); }
+function onSplit(v){
+  if (v.byteLength < 18) return;
+  const x = { t:u24(v, 6) / 10, d:u24(v, 9), rt:u16(v, 12), rd:u16(v, 14), tipo:v.getUint8(16), n:v.getUint8(17) };
+  if (R.running || (R.finished && REC && STOP.on === false && R.pmN < R.cross.length)) splitCarrera(x); else ivSplitPM5(x);
+}
+// Parciales de una prueba simple: el PM5 manda el tiempo (o los metros) de cada parcial al cerrarlo (0x0037).
+// La app los usa en lugar de su cuenta, así los parciales del Registro son los mismos que muestra el PM5.
+function splitCarrera(x){
+  const tr = TR(), T = esT(tr), k = R.pmN; if (k >= tr.length) return;
+  const largo = tr[k].b - tr[k].a;
+  if (T ? Math.abs(x.t - largo) > 0.6 : Math.abs(x.d - largo) > 1) return;   // no es un parcial de esta prueba
+  R.pmS[k] = T ? x.d : x.t; R.pmN = k + 1;
+  crossPM5();
+}
+function crossPM5(){
+  const n = TR().length; let cambio = false;
+  for (let j = 0; j < Math.min(R.cross.length, n - 1); j++) {   // el último tramo cierra con el final del PM5
+    if (R.pmS[j] == null || (j && R.pmS[j-1] == null)) continue;
+    const v = Math.round(((j ? R.cross[j-1] : 0) + R.pmS[j]) * 100) / 100;
+    if (R.cross[j] !== v) { R.cross[j] = v; R.spc[j] = null; cambio = true; }
+  }
+  if (cambio && R.finished && REC && REC.cross && REC.cross.length === R.cross.length) {   // llegó después de guardar
+    REC.cross = R.cross.map(v => Math.round(v * 10) / 10); REC.sp = mediasTramos(R.samples, R.cross, TR());
+    const H = loadHist(), i = H.findIndex(z => z.id === REC.id); if (i >= 0) { H[i].cross = REC.cross; H[i].sp = REC.sp; saveHist(H); }
+  }
+  if (cambio) schedule();
+}
 function onStroke(v){ if (v.byteLength >= 20) ingestStroke(v.getUint8(6)/100, v.getUint8(7)/100, u16(v,8)/100, u16(v,12)/10, u16(v,18), u16(v,14)/10, u16(v,10)/100); }
 function onStroke2(v){ if (v.byteLength >= 15) { R.projT = u24(v, 9); R.projD = u24(v, 12); } if (v.byteLength >= 9) ingestStroke2(u16(v,3), u16(v,5), u16(v,7)); }
 function fcFlush(){
@@ -2718,6 +2755,7 @@ async function desconectarPM5(){
 }
 function onFin(v){   // resumen de fin de entrenamiento: tiempo y metros que guardó el PM5, y el drag factor medio
   if (v.byteLength >= 10 && STOP.on) STOP.fin = { t:u24(v, 4) / 100, d:u24(v, 7) / 10 };
+  if (v.byteLength >= 11 && v.getUint8(10)) { R.pmSpm = v.getUint8(10); if (REC && R.finished && REC.spm !== R.pmSpm) { REC.spm = R.pmSpm; const H = loadHist(), i = H.findIndex(x => x.id === REC.id); if (i >= 0) { H[i].spm = REC.spm; saveHist(H); } } }
   if (v.byteLength < 16) return; const df = v.getUint8(15); if (!df) return;
   if (!R.drag) R.drag = df;
   if (REC && !REC.drag) { REC.drag = df; const H = loadHist(), i = H.findIndex(x => x.id === REC.id); if (i >= 0) { H[i].drag = df; saveHist(H); } }
@@ -4063,6 +4101,7 @@ function ivFila(x){
   return s;
 }
 // totales como los muestra el PM5: tiempo y metros de remo, sin los descansos
+function ivRestTxt(r){ r = Math.round(r); return r < 60 ? 'r:' + String(r).padStart(2, '0') : 'r' + fmt(r, 0); }   // como el PM5: r:30, r:00, r1:30
 function ivTotales(res){
   const ok = res.filter(x => x.tiempo > 0), T = ok.reduce((a, x) => a + (x.m === 'd' ? x.tiempo : x.v), 0), D = ok.reduce((a, x) => a + (x.m === 'd' ? x.v : x.dist), 0), RD = res.reduce((a, x) => a + (x.rd || 0), 0);
   return ok.length ? `Total: ${fmt(T)} · ${mfmt(D)} m · ritmo ${fmt(D > 0 ? T / D * 500 : null)}/500${RD ? ` · en los descansos ${mfmt(RD)} m` : ''}` : '';
@@ -4288,7 +4327,8 @@ function ivRender(){
   $('ivSpm').textContent = R.spm || '–'; $('ivW').textContent = R.w || '–'; $('ivH').textContent = R.hr || '–';
   let h = IV.res.map(x => {
     const df = x.o && x.pace ? x.pace - x.o : null;
-    return `<tr><td>${x.k + 1}${x.parcial ? '*' : ''}</td><td>${x.m === 'd' ? fmt(x.tiempo) : fmt(x.v, 0)}</td><td>${mfmt(x.m === 'd' ? x.v : x.dist)}</td><td class="pp">${fmt(x.pace)}</td><td>${x.o ? fmt(x.o) : '–'}</td><td class="${df == null ? '' : df <= 0.04 ? 'ok' : 'bad'}">${df == null ? '–' : fmtDif(-df)}</td></tr>`;
+    return `<tr><td>${x.k + 1}${x.parcial ? '*' : ''}</td><td>${x.m === 'd' ? fmt(x.tiempo) : fmt(x.v, 0)}</td><td>${mfmt(x.m === 'd' ? x.v : x.dist)}</td><td class="pp">${fmt(x.pace)}</td><td>${x.o ? fmt(x.o) : '–'}</td><td class="${df == null ? '' : df <= 0.04 ? 'ok' : 'bad'}">${df == null ? '–' : fmtDif(-df)}</td></tr>`
+      + (x.parcial ? '' : `<tr style="color:var(--muted)"><td></td><td>${ivRestTxt(x.rt || 0)}</td><td>${Math.round(x.rd || 0)}</td><td></td><td></td><td></td></tr>`);   // descanso como el PM5: r:30 · 109
   }).join('');
   if (E === 'trabajo') h += `<tr><td class="cur">${k + 1}</td><td class="cur">${fmt(tS)}</td><td class="cur">${mfmt(dS)}</td><td class="cur">${aS ? fmt(aS) : '–'}</td><td class="cur">${row.o ? fmt(row.o) : '–'}</td><td class="cur">${row.o && aS ? fmtDif(row.o - aS) : '–'}</td></tr>`;
   $('ivRes').innerHTML = h || '<tr><td colspan="6" class="note">Todavía no hay series terminadas.</td></tr>';
