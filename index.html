@@ -458,6 +458,11 @@ body.enMarcha #land .em[data-menu]{visibility:hidden}   /* con entrenamiento en 
 #land .ln #btnStop svg{width:5cqh;height:3.6cqh}
 #land .ln #btnStop .stTxt{font-size:3.6cqh}
 #land .ln #btnStop.arm{width:auto;padding:0 2.4cqh}
+.fiTit{font-weight:800;font-size:17px;margin:18px 0 2px;color:var(--cel)}
+#fichaCard input.fiG,#fichaCard select.fiG{font-size:19px;min-height:50px}
+.fiDo{display:grid;grid-template-columns:.95fr 1fr 1.25fr;gap:6px;align-items:center;margin-top:8px}
+.fiDo b{font-size:16px}
+.fiDo select{font-size:16px;min-height:46px;padding-left:8px;padding-right:4px}
 </style>
 </head>
 <body>
@@ -567,6 +572,31 @@ body.enMarcha #land .em[data-menu]{visibility:hidden}   /* con entrenamiento en 
       <button id="btnBorrar">Borrar remero/a</button>
       <button id="btnQuitarLogo">Quitar logo</button>
     </div>
+  </div>
+  <div class="card" id="fichaCard">
+    <div class="lbl" style="font-size:20px">Ficha del remero/a</div>
+    <div class="row" style="margin-top:6px"><div><select id="fichaSel" style="font-size:19px;min-height:50px"></select></div></div>
+    <div class="sub">Para que el análisis con IA sea válido. Todo es opcional: lo que quede vacío, la IA no lo supone. Se guarda solo en este teléfono y sale únicamente dentro del texto que se manda a la IA cuando tocás «Analizar».</div>
+    <div class="fiTit">Datos básicos</div>
+    <div class="row"><div><span class="lbl">Edad</span><input class="fiG" data-fi="edad" inputmode="numeric" placeholder="años"></div>
+      <div><span class="lbl">Sexo</span><select class="fiG" data-fi="sexo"><option value="">–</option><option>Hombre</option><option>Mujer</option><option>Otro</option></select></div></div>
+    <div class="row"><div><span class="lbl">Peso</span><input class="fiG" data-fi="peso" inputmode="decimal" placeholder="kg"></div>
+      <div><span class="lbl">Altura</span><input class="fiG" data-fi="altura" inputmode="numeric" placeholder="cm"></div></div>
+    <div class="fiTit">Deporte</div>
+    <div class="row"><div><span class="lbl">Experiencia en remo</span><select class="fiG" data-fi="exp"><option value="">–</option><option>Nunca había remado</option><option>Menos de 1 año</option><option>1 a 3 años</option><option>Más de 3 años</option><option>Competitivo</option></select></div></div>
+    <div class="row"><div><span class="lbl">Otros deportes</span><input class="fiG" data-fi="deportes" placeholder="ej.: corre 2 veces por semana"></div></div>
+    <div class="row"><div><span class="lbl">Pesas</span><select class="fiG" data-fi="pesas"><option value="">–</option><option>No</option><option>1 a 2 veces por semana</option><option>3 o más veces por semana</option></select></div>
+      <div><span class="lbl">Objetivo</span><select class="fiG" data-fi="objetivo"><option value="">–</option><option>Salud</option><option>Mejorar marcas</option><option>Competir</option></select></div></div>
+    <div class="fiTit">Hábitos y salud</div>
+    <div class="row"><div><span class="lbl">Fuma</span><select class="fiG" data-fi="fuma"><option value="">–</option><option>No</option><option>Ocasional</option><option>Sí</option></select></div>
+      <div><span class="lbl">Alcohol</span><select class="fiG" data-fi="alcohol"><option value="">–</option><option>No</option><option>Ocasional</option><option>Frecuente</option></select></div></div>
+    <div class="row"><div><span class="lbl">Problemas de salud o lesiones</span><input class="fiG" data-fi="salud" placeholder="ej.: hipertensión, operado de rodilla"></div></div>
+    <div class="row"><div><span class="lbl">Medicación que afecte el pulso</span><select class="fiG" data-fi="medPulso"><option value="">–</option><option>No</option><option>Sí</option></select></div>
+      <div><span class="lbl">¿Cuál? (opcional)</span><input class="fiG" data-fi="medCual" placeholder="ej.: betabloqueante"></div></div>
+    <div class="fiTit">Dolor o molestia al remar</div>
+    <div id="fiDolor"></div>
+    <div class="row"><div><span class="lbl">Otro dolor (opcional)</span><input class="fiG" data-fi="dolorOtro" placeholder="ej.: cuello, al final de la palada"></div></div>
+    <div class="note">La IA no reemplaza a un médico ni a un kinesiólogo. Si hay dolor fuerte o que se repite, consultá a un profesional antes de seguir entrenando.</div>
   </div>
   <div class="card" id="c2Card">
     <div class="lbl">Logbook de Concept2</div>
@@ -863,7 +893,7 @@ body.enMarcha #land .em[data-menu]{visibility:hidden}   /* con entrenamiento en 
 
 <script>
 'use strict';
-const APP_V = 122;
+const APP_V = 124;
 const KEY = 'ergoVivo.v2', KEYH = 'ergoVivo.hist';
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -1101,7 +1131,7 @@ $('tbPlan').addEventListener('change', e => {
   if (el.dataset.k === 'plan' && !v) { aviso('No entendí ese ritmo. Ej.: 152 = 1:52 · 152,5 = 1:52,5'); renderPlan(); return; }
   P[el.dataset.k][+el.dataset.i] = v; aviso(''); save(); renderPlan(); renderVivo();
 });
-$('perfil').onchange = e => { CFG.activo = e.target.value; save(); cambioDistancia(); };
+$('perfil').onchange = e => { CFG.activo = e.target.value; save(); cambioDistancia(); try { fichaRender(); } catch(x){} };
 $('modo').onchange = e => {
   const P = prof(), T = e.target.value === 'tiempo'; if (esT(P) === T) return;
   const ritmo = P.plan && P.plan.length ? P.plan[0] : 120;
@@ -1171,6 +1201,7 @@ function tab(w){
   });
   $('vTec').classList.toggle('hide', w !== 'tec'); if (w === 'tec' && CFG.tecAviso !== TEC_AVISO_V) $('tecAviso').classList.remove('hide'); if (w === 'tec' && typeof tecListaGuard === 'function') tecListaGuard(); if (w !== 'tec' && typeof tecApagar === 'function') tecApagar();
   if (w === 'inicio') renderInicio();
+  if (w === 'aju') try { fichaRender(); } catch(e){}
   if (w === 'plan' || w === 'iv' || w === 'comp') { try { chkRender(); camRecordada(); } catch(e){} }
   window.scrollTo(0, 0);
   if (w === 'iv') $('ivCamSlot').append($('camCard'), $('evCard'));
@@ -2190,11 +2221,47 @@ function iaFila(nom, g, ritmo, plan){
   x.push(`${g.n} paladas`);
   return `${nom}: ${x.join(' · ')}`;
 }
+// ---- Ficha del remero/a (para el análisis con IA): se guarda en el perfil de este teléfono ----
+const FI_ZONAS = ['Muñecas', 'Codos', 'Hombros', 'Espalda baja', 'Espalda alta', 'Rodillas', 'Cadera', 'Abdominales'];
+function fichaDe(nombre){ const P = CFG.perfiles[nombre]; return P ? (P.ficha = P.ficha || {}) : {}; }
+function fichaRender(){
+  const F = fichaDe(CFG.activo); $('fichaSel').innerHTML = Object.keys(CFG.perfiles).map(n => `<option${n === CFG.activo ? ' selected' : ''}>${esc(n)}</option>`).join('');
+  document.querySelectorAll('#fichaCard [data-fi]').forEach(el => { el.value = F[el.dataset.fi] ?? ''; });
+  $('fiDolor').innerHTML = FI_ZONAS.map(z => { const d = (F.dolor || {})[z] || {};
+    return `<div class="fiDo"><b>${z}</b><select data-fz="${z}" data-fk="i"><option value="">no</option>${['leve', 'moderado', 'fuerte'].map(o => `<option${d.i === o ? ' selected' : ''}>${o}</option>`).join('')}</select>
+      <select data-fz="${z}" data-fk="c"><option value="">¿cuándo?</option>${['al empezar', 'después de un rato', 'al terminar'].map(o => `<option${d.c === o ? ' selected' : ''}>${o}</option>`).join('')}</select></div>`; }).join('');
+}
+$('fichaCard').addEventListener('change', e => {
+  const el = e.target;
+  if (el.id === 'fichaSel') { CFG.activo = el.value; save(); try { cambioDistancia(); } catch(x){} fichaRender(); return; }
+  const F = fichaDe(CFG.activo);
+  if (el.dataset.fi) { const v = el.value.trim(); if (v) F[el.dataset.fi] = v; else delete F[el.dataset.fi]; }
+  else if (el.dataset.fz) { F.dolor = F.dolor || {}; const d = F.dolor[el.dataset.fz] = F.dolor[el.dataset.fz] || {}; if (el.value) d[el.dataset.fk] = el.value; else delete d[el.dataset.fk]; if (!d.i) delete F.dolor[el.dataset.fz]; }
+  save();
+});
+function fichaVacia(nombre){ const F = fichaDe(nombre); return !Object.keys(F).some(k => k === 'dolor' ? Object.keys(F.dolor || {}).length : F[k]); }
+// bloque para la IA: lo que no está cargado se dice, para que no lo suponga
+function fichaTexto(nombre){
+  const F = fichaDe(nombre), no = 'no informado';
+  if (fichaVacia(nombre)) return `DATOS DEL REMERO/A\nNo hay ficha cargada: no sé edad, sexo, peso, altura, experiencia ni salud. No supongas nada de eso ni uses datos de otras conversaciones; si algo es clave para el análisis, decímelo.\n`;
+  const dol = Object.entries(F.dolor || {}).map(([z, d]) => `${z.toLowerCase()} (${d.i}${d.c ? ', ' + d.c : ''})`);
+  if (F.dolorOtro) dol.push(F.dolorOtro);
+  return `DATOS DEL REMERO/A (cargados en la ficha; lo que dice «${no}» no lo supongas ni lo tomes de otras conversaciones)
+Edad: ${F.edad ? F.edad + ' años' : no} · Sexo: ${F.sexo || no} · Peso: ${F.peso ? F.peso + ' kg' : no} · Altura: ${F.altura ? F.altura + ' cm' : no}
+Experiencia en remo: ${F.exp || no} · Otros deportes: ${F.deportes || no} · Pesas: ${F.pesas || no} · Objetivo: ${F.objetivo || no}
+Fuma: ${F.fuma || no} · Alcohol: ${F.alcohol || no} · Problemas de salud o lesiones: ${F.salud || no}
+Medicación que afecte el pulso: ${F.medPulso ? F.medPulso + (F.medCual ? ' (' + F.medCual + ')' : '') : no}
+Dolor o molestia al remar: ${dol.length ? dol.join('; ') : (F.dolor ? 'ninguno' : no)}
+Usá estos datos para poner en contexto el análisis. No des indicaciones médicas: si hay dolor fuerte o que se repite, recomendá consultar a un médico o kinesiólogo.
+`;
+}
+let IA_NOM = null;   // remero/a del último texto armado (para pedir la ficha si está vacía)
 const IA_CONSIGNA = 'Sos entrenador/a de remo indoor (Concept2 RowErg, monitor PM5). Analizá este entrenamiento que registré con la app IndoorIRT. Decime en lenguaje simple: 1) cómo estuvo el reparto del esfuerzo y el ritmo, 2) qué muestra la técnica (largo y tiempo de drive, relación recobro/drive, metros por palada, forma y posición del pico de la curva de fuerza), 3) dos o tres cosas concretas para mejorar en la próxima. Si te adjunto los CSV (por segundo y curva de fuerza por palada), usalos para el detalle. Respondé en español.';
 function iaTextoRemada(rec, S, P){
   if ((rec.distReal || 0) < 100 && Math.max((P && P.length) || 0, rec.strokes || 0) < 10) return null;   // unos metros sueltos: no hay nada que analizar
   const tr = tramosDe(rec.dist, rec.split, rec.modo), T = esT(rec), pt = cumDe(rec.plan, tr, rec.dist);
-  let t = `${IA_CONSIGNA}\n\nDATOS\nRemero/a: ${rec.nombre} · ${new Date(rec.fecha).toLocaleString('es-AR', { hour12:false })}\nEntrenamiento: ${T ? 'tiempo fijo ' + fmt(rec.dist, 0) : 'distancia fija ' + rec.dist + ' m'}\nResultado: ${fmt(rec.tiempo)} · ${rec.distReal} m · media ${fmt(rec.tiempo / Math.max(1, rec.distReal) * 500)}/500 · ${rec.spm ?? '–'} s/m · ${rec.wAvg ?? '–'} W · FC ${rec.hrAvg ?? '–'}/${rec.hrMax ?? '–'} · drag ${rec.drag ?? '–'} · ${(P && P.length) || rec.strokes || '–'} paladas en total\n`;
+  IA_NOM = rec.nombre;
+  let t = `${IA_CONSIGNA}\n\n${fichaTexto(rec.nombre)}\nDATOS\nRemero/a: ${rec.nombre} · ${new Date(rec.fecha).toLocaleString('es-AR', { hour12:false })}\nEntrenamiento: ${T ? 'tiempo fijo ' + fmt(rec.dist, 0) : 'distancia fija ' + rec.dist + ' m'}\nResultado: ${fmt(rec.tiempo)} · ${rec.distReal} m · media ${fmt(rec.tiempo / Math.max(1, rec.distReal) * 500)}/500 · ${rec.spm ?? '–'} s/m · ${rec.wAvg ?? '–'} W · FC ${rec.hrAvg ?? '–'}/${rec.hrMax ?? '–'} · drag ${rec.drag ?? '–'} · ${(P && P.length) || rec.strokes || '–'} paladas en total\n`;
   if (!rec.sinObj) { const dv = resultado(rec) - pt;   // dicho en palabras para que no se confunda el signo
     t += `Objetivo: ${res(tr, pt)} → ${Math.abs(dv) < 0.05 ? 'lo clavó' : T ? `hizo ${Math.round(Math.abs(dv))} m ${dv > 0 ? 'más' : 'menos'} que el objetivo` : `terminó ${iaD(Math.abs(dv), 1)} s ${dv > 0 ? 'más lento' : 'más rápido'} que el objetivo`}\n`; }
   if (P && P.length) {   // si el PM5 no mandó algo, se dice claro para que no se analice
@@ -2208,7 +2275,8 @@ function iaTextoRemada(rec, S, P){
   return t;
 }
 function iaTextoSeries(s, S, P){
-  let t = `${IA_CONSIGNA}\n\nDATOS\nRemero/a: ${s.nombre || CFG.activo} · ${new Date(s.fecha).toLocaleString('es-AR', { hour12:false })}\nEntrenamiento: series · ${ivResumen(s.rows)} · ${(P && P.length) || '–'} paladas en total\n\nPOR SERIE\n`;
+  IA_NOM = s.nombre || CFG.activo;
+  let t = `${IA_CONSIGNA}\n\n${fichaTexto(s.nombre || CFG.activo)}\nDATOS\nRemero/a: ${s.nombre || CFG.activo} · ${new Date(s.fecha).toLocaleString('es-AR', { hour12:false })}\nEntrenamiento: series · ${ivResumen(s.rows)} · ${(P && P.length) || '–'} paladas en total\n\nPOR SERIE\n`;
   s.rows.forEach((r, i) => { const x = s.res.find(y => y.k === i), g = iaGrupo((P || []).filter(q => q.k === i + 1 && q.fase !== 'descanso'));
     t += iaFila(`Serie ${i + 1} (${r.m === 'd' ? r.v + ' m' : fmt(r.v, 0)}, descanso ${r.r ? fmt(r.r, 0) : '0:00'}${r.o ? ', objetivo ' + fmt(r.o) : ''})${x ? ` → ${fmt(x.tiempo)} · ${Math.round(x.dist)} m${x.parcial ? ' (incompleta)' : ''}${x.rd ? ` · remó ${Math.round(x.rd)} m en el descanso` : ''}` : ' → no hecha'}`, g, x && x.pace) + '\n'; });
   if (!P || !P.length) t += '(Esta sesión no tiene datos por palada.)\n';
@@ -2223,24 +2291,41 @@ function iaCartel(nom){
     if (!d) { d = document.createElement('div'); d.id = 'iaCartel'; d.style.cssText = 'position:fixed;inset:0;z-index:120;background:rgba(0,0,0,.72);display:flex;align-items:center;justify-content:center;padding:20px'; document.body.appendChild(d); }
     d.innerHTML = `<div class="card" style="max-width:420px;width:100%"><div class="lbl" style="font-size:20px">Analizar con ${nom}</div>
       <p style="font-size:18px;line-height:1.45;margin:12px 0">Se abre el menú de compartir del celular con el resumen y los dos CSV.<br><b>En ese menú tocá ${nom}</b>, no WhatsApp.</p>
-      <div class="row"><button class="pri" id="iaCartelOk">Abrir el menú</button><button id="iaCartelNo">Cancelar</button></div></div>`;
+      <p style="font-size:16px;line-height:1.4;margin:0 0 10px;color:var(--muted)">Si ${nom} no aparece en el menú (no tenés la app, o no acepta archivos), usá <b>Abrir en el navegador</b>: se abre ${nom} con el resumen y los dos CSV se bajan a Descargas para adjuntarlos con el botón +.</p>
+      <div class="row"><button class="pri" id="iaCartelOk">Abrir el menú</button><button class="pri" id="iaCartelWeb">Abrir en el navegador</button></div>
+      <div class="row"><button id="iaCartelNo">Cancelar</button></div></div>`;
     d.classList.remove('hide');
-    $('iaCartelOk').onclick = () => { d.remove(); res(true); };
+    $('iaCartelOk').onclick = () => { d.remove(); res('menu'); };
+    $('iaCartelWeb').onclick = () => { d.remove(); res('web'); };
     $('iaCartelNo').onclick = () => { d.remove(); res(false); };
   });
 }
+function fichaPedir(nombre){
+  return new Promise(res => {
+    const d = document.createElement('div'); d.id = 'fiPide'; d.style.cssText = 'position:fixed;inset:0;z-index:120;background:rgba(0,0,0,.72);display:flex;align-items:center;justify-content:center;padding:20px'; document.body.appendChild(d);
+    d.innerHTML = `<div class="card" style="max-width:420px;width:100%"><div class="lbl" style="font-size:20px">Falta la ficha de ${esc(nombre)}</div>
+      <p style="font-size:18px;line-height:1.45;margin:12px 0">Sin edad, peso, experiencia y salud, la IA analiza a ciegas. Completala una vez y queda guardada.</p>
+      <div class="row"><button class="pri" id="fiPideOk">Completar ficha</button><button id="fiPideNo">Seguir sin ficha</button></div></div>`;
+    $('fiPideOk').onclick = () => { d.remove(); res(false); if (CFG.perfiles[nombre] && CFG.activo !== nombre) { CFG.activo = nombre; save(); try { cambioDistancia(); } catch(e){} } tab('aju'); fichaRender(); setTimeout(() => $('fichaCard').scrollIntoView({ block:'start' }), 80); };
+    $('fiPideNo').onclick = () => { d.remove(); res(true); };
+  });
+}
 async function iaAbrir(txt, cual, x){
+  if (IA_NOM && CFG.perfiles[IA_NOM] && fichaVacia(IA_NOM) && !(await fichaPedir(IA_NOM))) return;
   if (!txt) { aviso('Esta remada es muy corta o no tiene datos para analizar.'); return; }
   // Va el resumen + los dos CSV por el menú de compartir del celular. Antes de abrirlo, un cartel avisa qué app elegir
   // (si no, el menú suele ofrecer WhatsApp primero y los archivos terminan en un chat).
   if (x && x.P && x.P.length && navigator.share && navigator.canShare) {
     try {
       const [a, b] = ergZone(x.S, x.P, x.ini, !!x.real), fe = new Date(x.ini).toISOString().slice(0, 10), base = (x.base || 'IndoorIRT').replace(/[^\w\-áéíóúñÁÉÍÓÚÑ]+/g, '_');
-      const files = [new File([a], `${base}_por_segundo_${fe}.csv`, { type:'text/csv' }), new File([b], `${base}_curva_de_fuerza_por_palada_${fe}.csv`, { type:'text/csv' })];
+      // como texto plano: así los aceptan más apps (ChatGPT, Claude); el nombre sigue siendo .csv
+      const files = [new File([a], `${base}_por_segundo_${fe}.csv`, { type:'text/plain' }), new File([b], `${base}_curva_de_fuerza_por_palada_${fe}.csv`, { type:'text/plain' })];
       const t2 = txt.replace(/Si te adjunto los CSV \(por segundo y curva de fuerza por palada\), usalos para el detalle\./, 'Te adjunto dos CSV: uno por segundo y otro con la curva de fuerza de cada palada. Usalos para el detalle; no hace falta pedirlos.');
       if (navigator.canShare({ files, text:t2 })) {
         const nom = cual === 'gpt' ? 'ChatGPT' : 'Claude';
-        if (!await iaCartel(nom)) return;
+        const modo = await iaCartel(nom); if (!modo) return;
+        if (modo === 'web') { iaWeb(t2, cual); files.forEach(f => { const u = URL.createObjectURL(f), l = document.createElement('a'); l.href = u; l.download = f.name; document.body.appendChild(l); l.click(); l.remove(); setTimeout(() => URL.revokeObjectURL(u), 60000); });
+          aviso(`Se abrió ${nom} con el resumen (también quedó copiado). Los dos CSV se bajaron a Descargas: adjuntalos en ese chat con el botón +.`); return; }
         try { navigator.clipboard.writeText(t2).catch(() => {}); } catch(e){}
         await navigator.share({ files, text:t2, title:'Análisis de remada' });
         aviso(`Listo: van el resumen y los dos CSV. Si en ${nom} no aparece el texto, pegalo (quedó copiado).`);
@@ -2248,11 +2333,15 @@ async function iaAbrir(txt, cual, x){
       }
     } catch(e){ if (e && e.name === 'AbortError') return; }
   }
-  const MAX = 5500; let q = txt.length > MAX ? txt.slice(0, MAX) + '\n(recortado: el detalle completo está en los CSV)' : txt;
+  iaWeb(txt, cual);
+  aviso(`Se abrió ${cual === 'gpt' ? 'ChatGPT' : 'Claude'} con el resumen (también quedó copiado: si no aparece, pegalo). Para más detalle, adjuntá los CSV ErgZone en el mismo chat.`);
+}
+// abre ChatGPT o Claude en el navegador con el resumen (y lo deja copiado por si no aparece)
+function iaWeb(txt, cual){
+  const MAX = 5500, q = txt.length > MAX ? txt.slice(0, MAX) + '\n(recortado: el detalle completo está en los CSV)' : txt;
   try { navigator.clipboard.writeText(txt).catch(() => {}); } catch(e){}
   const url = (cual === 'gpt' ? 'https://chatgpt.com/?q=' : 'https://claude.ai/new?q=') + encodeURIComponent(q);
   const w = window.open(url, '_blank'); if (!w) location.href = url;
-  aviso(`Se abrió ${cual === 'gpt' ? 'ChatGPT' : 'Claude'} con el resumen (también quedó copiado: si no aparece, pegalo). Para más detalle, adjuntá los CSV ErgZone en el mismo chat.`);
 }
 // CSV de una sesión de series: estructura, resultados, por segundo y por palada
 function ivCsv(s, S, P){
