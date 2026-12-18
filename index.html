@@ -445,13 +445,19 @@ nav button.on svg{stroke:var(--cel)}
 .chk .cn{flex:1;min-width:0;font-size:15px}.chk .cn small{display:block;color:var(--muted);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .chk button{padding:7px 12px;font-size:14px;flex:none}
 /* botón de corte (como ErgData): amarillo, arriba a la izquierda, mientras hay un entrenamiento en marcha */
-#btnStop{position:fixed;top:calc(env(safe-area-inset-top) + 10px);left:10px;z-index:96;width:66px;height:66px;border-radius:50%;padding:0;border:0;background:#f2d40c;color:#111;box-shadow:0 2px 10px rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center}
-#btnStop svg{width:28px;height:28px;fill:#111}
+#btnStop{position:fixed;top:calc(env(safe-area-inset-top) + 8px);left:8px;z-index:96;width:52px;height:30px;border-radius:15px;padding:0;border:0;background:#f2d40c;color:#111;box-shadow:0 1px 6px rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center}
+#btnStop svg{width:22px;height:16px;stroke:#111;stroke-width:3;stroke-linecap:round;fill:none}
 #btnStop.hide{display:none}
-#btnStop .stTxt{display:none;font:800 20px system-ui,sans-serif;margin-left:8px}
-#btnStop.arm{width:auto;padding:0 22px;border-radius:33px;background:#ffe14a;box-shadow:0 0 0 4px rgba(242,212,12,.35),0 2px 10px rgba(0,0,0,.5)}
+#btnStop .stTxt{display:none;font:800 16px system-ui,sans-serif}
+#btnStop.arm{width:auto;padding:0 16px;background:#ffe14a;box-shadow:0 0 0 3px rgba(242,212,12,.35),0 1px 6px rgba(0,0,0,.45)}
+#btnStop.arm svg{display:none}
 #btnStop.arm .stTxt{display:inline}
-#land #btnStop{position:absolute;top:2cqh;left:2cqw;width:15cqh;height:15cqh}
+/* en horizontal va en la franja de abajo (la de los puntitos), a la izquierda: no tapa ningún número */
+body.enMarcha #land .em[data-menu]{visibility:hidden}   /* con entrenamiento en marcha, el menú se abre con las rayitas amarillas */
+#land .ln #btnStop{position:absolute;left:1.5cqw;top:50%;transform:translateY(-50%);width:13cqh;height:5.6cqh;min-height:18px;border-radius:2.7cqh;box-shadow:none}
+#land .ln #btnStop svg{width:5cqh;height:3.6cqh}
+#land .ln #btnStop .stTxt{font-size:3.6cqh}
+#land .ln #btnStop.arm{width:auto;padding:0 2.4cqh}
 </style>
 </head>
 <body>
@@ -465,7 +471,7 @@ nav button.on svg{stroke:var(--cel)}
 <div id="finDlg" class="hide"><div class="fd">
   <div class="fdT"><span class="lbl" id="fdLbl">Guardado</span><b id="fdRes"></b><span id="fdTxt"></span></div>
   <div class="fdB">
-    <button class="pri hide" id="fdTerm">Terminar ahora (corta el PM5)</button>
+    <button class="pri hide" id="fdTerm" style="background:#f2d40c;border-color:#f2d40c;color:#111">■ Terminar el entrenamiento</button>
     <button class="pri" id="fdNuevo">Crear nuevo entrenamiento</button>
     <button class="pri hide" id="fdComp">Ver ranking de la competencia</button>
     <button class="pri" id="fdVer">Ver resultados</button>
@@ -476,7 +482,7 @@ nav button.on svg{stroke:var(--cel)}
   </div>
   <button id="fdCerrar">Volver</button>
 </div></div>
-<button id="btnStop" class="hide" aria-label="Terminar el entrenamiento"><svg viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="2"/></svg><span class="stTxt">Terminar</span></button>
+<button id="btnStop" class="hide" aria-label="Terminar el entrenamiento"><svg viewBox="0 0 24 18"><path d="M3 3h18M3 9h18M3 15h18"/></svg><span class="stTxt">■ Terminar</span></button>
 <div id="land" class="hide">
   <div class="lb2" id="lScreens"></div>
   <div class="ln"><span id="lDots" style="display:flex;gap:1.3cqw;align-items:center"></span><em id="lRec"></em></div>
@@ -857,7 +863,7 @@ nav button.on svg{stroke:var(--cel)}
 
 <script>
 'use strict';
-const APP_V = 119;
+const APP_V = 122;
 const KEY = 'ergoVivo.v2', KEYH = 'ergoVivo.hist';
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -1307,7 +1313,7 @@ async function mp4Progresivo(blob){
           const dur = f & 0x100 ? dv.getUint32((p += 4) - 4) : dDur, size = f & 0x200 ? dv.getUint32((p += 4) - 4) : dSize;
           const sf = f & 0x400 ? dv.getUint32((p += 4) - 4) : i === 0 && first != null ? first : dFl, cto = f & 0x800 ? (ver ? dv.getInt32((p += 4) - 4) : dv.getUint32((p += 4) - 4)) : 0;
           if (pos + size > d.length) throw new Error('fuera');
-          tk.m.push({ dur, size, clave:!(sf & 0x10000), cto, pos }); pos += size;
+          tk.m.push({ dur:Math.max(1, dur), size, clave:!(sf & 0x10000), cto, pos }); pos += size;
         }
       });
     }));
@@ -1381,7 +1387,7 @@ function armarRec(){
   if (!CAM.stream || CAM.rec || R.finished || (R.running && R.t > 20) || !window.MediaRecorder) return;
   const c = $('camCanvas'); if (!c.captureStream) return;
   const mime = mimeVideo();
-  let rec; try { rec = new MediaRecorder(c.captureStream(24), mime ? { mimeType:mime, videoBitsPerSecond:2500000 } : undefined); } catch(e) { return; }
+  let rec; try { rec = new MediaRecorder(c.captureStream(24), mime ? { mimeType:mime, videoBitsPerSecond:2500000, videoKeyFrameIntervalDuration:2000 } : { videoKeyFrameIntervalDuration:2000 }); } catch(e) { return; }   // un cuadro clave cada 2 s: sin eso algunos celulares graban uno solo al principio y el video se rompe al adelantarlo
   CAM.rec = rec; CAM.chunks = []; CAM.keep = false; CAM.recWall = Date.now(); CAM.grabando = true;
   rec.ondataavailable = e => { if (e.data && e.data.size) CAM.chunks.push(e.data); };
   rec.onstop = () => {
@@ -2368,16 +2374,12 @@ function esperarQuePare(recargar){
 setInterval(() => {   // el botón amarillo aparece solo con un entrenamiento en marcha
   let v = false;
   try { v = !(typeof COMP !== 'undefined' && COMP.sala) && !demo && !IV.demo && ((R.running && !R.finished) || IV.activo); } catch(e){}
-  const b = $('btnStop'), L = $('land'), enL = !L.classList.contains('hide');
-  if (enL && b.parentNode !== L) L.appendChild(b); else if (!enL && b.parentNode !== document.body) document.body.insertBefore(b, L);
-  b.classList.toggle('hide', !v); if (!v) b.classList.remove('arm');
+  const b = $('btnStop'), L = $('land'), Ln = L.querySelector('.ln'), enL = !L.classList.contains('hide');
+  if (enL && b.parentNode !== Ln) Ln.appendChild(b); else if (!enL && b.parentNode !== document.body) document.body.insertBefore(b, L);
+  b.classList.toggle('hide', !v); document.body.classList.toggle('enMarcha', v);
 }, 400);
-// dos pasos, como ErgData: el primer toque despliega «Terminar» (4 s) y el segundo corta. Así no se para por accidente al pasar de pantalla.
-$('btnStop').onclick = () => {
-  const b = $('btnStop');
-  if (!b.classList.contains('arm')) { b.classList.add('arm'); clearTimeout(b._tm); b._tm = setTimeout(() => b.classList.remove('arm'), 4000); return; }
-  clearTimeout(b._tm); b.classList.remove('arm'); pararAhora();
-};
+// como ErgData: las tres rayitas amarillas abren el menú, y ahí está «Terminar» (dos pasos: no se para por accidente al pasar de pantalla)
+$('btnStop').onclick = () => abrirMenu();
 $('fdTerm').onclick = () => { cerrarFin(); terminarAhora(); };
 $('fdVert').onclick = () => { cerrarFin(); salirLand(); };
 function abrirFin(resTxt, det){ $('fdTerm').classList.add('hide'); $('fdLbl').textContent = 'Guardado'; $('fdWa').classList.remove('hide'); $('fdCerrar').textContent = 'Volver'; $('fdVert').classList.toggle('hide', !(esLand() || document.body.classList.contains('forzado'))); $('fdComp').classList.toggle('hide', !(typeof COMP !== 'undefined' && COMP.sala)); $('fdRes').textContent = resTxt; $('fdTxt').textContent = det; $('fdDesc').classList.toggle('hide', !(dev && dev.gatt.connected)); $('finDlg').classList.remove('hide'); }
@@ -3278,7 +3280,7 @@ function arbRecIniciar(){
   if (ARB.rec || !window.MediaRecorder || !ARB.cv.captureStream) return;
   const mime = mimeVideo();
   arbDibuja();   // fija el tamaño del video según la capacidad antes de grabar
-  let rec; try { rec = new MediaRecorder(ARB.cv.captureStream(10), mime ? { mimeType:mime, videoBitsPerSecond:vidMax() === 10 ? 700000 : 800000 } : undefined); } catch(e){ return; }
+  let rec; try { rec = new MediaRecorder(ARB.cv.captureStream(10), mime ? { mimeType:mime, videoBitsPerSecond:vidMax() === 10 ? 700000 : 800000, videoKeyFrameIntervalDuration:2000 } : { videoKeyFrameIntervalDuration:2000 }); } catch(e){ return; }
   ARB.rec = rec; ARB.chunks = []; ARB.blob = null; ARB.hash = null; ARB.keep = true; ARB.ini = Date.now();
   rec.ondataavailable = e => { if (e.data && e.data.size) ARB.chunks.push(e.data); };
   rec.onstop = async () => {
