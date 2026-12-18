@@ -857,7 +857,7 @@ nav button.on svg{stroke:var(--cel)}
 
 <script>
 'use strict';
-const APP_V = 117;
+const APP_V = 119;
 const KEY = 'ergoVivo.v2', KEYH = 'ergoVivo.hist';
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -2210,17 +2210,34 @@ function iaTextoSeries(s, S, P){
 }
 // con datos palada a palada se comparte el texto con los dos CSV (por segundo y curva de fuerza) adjuntos:
 // en el menú de compartir se elige la app de ChatGPT o de Claude y llegan las tres cosas juntas.
+// cartel previo al menú de compartir: el toque en «Abrir el menú» es el que abre el menú (el celular lo exige)
+function iaCartel(nom){
+  return new Promise(res => {
+    let d = $('iaCartel');
+    if (!d) { d = document.createElement('div'); d.id = 'iaCartel'; d.style.cssText = 'position:fixed;inset:0;z-index:120;background:rgba(0,0,0,.72);display:flex;align-items:center;justify-content:center;padding:20px'; document.body.appendChild(d); }
+    d.innerHTML = `<div class="card" style="max-width:420px;width:100%"><div class="lbl" style="font-size:20px">Analizar con ${nom}</div>
+      <p style="font-size:18px;line-height:1.45;margin:12px 0">Se abre el menú de compartir del celular con el resumen y los dos CSV.<br><b>En ese menú tocá ${nom}</b>, no WhatsApp.</p>
+      <div class="row"><button class="pri" id="iaCartelOk">Abrir el menú</button><button id="iaCartelNo">Cancelar</button></div></div>`;
+    d.classList.remove('hide');
+    $('iaCartelOk').onclick = () => { d.remove(); res(true); };
+    $('iaCartelNo').onclick = () => { d.remove(); res(false); };
+  });
+}
 async function iaAbrir(txt, cual, x){
   if (!txt) { aviso('Esta remada es muy corta o no tiene datos para analizar.'); return; }
+  // Va el resumen + los dos CSV por el menú de compartir del celular. Antes de abrirlo, un cartel avisa qué app elegir
+  // (si no, el menú suele ofrecer WhatsApp primero y los archivos terminan en un chat).
   if (x && x.P && x.P.length && navigator.share && navigator.canShare) {
     try {
       const [a, b] = ergZone(x.S, x.P, x.ini, !!x.real), fe = new Date(x.ini).toISOString().slice(0, 10), base = (x.base || 'IndoorIRT').replace(/[^\w\-áéíóúñÁÉÍÓÚÑ]+/g, '_');
       const files = [new File([a], `${base}_por_segundo_${fe}.csv`, { type:'text/csv' }), new File([b], `${base}_curva_de_fuerza_por_palada_${fe}.csv`, { type:'text/csv' })];
       const t2 = txt.replace(/Si te adjunto los CSV \(por segundo y curva de fuerza por palada\), usalos para el detalle\./, 'Te adjunto dos CSV: uno por segundo y otro con la curva de fuerza de cada palada. Usalos para el detalle; no hace falta pedirlos.');
       if (navigator.canShare({ files, text:t2 })) {
+        const nom = cual === 'gpt' ? 'ChatGPT' : 'Claude';
+        if (!await iaCartel(nom)) return;
         try { navigator.clipboard.writeText(t2).catch(() => {}); } catch(e){}
         await navigator.share({ files, text:t2, title:'Análisis de remada' });
-        aviso(`Elegí ${cual === 'gpt' ? 'ChatGPT' : 'Claude'} en el menú: van el resumen y los dos CSV. Si el texto no aparece en el chat, pegalo (quedó copiado).`);
+        aviso(`Listo: van el resumen y los dos CSV. Si en ${nom} no aparece el texto, pegalo (quedó copiado).`);
         return;
       }
     } catch(e){ if (e && e.name === 'AbortError') return; }
