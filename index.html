@@ -463,6 +463,58 @@ body.enMarcha #land .em[data-menu]{visibility:hidden}   /* con entrenamiento en 
 .fiDo{display:grid;grid-template-columns:.95fr 1fr 1.25fr;gap:6px;align-items:center;margin-top:8px}
 .fiDo b{font-size:16px}
 .fiDo select{font-size:16px;min-height:46px;padding-left:8px;padding-right:4px}
+/* ===== v126: árbitro (vistas), remero en carrera (como el PM5), tabla Time Team, avisos, pesaje ===== */
+body.esArb #btnCon,body.esArb #hrChip,body.esArb #estado,body.esArb #pmBar,body.esArb .chk,body.esArb #cVid,body.esArb #cVidEst,body.esArb #cNota,body.esArb #cListo,body.esArb #cFix,body.esArb #cMia,body.esArb #vidDock,body.esArb #cWaRes,body.esArb #cImg,body.esArb #cXls{display:none!important}
+body.esArb main{max-width:1500px}body.esArb #cCode{font-size:26px;letter-spacing:4px}body.esArb #vComp>.secTit{display:none}
+#arbHead{margin:10px 0 6px;font-size:15px;color:#cfd5dd}#arbHead b{background:#f5c542;color:#111;padding:3px 10px;border-radius:14px;font-size:13px}
+#arbMovil{background:#3a3214;color:#f5d97a;font-size:13px;padding:8px 12px;border-radius:8px;margin:6px 0}
+#arbTabs{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:8px 0}#arbTabs button{padding:7px 13px;font-size:14px;min-height:0}#arbTabs button.on{background:var(--cel);color:#0c1a28;border-color:var(--cel);font-weight:700}
+#arbTabs .aRel{margin-left:auto;font-size:28px;font-weight:700;font-variant-numeric:tabular-nums}
+#arbAlert .aAl{background:#5c1f1b;color:#ffd7d2;padding:7px 12px;border-radius:8px;margin:4px 0;font-size:14px;cursor:pointer}
+#arbGrid{display:none!important}
+#arbPanel .aslot{position:relative;background:#000;overflow:hidden;aspect-ratio:4/3}#arbPanel .aslot.mini{aspect-ratio:16/10;width:96px;border-radius:6px}
+#arbPanel .vt{position:absolute;inset:0;background:#000;border:0;width:auto!important;aspect-ratio:auto}#arbPanel .vt video{width:100%;height:100%;object-fit:cover;display:block}
+#arbPanel .vt span{position:absolute;left:0;top:0;padding:2px 6px;font-size:11px;color:#fff;background:rgba(0,0,0,.55)}#arbPanel .mini .vt span,#arbPanel .aCam .vt span,#arbPanel .aBig .vt span{display:none}
+.aGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px}
+.aTile{background:#1b2026;border-radius:10px;overflow:hidden}.aTile .aslot{border-radius:0}
+.aInf{padding:8px 10px;font-size:14px}.aInf b{font-size:15px}.aSt{margin-top:3px;font-size:13px}.ok{color:#5fd38a}.wa{color:#f5c542}.no{color:#ff6b6b}
+.aEd{display:flex;gap:6px;align-items:center;margin-top:6px;font-size:12px;color:#98a2ad}.aEd input{width:40px;padding:3px 5px;font-size:13px;min-height:0}.aEd select{flex:1;min-width:0;font-size:12px;padding:3px;min-height:0}
+.aSub{font-size:12px;color:#98a2ad;margin-top:4px}.aSub button{padding:2px 8px;font-size:12px;min-height:0}
+.aDq{margin-top:7px;padding:4px 10px;font-size:12px;min-height:0;background:transparent!important;border:1px solid #ff6b6b!important;color:#ff6b6b}
+.aCar .aLn{display:grid;grid-template-columns:40px 96px minmax(140px,190px) 1fr 84px 80px 50px 78px;align-items:center;gap:10px;padding:4px 6px;border-bottom:1px solid #20242c;cursor:pointer}
+.aLn.dq{opacity:.5}.aPos{font-size:24px;font-weight:700;text-align:center}.aNm b{display:block;font-size:14px}.aNm small,.aD small{color:#8a919c;font-size:11px}
+.aTrk{position:relative;height:8px;background:#3a4350;border-radius:4px;border-right:3px solid #fff}.aBoat{position:absolute;top:-7px;width:28px;height:22px;border-radius:11px;color:#fff;font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center}
+.aD{text-align:right}.aD b{font-size:17px;font-variant-numeric:tabular-nums}.aD.dif{color:#f5c542;font-weight:700}
+@media(max-width:899px){.aCar .aLn{grid-template-columns:30px 1fr 70px 60px;gap:6px}.aCar .aslot.mini,.aCar .aTrk,.aCar .aD:nth-of-type(3),.aCar .aD:nth-of-type(4){display:none}}
+.aMos{display:grid;gap:8px}.aCam{position:relative;border-radius:10px;overflow:hidden;cursor:pointer}.aCam.rot{grid-column:span 2;grid-row:span 2;outline:3px solid var(--cel)}
+.aOv{position:absolute;left:0;right:0;bottom:0;padding:5px 8px;background:linear-gradient(transparent,#000c);display:flex;align-items:center;gap:7px;font-size:13px;z-index:2}
+.aPp{min-width:22px;height:22px;border-radius:6px;display:flex;align-items:center;justify-content:center;color:#fff;font-size:13px}.aOv .nn{font-weight:700}.aOv .dd{margin-left:auto;color:#d7dce3;font-variant-numeric:tabular-nums}
+.aChk{display:block;font-size:13px;color:#98a2ad;margin:8px 0}.aChk input{width:auto;min-height:0;margin-right:6px}
+.aFoco{display:grid;grid-template-columns:2fr 1fr;gap:12px}.aBig{position:relative;border-radius:10px;overflow:hidden}.aBig .aslot{aspect-ratio:16/10}.aBig .aOv{font-size:16px}
+.aLst div{padding:6px 8px;border-bottom:1px solid #23292f;cursor:pointer;font-size:14px}.aLst div.on{background:#24486c}.aLst small{float:right;color:#98a2ad}
+@media(max-width:899px){.aFoco{grid-template-columns:1fr}}
+.aDat{display:grid;grid-template-columns:1fr 300px;gap:14px}@media(max-width:899px){.aDat{grid-template-columns:1fr}}
+.aCom{background:#1b2026;border-radius:10px;padding:10px;align-self:start}.aCom h3{margin:0 0 8px;font-size:15px}.aIn{display:flex;gap:6px;margin-bottom:8px}.aIn input{flex:1;min-width:0}
+.aMsg{background:#fff6d6;color:#222;border-radius:8px;padding:8px 10px;font-size:13px;margin-bottom:6px}.aMsg small{float:right;color:#777;margin-left:8px}
+.tt{position:relative;font-size:15px}.ttReg{position:relative;height:16px;margin-left:46%;margin-right:22%;font-size:11px;color:#98a2ad}.ttReg span{position:absolute;transform:translateX(-50%)}
+.ttCat{display:flex;align-items:center;gap:8px;font-weight:700;font-size:13px;color:#cfd5dd;margin:10px 0 4px}.ttCat i{width:12px;height:12px;border-radius:3px;display:inline-block}
+.ttR{display:grid;grid-template-columns:32px 78px minmax(110px,1fr) minmax(90px,1.4fr) 64px 64px;align-items:center;gap:6px;padding:6px 8px;background:#2f4a4a;border-bottom:1px solid #4a5a5a}
+.ttR:nth-child(even){background:#3d5c5c}.ttR.yo{background:#3f8fd6!important}.ttR.gris{opacity:.55}
+.ttP{text-align:center}.ttV,.ttRt,.ttDf{font-variant-numeric:tabular-nums}.ttRt,.ttDf{text-align:right}.ttDf{color:#f5c542}.ttN small{color:#cfe1e1}
+.ttF{position:relative;height:22px}.ttF em{position:absolute;top:0;font-style:normal;font-weight:700;font-size:13px;padding:2px 16px 2px 8px;clip-path:polygon(0 0,78% 0,100% 50%,78% 100%,0 100%)}
+@media(max-width:600px){.ttR{grid-template-columns:24px 62px 1fr 56px;font-size:13px}.ttF,.ttDf,.ttReg{display:none}}
+.rcTabla{max-height:62vh;overflow:auto}.lcomp .rcTabla{max-height:none;height:100%}
+.race{display:grid;grid-template-columns:1fr 1fr;height:100%;gap:0}.rcL{padding:0 2cqw;border-right:4px solid #e8eaed;display:flex;flex-direction:column;justify-content:center}
+.rcTop{display:flex;justify-content:space-between}.rcTop b{display:block;font-size:min(11cqh,5cqw);font-variant-numeric:tabular-nums;line-height:1}.rcTop small,.rcAvg small{color:var(--muted);font-size:min(3.4cqh,1.6cqw)}
+.rcBig{text-align:center;font-size:min(26cqh,12cqw);font-weight:700;line-height:1;font-variant-numeric:tabular-nums}.rcBig small{display:block;font-size:min(3.4cqh,1.6cqw);color:var(--muted);font-weight:400}
+.rcAvg b{font-size:min(10cqh,4.6cqw);font-variant-numeric:tabular-nums;margin-right:8px}
+.rcRt{display:flex;flex-direction:column;justify-content:center}.rcR{display:grid;grid-template-columns:2.4em 1fr auto;align-items:center;padding:.8em 1em;border-bottom:1px solid #262a33;font-size:20px}
+.lcomp .rcR{font-size:min(6.4cqh,3cqw)}.rcR b{font-size:1.1em}.rcR.yo{background:#24486c}.rcR .up{color:#ff8a7a;font-weight:700}.rcR .dn{color:#5fd38a;font-weight:700}
+.rcPie{color:var(--muted);font-size:13px;padding:8px 12px}.lcomp .rcPie{font-size:min(3cqh,1.5cqw)}
+.rcTog{margin:6px 12px;padding:6px 12px;font-size:13px;min-height:0;align-self:flex-start}
+.race1{border-top:5px solid #e8eaed;margin-top:6px}
+#offBan{position:fixed;left:10px;right:10px;top:10px;z-index:90;background:#fff6d6;color:#222;border-radius:10px;padding:10px 14px;font-size:17px;box-shadow:0 4px 18px #000a}#offBan b{display:block;font-size:12px;color:#7a5b00;text-transform:uppercase;letter-spacing:.5px}
+#pesMod{position:fixed;inset:0;z-index:95;background:rgba(0,0,0,.7);display:flex;align-items:center;justify-content:center;padding:14px}
 </style>
 </head>
 <body>
@@ -576,12 +628,17 @@ body.enMarcha #land .em[data-menu]{visibility:hidden}   /* con entrenamiento en 
   <div class="card" id="fichaCard">
     <div class="lbl" style="font-size:20px">Ficha del remero/a</div>
     <div class="row" style="margin-top:6px"><div><select id="fichaSel" style="font-size:19px;min-height:50px"></select></div></div>
-    <div class="sub">Para que el análisis con IA sea válido. Todo es opcional: lo que quede vacío, la IA no lo supone. Se guarda solo en este teléfono y sale únicamente dentro del texto que se manda a la IA cuando tocás «Analizar».</div>
+    <div class="sub">Para que el análisis con IA sea válido y para tu categoría en las competencias. Todo es opcional: lo que quede vacío, la IA no lo supone. Se guarda solo en este teléfono: a la IA va dentro del texto que se manda cuando tocás «Analizar»; a una sala de competencia van solo tu categoría, tu club y tu año de nacimiento.</div>
     <div class="fiTit">Datos básicos</div>
-    <div class="row"><div><span class="lbl">Edad</span><input class="fiG" data-fi="edad" inputmode="numeric" placeholder="años"></div>
+    <div class="row"><div><span class="lbl">Fecha de nacimiento</span><input class="fiG" data-fi="fechaNac" type="date" min="1920-01-01" max="2025-12-31"></div>
       <div><span class="lbl">Sexo</span><select class="fiG" data-fi="sexo"><option value="">–</option><option>Hombre</option><option>Mujer</option><option>Otro</option></select></div></div>
     <div class="row"><div><span class="lbl">Peso</span><input class="fiG" data-fi="peso" inputmode="decimal" placeholder="kg"></div>
       <div><span class="lbl">Altura</span><input class="fiG" data-fi="altura" inputmode="numeric" placeholder="cm"></div></div>
+    <div class="fiTit">Competencias</div>
+    <div class="row"><div><span class="lbl">Club o institución</span><input class="fiG" data-fi="club" placeholder="vacío = Independiente"></div></div>
+    <div class="row"><div><span class="lbl">Categoría especial</span><select class="fiG" data-fi="catEsp"><option value="">– (por edad)</option><option>Adaptado</option><option>Colegial hasta 14 años</option><option>Universitario - 19 a 26 años</option></select></div>
+      <div><span class="lbl">Compito en peso ligero</span><select class="fiG" data-fi="lig"><option value="">No</option><option>Sí</option></select></div></div>
+    <div class="note" id="fiCat"></div>
     <div class="fiTit">Deporte</div>
     <div class="row"><div><span class="lbl">Experiencia en remo</span><select class="fiG" data-fi="exp"><option value="">–</option><option>Nunca había remado</option><option>Menos de 1 año</option><option>1 a 3 años</option><option>Más de 3 años</option><option>Competitivo</option></select></div></div>
     <div class="row"><div><span class="lbl">Otros deportes</span><input class="fiG" data-fi="deportes" placeholder="ej.: corre 2 veces por semana"></div></div>
@@ -741,7 +798,8 @@ body.enMarcha #land .em[data-menu]{visibility:hidden}   /* con entrenamiento en 
     </div>
     <div class="chips" id="cChips"></div>
     <div class="row"><button class="pri" id="cCrear">Crear competencia (yo también remo)</button></div>
-    <div class="row"><div><span class="lbl">Si sos árbitro: remeros con cámara</span><select id="cCap"><option value="4">Hasta 4 remeros</option><option value="10">Hasta 10 remeros (mejor desde una PC)</option></select></div></div>
+    <div class="row"><div><span class="lbl">Categorías: cómo se cuenta la edad</span><select id="cRegla"><option value="cari">CARI: la edad que tiene el día de la prueba</option><option value="wr">World Rowing: la edad que cumple en el año</option></select></div></div>
+    <div class="row"><div><span class="lbl">Si sos árbitro: remeros con cámara</span><select id="cCap"><option value="10" selected>Hasta 10 remeros (recomendado desde una computadora)</option><option value="4">Hasta 4 remeros (mejor imagen)</option></select></div></div>
     <div class="row"><button id="cCrearArb">Crear como árbitro (yo no remo)</button></div>
     <div class="row"><button id="cCrearPrueba">Prueba de cámaras (sin PM5)</button></div>
     <div class="note">Prueba de cámaras: creás la sala como árbitro y los remeros entran con el código y tocan «Estoy listo» sin conectar el PM5. Sirve para ver las cámaras y ensayar la largada; no da resultados.</div>
@@ -755,16 +813,25 @@ body.enMarcha #land .em[data-menu]{visibility:hidden}   /* con entrenamiento en 
     <div class="note" id="cCfg" style="text-align:center"></div>
     <div class="row"><button class="pri" id="cWa">Invitar por WhatsApp</button><button id="cCopia">Copiar link</button><button id="cVer">Transmitir carrera</button></div>
     <div id="arbPanel" class="hide">
-      <div class="lbl" style="margin-top:10px">Árbitro · cámaras en vivo</div>
+      <div id="arbHead"></div>
+      <div id="arbMovil" class="hide">Para arbitrar se recomienda una computadora. En el celular, con más de 4 remeros la carrera se muestra en Solo datos.</div>
+      <div id="arbTabs"></div>
+      <div id="arbAlert"></div>
+      <div id="arbView"></div>
       <div id="arbGrid"></div>
-      <div class="note" id="arbEst"></div>
+      <label class="aChk"><input type="checkbox" id="arbAuto" checked> Cambiar de vista sola: en la cuenta de la largada, Cámaras; con el GO, Carrera; al terminar, Resultados</label>
       <div class="row" id="arbMinW"><div><span class="lbl">Largada dentro de</span><select id="arbMin"><option value="1">1 minuto</option><option value="2" selected>2 minutos</option><option value="3">3 minutos</option><option value="5">5 minutos</option></select></div></div>
       <div class="row"><button class="pri" id="arbHab">Habilitar prueba</button><button class="hide" id="arbCancel">Cancelar habilitación</button></div>
       <div class="note" id="arbRec"></div>
+      <div class="row"><button class="hide" id="arbNueva">Nueva carrera con los mismos remeros</button></div>
+      <div class="row"><button class="pri hide" id="arbPdf">PDF de resultados (como Time Team)</button><button class="hide" id="arbPdfC">PDF planilla (formato CARI)</button></div>
       <div class="row"><button class="pri hide" id="arbComp">Compartir video, posiciones y registros</button></div>
     </div>
     <div class="rk" id="cRank"></div>
     <div class="note" id="cNota"></div>
+    <div class="card hide" id="cPes" style="margin:8px 0"><div class="lbl">Pesaje · peso ligero</div><div class="note" id="cPesEst"></div>
+      <div class="row"><div><span class="lbl">Peso que marca la balanza (kg)</span><input id="cPesKg" inputmode="decimal" placeholder="ej.: 71,8"></div><div style="flex:0;align-self:flex-end"><button class="pri" id="cPesBtn">Sacar la foto del pesaje</button></div></div>
+      <div class="sub">La foto se saca con la cámara de la app, en el momento, con tu nombre, la fecha y la hora grabados. La ve el árbitro y la aprueba.</div></div>
     <div class="row"><button id="cVid">Video con los demás: sí</button></div>
     <div class="note" id="cVidEst"></div>
     <div class="row"><button class="pri" id="cListo">Estoy listo</button><button class="pri hide" id="cLargar">Largar</button><button class="hide" id="cFinal">Dar por terminada</button><button class="hide" id="cFix">Cargar la prueba en el PM5</button></div>
@@ -893,7 +960,7 @@ body.enMarcha #land .em[data-menu]{visibility:hidden}   /* con entrenamiento en 
 
 <script>
 'use strict';
-const APP_V = 125;
+const APP_V = 126;
 const KEY = 'ergoVivo.v2', KEYH = 'ergoVivo.hist';
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -1903,7 +1970,8 @@ function renderLand(){
   $('lRec').textContent = CAM.stream ? (CAM.grabando ? '● grabando' : '● cámara') : '';
   if (landS >= nLand()) landS = 0;
   if (landS === 7) {
-    $('lRank').innerHTML = compRankHtml();
+    const corre = COMP.data && COMP.data.t1 && !compTerminada(COMP.data) && !COMP.cerrada && !COMP.mirar && !COMP.esArb && COMP.data.rem && COMP.data.rem[COMP.id];
+    $('lRank').innerHTML = corre ? (COMP.vTabla ? compTablaRemero() : compRace4Html(true)) : compRankHtml(); $('lMis').classList.toggle('hide', !!corre);
     $('lMis').innerHTML = `<div><b>${fmtPM(R.t)}</b><span>tiempo</span></div><div><b>${fmtPM(pNow)}</b><span>/500 m</span></div><div><b>${Math.round(R.d)}</b><span>metros</span></div>`;
   }
   if (landS === 3) { const b = $('lChart'); if (S) b.innerHTML = ivLandChart(b.clientWidth, Math.max(140, b.clientHeight - 8)); else dibujaChart(b, Math.max(140, b.clientHeight - 8), 17); }
@@ -2230,6 +2298,13 @@ function fichaRender(){
   $('fiDolor').innerHTML = FI_ZONAS.map(z => { const d = (F.dolor || {})[z] || {};
     return `<div class="fiDo"><b>${z}</b><select data-fz="${z}" data-fk="i"><option value="">no</option>${['leve', 'moderado', 'fuerte'].map(o => `<option${d.i === o ? ' selected' : ''}>${o}</option>`).join('')}</select>
       <select data-fz="${z}" data-fk="c"><option value="">¿cuándo?</option>${['al empezar', 'después de un rato', 'al terminar'].map(o => `<option${d.c === o ? ' selected' : ''}>${o}</option>`).join('')}</select></div>`; }).join('');
+  fichaCat();
+}
+function fichaCat(){   // la categoría que le corresponde hoy, con cada reglamento
+  const F = fichaDe(CFG.activo), a = catCalc(F, null, 'cari'), b = catCalc(F, null, 'wr'), el = $('fiCat'); if (!el) return;
+  const lim = ligLim(generoDe(F)), pk = parseFloat(String(F.peso || '').replace(',', '.'));
+  el.textContent = a.cat === 'Sin categoría' ? 'Para la categoría en las competencias cargá la fecha de nacimiento y el sexo.' :
+    (a.cat === b.cat ? `Tu categoría hoy: ${a.cat}.` : `Tu categoría hoy: ${a.cat} (CARI) · ${b.cat} (World Rowing).`) + (F.lig === 'Sí' && pk > lim ? ` Ojo: tu peso cargado (${F.peso} kg) supera el límite de peso ligero (${String(lim).replace('.', ',')} kg).` : '');
 }
 $('fichaCard').addEventListener('change', e => {
   const el = e.target;
@@ -2237,7 +2312,7 @@ $('fichaCard').addEventListener('change', e => {
   const F = fichaDe(CFG.activo);
   if (el.dataset.fi) { const v = el.value.trim(); if (v) F[el.dataset.fi] = v; else delete F[el.dataset.fi]; }
   else if (el.dataset.fz) { F.dolor = F.dolor || {}; const d = F.dolor[el.dataset.fz] = F.dolor[el.dataset.fz] || {}; if (el.value) d[el.dataset.fk] = el.value; else delete d[el.dataset.fk]; if (!d.i) delete F.dolor[el.dataset.fz]; }
-  save();
+  save(); fichaCat();
 });
 function fichaVacia(nombre){ const F = fichaDe(nombre); return !Object.keys(F).some(k => k === 'dolor' ? Object.keys(F.dolor || {}).length : F[k]); }
 // bloque para la IA: lo que no está cargado se dice, para que no lo suponga
@@ -2247,7 +2322,7 @@ function fichaTexto(nombre){
   const dol = Object.entries(F.dolor || {}).map(([z, d]) => `${z.toLowerCase()} (${d.i}${d.c ? ', ' + d.c : ''})`);
   if (F.dolorOtro) dol.push(F.dolorOtro);
   return `DATOS DEL REMERO/A (cargados en la ficha; lo que dice «${no}» no lo supongas ni lo tomes de otras conversaciones)
-Edad: ${F.edad ? F.edad + ' años' : no} · Sexo: ${F.sexo || no} · Peso: ${F.peso ? F.peso + ' kg' : no} · Altura: ${F.altura ? F.altura + ' cm' : no}
+Edad: ${edadCat(F, null, 'cari') ? edadCat(F, null, 'cari') + ' años' : no} · Sexo: ${F.sexo || no} · Peso: ${F.peso ? F.peso + ' kg' : no} · Altura: ${F.altura ? F.altura + ' cm' : no}
 Experiencia en remo: ${F.exp || no} · Otros deportes: ${F.deportes || no} · Pesas: ${F.pesas || no} · Objetivo: ${F.objetivo || no}
 Fuma: ${F.fuma || no} · Alcohol: ${F.alcohol || no} · Problemas de salud o lesiones: ${F.salud || no}
 Medicación que afecte el pulso: ${F.medPulso ? F.medPulso + (F.medCual ? ' (' + F.medCual + ')' : '') : no}
@@ -2553,8 +2628,8 @@ function mediasTramos(samples, cross, tr){
   });
 }
 function esMejor(rec, H){
-  if (incompleta(rec)) return false;
-  return !H.some(x => x.id !== rec.id && x.nombre === rec.nombre && esT(x) === esT(rec) && x.dist === rec.dist && !incompleta(x)
+  if (incompleta(rec) || rec.dq) return false;   // descalificada: no es marca
+  return !H.some(x => !x.dq && x.id !== rec.id && x.nombre === rec.nombre && esT(x) === esT(rec) && x.dist === rec.dist && !incompleta(x)
     && (esT(rec) ? x.distReal >= rec.distReal : x.tiempo <= rec.tiempo));
 }
 // S: filas [t, d, ritmo, s/m, watts, fc]
@@ -3143,8 +3218,9 @@ async function compCrear(arb, prueba){
     let code = '', libre = false;
     for (let i = 0; i < 8 && !libre; i++) { code = Array.from({ length:4 }, () => ALF[Math.floor(Math.random() * ALF.length)]).join(''); libre = (await fb('GET', code + '/modo')) == null; }
     if (!libre) throw new Error('no se pudo generar un código libre');
-    await fb('PUT', code, { modo:CC.modo, dist:CC.dist, split:CC.split, estado:'espera', host:COMP.id, creada:{ '.sv':'timestamp' },
-      ...(prueba ? { prueba:true } : {}), ...(arb ? { arb:COMP.id, cap:+$('cCap').value === 10 ? 10 : 4 } : { rem:{ [COMP.id]:{ n:CFG.activo, listo:false, pm:pmOn(), ts:{ '.sv':'timestamp' }, j:{ '.sv':'timestamp' } } } }) });
+    const regla = $('cRegla').value === 'wr' ? 'wr' : 'cari', fp = new Date().toISOString().slice(0, 10);
+    await fb('PUT', code, { modo:CC.modo, dist:CC.dist, split:CC.split, estado:'espera', host:COMP.id, creada:{ '.sv':'timestamp' }, regla, fp,
+      ...(prueba ? { prueba:true } : {}), ...(arb ? { arb:COMP.id, cap:+$('cCap').value === 4 ? 4 : 10, arbN:(($('cNombre').value || '').trim() || 'Árbitro').slice(0, 30) } : { rem:{ [COMP.id]:{ n:CFG.activo, listo:false, pm:pmOn(), ts:{ '.sv':'timestamp' }, j:{ '.sv':'timestamp' }, ...compMiCat({ regla, fp }) } } }) });
     COMP.host = true; COMP.mirar = arb; COMP.esArb = arb; if (!arb) compAplica({ modo:CC.modo, dist:CC.dist, split:CC.split }); compEntrar(code);
   } catch(e){ compMsg(errFb(e)); }
 }
@@ -3167,8 +3243,9 @@ async function compUnir(code, mirar){
     if (tarde && !mirar && !COMP.host) compMsg('La carrera ya largó: entrás como espectador.');
     if (!COMP.mirar) {
       if (!(s.rem && s.rem[COMP.id])) compAplica(s);
-      await fb('PATCH', `${code}/rem/${COMP.id}`, { n:CFG.activo, listo:false, pm:pmOn(), ts:{ '.sv':'timestamp' }, ...(s.rem && s.rem[COMP.id] && s.rem[COMP.id].j ? {} : { j:{ '.sv':'timestamp' } }) });   // j: hora de ingreso, fija
+      await fb('PATCH', `${code}/rem/${COMP.id}`, { n:CFG.activo, listo:false, pm:pmOn(), ts:{ '.sv':'timestamp' }, ...compMiCat(s), ...(s.rem && s.rem[COMP.id] && s.rem[COMP.id].j ? {} : { j:{ '.sv':'timestamp' } }) });   // j: hora de ingreso, fija
     }
+    if (COMP.esArb && s.rem && s.rem[COMP.id]) await fb('DELETE', `${code}/rem/${COMP.id}`).catch(() => {});   // el árbitro no figura entre los remeros
     compEntrar(code);
     if (s.arb && !COMP.mirar && !CAM.stream) camOn().catch(() => {});   // sala con árbitro: la cámara se enciende al entrar para que el árbitro vea que estás
   } catch(e){ compMsg(errFb(e)); }
@@ -3188,7 +3265,7 @@ async function compSalir(silencio, msg){
   // después de llegar, desaparecía de la tabla de los otros). El organizador borra la sala solo si no largó o si ya terminó.
   const sD = COMP.data, largo = !!(sD && sD.t1), termino = compTerminada(sD);
   if (code && !silencio) { try {
-    if (COMP.host) { if (!largo || termino) { await fb('DELETE', code); await fb('DELETE', code + '_f'); await fb('DELETE', code + '_v'); } else if (!COMP.mirar) await fb('PATCH', `${code}/rem/${COMP.id}`, { ...(COMP.finData || {}), fuera:true }); }
+    if (COMP.host) { if (!largo || termino) { await fb('DELETE', code); await fb('DELETE', code + '_f'); await fb('DELETE', code + '_v'); await fb('DELETE', code + '_p'); } else if (!COMP.mirar) await fb('PATCH', `${code}/rem/${COMP.id}`, { ...(COMP.finData || {}), fuera:true }); }
     else if (!COMP.mirar) { if (!largo) { await fb('DELETE', `${code}/rem/${COMP.id}`); await fb('DELETE', `${code}_f/${COMP.id}`); } else await fb('PATCH', `${code}/rem/${COMP.id}`, { ...(COMP.finData || {}), fuera:true }); }
   } catch(e){} }
   if (COMP.prev) { const P = CFG.perfiles[COMP.prev.nombre]; if (P) { P.modo = COMP.prev.modo; P.dist = COMP.prev.dist; P.split = COMP.prev.split; normaliza(P); save(); cambioDistancia(); } COMP.prev = null; }
@@ -3218,7 +3295,7 @@ function vidDetener(code, silencio){
   clearInterval(VID.timer); clearInterval(VID.draw); VID.timer = VID.draw = null;
   const peers = Object.keys(VID.p); peers.forEach(vidCerrar); VID.vistos = {};
   if (VID.track) { try { VID.track.stop(); } catch(e){} VID.track = null; }
-  $('vidDock').innerHTML = ''; $('vidDock').classList.add('hide'); $('arbGrid').innerHTML = '';
+  $('vidDock').innerHTML = ''; $('vidDock').classList.add('hide'); $('arbGrid').innerHTML = ''; if ($('arbView')) $('arbView').innerHTML = '';
   if (code && !silencio && !COMP.host) peers.forEach(i => fb('DELETE', `${code}_v/${COMP.id < i ? COMP.id + '~' + i : i + '~' + COMP.id}`).catch(() => {}));
 }
 function vidCerrar(peer){
@@ -3261,8 +3338,8 @@ function vidEnvia(e){ if (e.snd && CAM.stream && vidOn() && VID.track && !COMP.e
 function vidNombre(peer){ const r = COMP.data && COMP.data.rem && COMP.data.rem[peer]; return r && r.n ? r.n : 'Remero'; }
 function vidTile(peer, stream){
   if (COMP.data && COMP.data.arb && !COMP.esArb) return;   // con árbitro, los remeros no ven las cámaras
-  const dock = COMP.esArb ? $('arbGrid') : $('vidDock'); let t = dock.querySelector(`[data-p="${peer}"]`);
-  if (!t) { t = document.createElement('div'); t.className = 'vt'; t.dataset.p = peer; t.innerHTML = '<video autoplay playsinline muted></video><span></span>'; t.onclick = () => t.classList.toggle('big'); dock.appendChild(t); }
+  const dock = COMP.esArb ? $('arbGrid') : $('vidDock'); let t = COMP.esArb ? $('arbPanel').querySelector(`.vt[data-p="${peer}"]`) : dock.querySelector(`[data-p="${peer}"]`);
+  if (!t) { t = document.createElement('div'); t.className = 'vt'; t.dataset.p = peer; t.innerHTML = '<video autoplay playsinline muted></video><span></span>'; t.onclick = () => { if (COMP.esArb) return; t.classList.toggle('big'); }; dock.appendChild(t); if (COMP.esArb) setTimeout(arbRenderVista, 0); }
   const v = t.querySelector('video');
   if (v.srcObject !== stream) {
     v.srcObject = stream; v.play().catch(() => {}); t.dataset.lf = Date.now();
@@ -3343,16 +3420,14 @@ const ARB = { rec:null, chunks:[], blob:null, hash:null, timer:null, cv:document
 const arbEnLinea = e => e.ts && srvNow() - e.ts < 8000;
 function arbLimpiar(){ arbRecParar(true); ARB.blob = null; ARB.hash = null; ARB.chunks = []; }
 function arbRender(){
-  const on = !!COMP.esArb; $('arbPanel').classList.toggle('hide', !on); if (!on) return;
-  $('arbGrid').classList.toggle('g10', vidMax() === 10);
+  const on = !!COMP.esArb; $('arbPanel').classList.toggle('hide', !on); document.body.classList.toggle('esArb', on); if (!on) return;
   const s = COMP.data, L = s ? compLista() : [], n = srvNow(), term = compTerminada(s), pre = !!(s && s.tp && n < s.tp), prog = !!(s && s.t1);
-  const on_ = L.filter(arbEnLinea).length, listos = L.filter(e => e.listo).length;
-  $('arbEst').innerHTML = (L.length ? `${on_} de ${L.length} en línea · ${listos} listos` : 'Esperando a los remeros: mandales la invitación por WhatsApp.') +
-    L.map(e => `<div style="margin-top:4px">${escH(e.n)}: ${arbEnLinea(e) ? 'en línea' : '<b>sin señal</b>'} · ${e.listo ? 'LISTO' : 'no listo'} · ${escH(ckTxt(e, s))}${e.ck ? ' · pulso ' + (e.ck.hr ? '✓' : '✗') : ''}${e.sa != null ? ' · <b>⚑ ' + saTxt(e) + '</b>' : ''}${e.am ? ' · 🟨 ' + e.am + ' salida' + (e.am > 1 ? 's' : '') + ' en falso' : ''}${e.dq ? ' · <b>DESCALIFICADO</b>' : ''} <button data-dq="${e.id}" style="padding:2px 8px;font-size:13px;margin-left:6px">${e.dq ? 'Quitar descalificación' : 'Descalificar'}</button></div>`).join('');
-  $('arbHab').classList.toggle('hide', prog || COMP.cerrada); $('arbMinW').classList.toggle('hide', prog || COMP.cerrada); $('arbHab').disabled = !L.length;
-  $('arbCancel').classList.toggle('hide', !pre);
+  $('arbHab').classList.toggle('hide', prog || COMP.cerrada || term); $('arbMinW').classList.toggle('hide', prog || COMP.cerrada || term); $('arbHab').disabled = !L.length;
+  $('arbCancel').classList.toggle('hide', !pre); $('arbNueva').classList.toggle('hide', !term || COMP.cerrada);
   $('arbRec').textContent = ARB.rec ? '● Grabando el video de la prueba (las cámaras de los remeros, en una sola imagen).' : ARB.blob ? `Video listo (${(ARB.blob.size / 1048576).toFixed(1)} MB).` : '';
-  $('arbComp').classList.toggle('hide', !term);
+  $('arbComp').classList.toggle('hide', !term); $('arbPdf').classList.toggle('hide', !term); $('arbPdfC').classList.toggle('hide', !term);
+  $('arbHead').innerHTML = `<b>ÁRBITRO</b> · ${escH((s && s.arbN) || 'Árbitro')}${s ? ` · ${escH(tituloDe({ modo:s.modo, dist:s.dist, split:s.split }))} · ${L.length} remero${L.length === 1 ? '' : 's'} · edad ${s.regla === 'wr' ? 'World Rowing' : 'CARI'}` : ''}`;
+  arbRenderVista();
 }
 $('arbHab').onclick = async () => {
   const L = compLista(), conectados = L.filter(arbEnLinea);
@@ -3369,7 +3444,28 @@ $('arbHab').onclick = async () => {
   } catch(e){ compMsg(errFb(e)); }
   compTick();
 };
-$('arbEst').onclick = async ev => {   // el árbitro descalifica o repone a un remero
+$('arbPanel').addEventListener('click', ev => {
+  const t = ev.target.closest('[data-at],[data-fo],[data-pes],#arbMsgOk,#arbNueva,#arbPdf,#arbPdfC'); if (!t) return;
+  if (t.dataset.at) { ARBV.tab = t.dataset.at; arbRenderVista(); return; }
+  if (t.dataset.pes) { pesVer(t.dataset.pes); return; }
+  if (t.dataset.fo) { ARBV.foco = t.dataset.fo; ARBV.tab = 'Foco'; arbRenderVista(); return; }
+  if (t.id === 'arbMsgOk') { const x = ($('arbMsgTx').value || '').trim(); if (!x) return; $('arbMsgTx').value = ''; $('arbMsgTx').blur(); compAviso('m' + Date.now(), x).then(compTick); return; }
+  if (t.id === 'arbNueva') { if (t.dataset.conf !== '1') { t.dataset.conf = '1'; t.textContent = 'Tocá de nuevo: se borran los resultados de la pantalla (quedan en el Registro)'; setTimeout(() => { t.dataset.conf = ''; t.textContent = 'Nueva carrera con los mismos remeros'; }, 4000); return; } t.dataset.conf = ''; t.textContent = 'Nueva carrera con los mismos remeros'; compGuardar(); compNueva(); return; }
+  if (t.id === 'arbPdf') { compPdfBajar('tt'); return; }
+  if (t.id === 'arbPdfC') { compPdfBajar('cari'); return; }
+});
+$('arbPanel').addEventListener('change', async ev => {
+  const el = ev.target;
+  if (el.id === 'arbRot') { ARBV.rot = el.checked; ARBV.rotT = 0; return; }
+  if (el.id === 'arbAuto') { ARBV.auto = el.checked; return; }
+  try {
+    if (el.dataset.calle) { const v = parseInt(el.value, 10); await fb('PATCH', `${COMP.sala}/rem/${el.dataset.calle}`, { calle:v > 0 && v < 100 ? v : null }); }
+    else if (el.dataset.cat) await fb('PATCH', `${COMP.sala}/rem/${el.dataset.cat}`, { catA:el.value || null });
+  } catch(x){ compMsg(errFb(x)); }
+  el.blur(); compTick();
+});
+$('arbPanel').addEventListener('keydown', ev => { if (ev.key === 'Enter' && ev.target.id === 'arbMsgTx') $('arbMsgOk').click(); if (ev.key === 'Enter' && ev.target.dataset && ev.target.dataset.calle) ev.target.blur(); });
+$('arbPanel').onclick = async ev => {   // el árbitro descalifica o repone a un remero
   const b = ev.target.closest('[data-dq]'); if (!b) return;
   const id = b.dataset.dq, e = ((COMP.data || {}).rem || {})[id]; if (!e) return; const quitar = !!e.dq;
   if (!confirm(quitar ? `¿Quitar la descalificación de ${e.n}?` : `¿Descalificar a ${e.n}?`)) return;
@@ -3393,7 +3489,7 @@ function arbDibuja(){
   const TW = cap > 4 ? 320 : 480, TH = cap > 4 ? 180 : 270, W = cols * TW, H = 28 + rows * TH;
   if (c.width !== W || c.height !== H) { c.width = W; c.height = H; }
   g.fillStyle = '#000'; g.fillRect(0, 0, W, H);
-  const tiles = [...$('arbGrid').querySelectorAll('.vt')].sort((a, b) => a.dataset.p < b.dataset.p ? -1 : 1).slice(0, cap);
+  const tiles = [...$('arbPanel').querySelectorAll('.vt')].sort((a, b) => a.dataset.p < b.dataset.p ? -1 : 1).slice(0, cap);
   tiles.forEach((t, i) => {
     const v = t.querySelector('video'), x = (i % cols) * TW, y = 28 + Math.floor(i / cols) * TH;
     if (v.videoWidth) dibujaCover(g, v, x, y, TW, TH);
@@ -3449,7 +3545,7 @@ $('arbComp').onclick = async () => {
 const part = e => !!(e.listo || e.fin || e.dq || (e.d || 0) > 0);   // participa quien está listo o ya remó/terminó, aunque no haya tocado «Estoy listo»
 function compTerminada(s){
   if (!s || !s.rem) return false; if (s.estado === 'fin') return true;
-  const L = Object.values(s.rem).filter(part);
+  const L = Object.entries(s.rem).filter(([id, e]) => (!s.arb || id !== s.arb) && part(e)).map(x => x[1]);
   return !!(s.t0 && srvNow() >= s.t0 && L.length && !L.some(e => !e.fin && !e.dq && !e.fuera));
 }
 // Pantalla de botes forzada en horizontal: desde la preparación de la largada hasta que termino mi carrera
@@ -3513,7 +3609,7 @@ function compRelanzar(s, n){
   if (!COMP.quietoK) COMP.quietoK = n;
   if (n - COMP.quietoK < 3000) return;
   COMP.relLanz = s.rl; COMP.quietoK = null;
-  const t1 = Math.round(n + 7000), t2 = t1 + 3000, t0 = t2 + 1500 + Math.round(Math.random() * 1500);
+  const t1 = Math.round(n + 15000), t2 = t1 + 3000, t0 = t2 + 1500 + Math.round(Math.random() * 1500);   // nueva largada en 15 s, con la cuenta a la vista
   fb('PATCH', COMP.sala, { estado:'cuenta', t1, t2, t0, tp:s.tp ? t1 - 10000 : null, fs:null }).catch(e => { COMP.relLanz = null; compMsg(errFb(e)); });
 }
 const saTxt = e => e.sa != null ? `salió ${String(e.sa).replace('.', ',')} s antes del GO` : '';
@@ -3576,6 +3672,7 @@ async function compTick(){
     }
     COMP.data = s; COMP.err = 0;
     const n = srvNow();
+    compNuevaVista(s); compAvisosAuto(s, n); offBanner();
     if (s.estado === 'relargada') { compRecall(s); if (s.arb ? COMP.esArb : COMP.host) compRelanzar(s, n); }
     else if (!s.t1 && !s.prueba) compLimpiar(s, n);
     if (s.t0 && n >= s.t0) COMP.go = true;
@@ -3590,7 +3687,7 @@ async function compTick(){
     COMP.dq = !!(yo && yo.dq);   // la descalificación la decide el árbitro
     if (!COMP.mirar && yo) {
       const pa = { pm:pmOn(), mv:mvAhora(), ts:{ '.sv':'timestamp' } };
-      if (!s.t1 || s.estado === 'relargada') pa.ck = compChk(s);
+      if (!s.t1 || s.estado === 'relargada') { pa.ck = compChk(s); if (!s.t1) Object.assign(pa, compMiCat(s)); }
       if (COMP.go && (R.running || R.finished)) Object.assign(pa, { d:Math.round(R.d), t:Math.round(R.t * 10) / 10, p:R.pace ? Math.round(R.pace * 10) / 10 : null, spm:R.spm || null, hr:R.hr || null });
       if (COMP.finData && !yo.fin) Object.assign(pa, COMP.finData);
       if (COMP.sa != null && yo.sa == null) pa.sa = COMP.sa;
@@ -3658,7 +3755,7 @@ function compCuenta(){
 // Orden de llegada: primero los que terminaron, después por avance; los descalificados al final
 function compLista(){
   const s = COMP.data; if (!s || !s.rem) return [];
-  const T = s.modo === 'tiempo', arr = Object.entries(s.rem).map(([id, e]) => ({ id, ...e }));
+  const T = s.modo === 'tiempo', arr = Object.entries(s.rem).filter(([id]) => !s.arb || id !== s.arb).map(([id, e]) => ({ id, ...e }));
   const val = e => e.fin && !e.dnf && !e.dq ? e.of : null;
   arr.sort((a, b) => {
     if (!!a.dq !== !!b.dq) return a.dq ? 1 : -1;
@@ -3724,32 +3821,36 @@ function compPodioHtml(){
   const pace = e => T ? (e.of ? fmt(s.dist / e.of * 500) : '–') : fmt(e.of / s.dist * 500);
   return `<div class="pod" style="grid-template-columns:repeat(${L.length},1fr)">` + L.map((e, i) => `<div class="p${i + 1}"><div class="pn">${i + 1}</div><div class="pm">${escH(e.n)}</div><div class="pl">${T ? 'Metros' : 'Tiempo'}</div><div class="pt">${T ? mfmt(e.of) : fmt(e.of)}</div><div class="pl">/500 m</div><div class="pr">${pace(e)}</div></div>`).join('') + '</div>';
 }
-function compTablaHtml(){
-  const s = COMP.data, T = s.modo === 'tiempo', tr = compTramos(), L = compLista().filter(part);
+function compTablaHtml(ids){
+  const s = COMP.data, T = s.modo === 'tiempo', tr = compTramos(), CI = compClasif().info, L = compLista().filter(e => ids ? ids.includes(e.id) : part(e));
   const pace = e => !e.fin || e.dnf || e.dq || !e.of ? '' : (T ? fmt(s.dist / e.of * 500) : fmt(e.of / s.dist * 500));
   const th = tr.map(x => `<th>${eje(tr, x.b)}</th>`).join('');
   const rows = L.map((e, i) => {
     const seg = compSegs(e, tr, T).map(v => `<td>${v == null || e.dq ? '' : (T ? mfmt(v) : fmt(v))}</td>`).join('');
     const res = e.dq ? 'DESCALIF.' : e.fin ? (T ? mfmt(e.of) : (e.dnf ? 'no terminó' : fmt(e.of))) : e.fuera ? 'se fue' : '–';
-    return `<tr class="${e.id === COMP.id ? 'yo' : ''}${e.dq ? ' off' : ''}"><td>${e.dq ? '✖' : i + 1}</td><td>${escH(e.n)}${e.sa != null ? `<br><small>⚑ ${saTxt(e)}</small>` : ''}${e.dq ? `<br><small>${escH(e.dqm || 'descalificado')}</small>` : ''}</td><td><b>${res}</b></td><td>${pace(e)}</td>${seg}</tr>`;
+    const I = CI[e.id] || {};
+    return `<tr class="${e.id === COMP.id ? 'yo' : ''}${e.dq ? ' off' : ''}"><td>${e.dq ? '✖' : ids ? (I.pos || (e.fin ? '' : 'DNS')) : i + 1}</td><td>${escH(e.n)}${ids ? `<br><small>calle ${I.calle || '–'} · ${escH(e.cl || 'Independiente')}${e.am ? ' · 🟨' : ''}</small>` : ''}${e.sa != null ? `<br><small>⚑ ${saTxt(e)}</small>` : ''}${e.dq ? `<br><small>${escH(e.dqm || 'descalificado')}</small>` : ''}</td><td><b>${res}</b></td><td>${pace(e)}</td>${seg}</tr>`;
   }).join('');
   return `<div class="lbl" style="margin-top:12px">Resultados completos</div><div class="tw"><table class="rs"><thead><tr><th>Pos.</th><th>Nombre</th><th>${T ? 'Metros' : 'Tiempo'}</th><th>/500 m</th>${th}</tr></thead><tbody>${rows}</tbody></table></div>`;
 }
 function compCsv(){
   const s = COMP.data, T = s.modo === 'tiempo', tr = compTramos(), L = compLista().filter(part), f = v => v == null ? '' : String(Math.round(v * 10) / 10).replace('.', ',');
   let c = `Competencia IndoorIRT;${tituloDe({ modo:s.modo, dist:s.dist, split:s.split })}\nSala;${COMP.sala}\nFecha;${new Date().toLocaleString('es-AR')}\n\n`;
-  c += `Posición;Nombre;Estado;${T ? 'Metros' : 'Tiempo'};${T ? 'Metros (num)' : 'Tiempo (s)'};Ritmo /500 m;Salida tardía (s);Desde la señal (s);Salida anticipada (s);Salidas en falso` + tr.map(x => ';' + eje(tr, x.b) + (T ? '' : ' (tiempo)')).join('') + '\n';
+  const CI = compClasif().info;
+  c += `Reglamento de edad;${REGLA_TXT[s.regla || 'cari']}\n${s.arbN ? 'Árbitro;' + s.arbN + '\n' : ''}\n`;
+  c += `Categoría;Pos. categoría;Calle;Club;Año nac.;Tarjeta amarilla;Pesaje;Posición;Nombre;Estado;${T ? 'Metros' : 'Tiempo'};${T ? 'Metros (num)' : 'Tiempo (s)'};Ritmo /500 m;Salida tardía (s);Desde la señal (s);Salida anticipada (s);Salidas en falso` + tr.map(x => ';' + eje(tr, x.b) + (T ? '' : ' (tiempo)')).join('') + '\n';
   L.forEach((e, i) => {
     const est = e.dq ? 'Descalificado' + (e.dqm ? ' (' + e.dqm + ')' : '') : e.fin ? (e.dnf ? 'No terminó' : 'Terminó') : e.fuera ? 'Se fue sin terminar' : 'Sin terminar';
     const val = e.fin && !e.dq ? (T ? mfmt(e.of) : fmt(e.of)) : '', num = e.fin && !e.dq ? f(e.of) : '';
     const pr = e.fin && !e.dnf && !e.dq && e.of ? (T ? fmt(s.dist / e.of * 500) : fmt(e.of / s.dist * 500)) : '';
-    c += `${e.dq ? '' : i + 1};${e.n};${est};${val};${num};${pr};${f(e.pen)};${!T && e.fin && !e.dnf && !e.dq && e.of ? f(e.of + (e.pen || 0)) : ''};${f(e.sa)};${e.am || ''}` + compSegs(e, tr, T).map(v => ';' + (v == null || e.dq ? '' : (T ? f(v) : fmt(v)))).join('') + '\n';
+    const I = CI[e.id] || {};
+    c += `${catDe(e)};${I.pos || ''};${I.calle || ''};${e.cl || 'Independiente'};${e.an || ''};${e.am ? 'sí' : ''};${esLig(catDe(e)) && e.pes ? String(e.pes.kg).replace('.', ',') + ' kg' + (e.pes.ok ? ' verificado' : e.pes.ok === false ? ' rechazado' : '') : ''};${e.dq ? '' : i + 1};${e.n};${est};${val};${num};${pr};${f(e.pen)};${!T && e.fin && !e.dnf && !e.dq && e.of ? f(e.of + (e.pen || 0)) : ''};${f(e.sa)};${e.am || ''}` + compSegs(e, tr, T).map(v => ';' + (v == null || e.dq ? '' : (T ? f(v) : fmt(v)))).join('') + '\n';
   });
   return c;
 }
 function compRankHtml(){
   const s = COMP.data; if (!s) return '<div class="note">Conectando con la sala…</div>';
-  if (s.t1 && !compTerminada(s) && !COMP.cerrada) return compBoatsHtml();
+  if (s.t1 && !compTerminada(s) && !COMP.cerrada) { if (!COMP.mirar && !COMP.esArb && s.rem && s.rem[COMP.id]) return COMP.vTabla ? compTablaRemero() : compRace4Html(false); return compBoatsHtml(); }
   return compListaHtml();
 }
 function compRender(){
@@ -3760,7 +3861,7 @@ function compRender(){
   if (!en) { const ni = $('cNombre'); if (!ni.value && CFG.activo !== DEFAULTS.activo && document.activeElement !== ni) ni.value = CFG.activo; ccRender(); return; }
   const s = COMP.data;
   $('cCode').textContent = COMP.sala;
-  $('cCfg').textContent = s ? `${s.modo === 'tiempo' ? 'Por tiempo' : 'Por distancia'}: ${tituloDe({ modo:s.modo, dist:s.dist, split:s.split })}${COMP.mirar ? ' · mirando' : ''}${COMP.err > 2 ? ' · sin conexión, reintentando…' : ''}` : 'Conectando…';
+  $('cCfg').textContent = s ? `${s.modo === 'tiempo' ? 'Por tiempo' : 'Por distancia'}: ${tituloDe({ modo:s.modo, dist:s.dist, split:s.split })}${COMP.mirar && !COMP.esArb ? ' · mirando' : ''}${COMP.err > 2 ? ' · sin conexión, reintentando…' : ''}` : 'Conectando…';
   $('cRank').innerHTML = compTerminada(s) ? compPodioHtml() + compTablaHtml() : compRankHtml();
   const L = compLista(), listos = L.filter(e => e.listo).length, yo = s && s.rem && s.rem[COMP.id];
   const sinPm = !COMP.mirar && !pmOn() && !(s && s.prueba), term = compTerminada(s);
@@ -3771,12 +3872,18 @@ function compRender(){
   $('cFinal').classList.toggle('hide', !COMP.host || !COMP.go || term || COMP.cerrada);
   $('cWaRes').classList.toggle('hide', !term); $('cImg').classList.toggle('hide', !term); $('cXls').classList.toggle('hide', !term);
   $('cMia').classList.toggle('hide', !term || !compMiRemada());
-  if (term && !COMP.mirar && !(s && s.prueba)) compGuardar();
+  if (term && (!COMP.mirar || COMP.esArb) && !(s && s.prueba)) compGuardar();
   if (s && s.arb && !COMP.esArb && !COMP.mirar && !COMP.go && !term) $('cNota').textContent = (s.tp ? 'El árbitro habilitó la prueba. ' : 'Esperá la habilitación del árbitro: ya ve tu cámara. ') + $('cNota').textContent;
   if (COMP.esArb) $('cNota').textContent = '';
   if (s && s.prueba) { $('cCfg').textContent += ' · PRUEBA DE CÁMARAS (sin PM5, sin resultados)'; if (!COMP.esArb && !COMP.go) $('cNota').textContent = 'Sala de prueba: tocá «Estoy listo» aunque no tengas el PM5 conectado. Se prende tu cámara y el árbitro te ve.'; }
   $('cVid').parentNode.classList.toggle('hide', COMP.esArb); $('cCfg').textContent += COMP.esArb ? ' · árbitro' : '';
+  $('cPesBtn').onclick = pesFoto;
   arbRender(); verRender();
+  $('cRank').classList.toggle('hide', !!COMP.esArb);
+  const miC = s && s.rem && s.rem[COMP.id] ? catDe(s.rem[COMP.id]) : null, pes = !!(miC && esLig(miC) && !COMP.mirar && !COMP.esArb && !(s && s.t1));
+  $('cPes').classList.toggle('hide', !pes);
+  if (pes) $('cPesEst').textContent = s.rem[COMP.id].pes ? pesTxt(s.rem[COMP.id]) : `Tu categoría es ${miC}. Mandá la foto del pesaje: la balanza y tu cara en la misma toma.`;
+  if (s && !COMP.esArb && s.rem && s.rem[COMP.id]) $('cCfg').textContent += ` · ${catCorta(catDe(s.rem[COMP.id]))} · calle ${compCalles()[COMP.id] || '–'}`;
   const miCk = s && !COMP.mirar && !COMP.esArb && yo && !s.t1 && !s.prueba ? ckEstado({ ...yo, pm:pmOn(), ck:compChk(s) }, s) : null;
   $('cFix').classList.toggle('hide', !(miCk && pmOn() && compPrOk(s) === 0));
   if (miCk) $('cNota').textContent = (miCk.c === 'v' ? '🟢 Tu equipo está en verde. ' : CK_IC[miCk.c] + ' ' + miCk.f.join(' · ') + '. ') + $('cNota').textContent;
@@ -3796,6 +3903,8 @@ function verRender(){
 function compVivoRender(){
   const c = $('compVivo'); if (!COMP.sala || !COMP.data || !COMP.data.t1) { c.classList.add('hide'); return; }
   c.classList.remove('hide'); $('cvT').textContent = 'Competencia · sala ' + COMP.sala; $('cvRank').innerHTML = compRankHtml();
+  if (COMP.vTabla && COMP.vTablaY !== COMP.vTabla) { COMP.vTablaY = COMP.vTabla; const y = document.getElementById('ttYo'); if (y) y.scrollIntoView({ block:'nearest' }); }
+  if (!COMP.vTabla) COMP.vTablaY = false;
 }
 // ---- registro de la competencia (resultados de todos) en el Registro ----
 const KEYCH = 'ergo_comp_h';
@@ -3805,9 +3914,10 @@ function compMiRemada(sala){ const k = sala || COMP.sala; return loadHist().find
 function compGuardar(){
   const s = COMP.data; if (!s || !s.t0) return;
   const id = 'c_' + COMP.sala + '_' + s.t0, H = compLoadH(), L = compLista().filter(part);
-  if (!L.some(e => e.fin)) return;
+  if (!L.some(e => e.fin || e.dq)) return;
+  if (COMP.dq && !COMP.esArb) { const H2 = loadHist(), r = H2.find(x => x.sala === COMP.sala && x.nombre === CFG.activo && !x.dq && Math.abs(new Date(x.fecha) - s.t0) < 3600000); if (r) { r.dq = true; saveHist(H2); } }   // mi remada descalificada: no cuenta como marca
   const reg = { id, sala:COMP.sala, fecha:new Date(s.t0).toISOString(), titulo:tituloDe({ modo:s.modo, dist:s.dist, split:s.split }), nombre:CFG.activo,
-    csv:compCsv(), txt:compTextoRes(), filas:L.map((e, i) => ({ pos:e.dq ? null : i + 1, n:e.n, v:e.dq ? 'descalificado' : e.fin ? (s.modo === 'tiempo' ? mfmt(e.of) + ' m' : e.dnf ? 'no terminó' : fmt(e.of)) : '–' })) };
+    csv:compCsv(), txt:compTextoRes(), filas:L.map((e, i) => ({ pos:e.dq ? null : (compClasif().info[e.id] || {}).pos || i + 1, cat:catDe(e), n:e.n, v:e.dq ? 'descalificado' : e.fin ? (s.modo === 'tiempo' ? mfmt(e.of) + ' m' : e.dnf ? 'no terminó' : fmt(e.of)) : '–' })) };
   const i = H.findIndex(x => x.id === id), sinFecha = c => c.replace(/^Fecha;.*$/m, '');
   if (i >= 0) { if (sinFecha(H[i].csv) === sinFecha(reg.csv)) return; H[i] = reg; } else H.unshift(reg);   // se actualiza si llegaron más llegadas
   compSaveH(H);
@@ -3822,7 +3932,7 @@ function histItemComp(x){
   const fecha = new Date(x.fecha).toLocaleString('es-AR', { dateStyle:'short', timeStyle:'short', hour12:false }), mia = compMiRemada(x.sala);
   return `<details class="h hc"><summary><span>Competencia · ${esc(x.titulo)}<br><small style="color:var(--muted)">${fecha} · sala ${esc(x.sala)}</small></span>
       <span style="text-align:right"><b>${x.filas.length} remeros</b><br><small style="color:var(--muted)">1.° ${esc((x.filas.find(f => f.pos === 1) || {}).n || '–')}</small></span></summary>
-    <div class="in"><div class="note" style="white-space:pre-line">${x.filas.map(f => `${f.pos ? f.pos + '.' : '✖'} ${esc(f.n)} · ${esc(f.v)}`).join('\n')}</div>
+    <div class="in"><div class="note" style="white-space:pre-line">${x.filas.map(f => `${f.pos ? f.pos + '.' : '✖'} ${esc(f.n)} · ${esc(f.v)}${f.cat && f.cat !== 'Sin categoría' ? ' · ' + esc(catCorta(f.cat)) : ''}`).join('\n')}</div>
       <div class="row"><button class="pri" data-cp="xls" data-cid="${esc(x.id)}">Planilla (Excel)</button><button data-cp="wa" data-cid="${esc(x.id)}">Resultados por WhatsApp</button>
       ${mia ? `<button data-cp="mia" data-cid="${esc(x.id)}">Mi remada: CSV y análisis</button>` : ''}<button data-cp="del" data-cid="${esc(x.id)}">Borrar</button></div></div></details>`;
 }
@@ -3839,6 +3949,7 @@ $('hLista').addEventListener('click', e => {
 });
 function compTextoRes(){
   const s = COMP.data, L = compLista().filter(part), T = s.modo === 'tiempo';
+  const CL = compClasif(); if (CL.cats.length > 1) return `🏁 Competencia IndoorIRT · ${tituloDe({ modo:s.modo, dist:s.dist, split:s.split })}` + CL.cats.map(g => `\n\n${g.c}\n` + g.L.filter(part).map(e => { const I = CL.info[e.id]; return `${e.dq ? '✖' : (I.pos || '–') + '.'} ${e.n} — ${e.dq ? 'descalificado' + (e.dqm ? ' (' + e.dqm + ')' : '') : e.fin ? (T ? mfmt(e.of) + ' m' : (e.dnf ? 'no terminó' : fmt(e.of))) : '–'}`; }).join('\n')).join('');
   return `🏁 Competencia IndoorIRT · ${tituloDe({ modo:s.modo, dist:s.dist, split:s.split })}\n` + L.map((e, i) => `${e.dq ? '✖' : (i + 1) + '.'} ${e.n} — ${e.dq ? 'descalificado' + (e.dqm ? ' (' + e.dqm + ')' : '') : e.fin ? (T ? mfmt(e.of) + ' m' : (e.dnf ? 'no terminó' : fmt(e.of))) : '–'}${e.sa != null ? ' ⚑ ' + saTxt(e) : ''}`).join('\n');
 }
 // Imagen final para compartir: caras, posiciones y tiempos de todos
@@ -3876,6 +3987,400 @@ async function compImagen(soloBlob){
   if (soloBlob !== true) compartir(blob, `resultados_${COMP.sala}.jpg`, compTextoRes());
   return blob;
 }
+/* ================= v126 · categorías, calles, avisos oficiales, pesaje, vistas del árbitro, PDF ================= */
+// --- categorías (Campeonato Argentino CARI); la edad se cuenta según el reglamento que elige el árbitro ---
+const CAT_MAS = [['A', 27, 35], ['B', 36, 42], ['C', 43, 49], ['D', 50, 54], ['E', 55, 59], ['F', 60, 64], ['G', 65, 69], ['H', 70, 74], ['I', 75, 79], ['J', 80, 999]];
+const CAT_ESP = ['Adaptado', 'Colegial hasta 14 años', 'Universitario - 19 a 26 años'];
+const CAT_COL = ['#e0453a', '#3fae49', '#f5c542', '#4aa8ff', '#b46be0', '#ff8c3a', '#2ec4b6', '#e05aa8', '#c9a227', '#9aa3ad'];
+const REGLA_TXT = { cari:'CARI (edad el día de la prueba)', wr:'World Rowing (edad que se cumple en el año)' };
+// edad para la categoría: CARI = la que tiene el día de la prueba · World Rowing = la que cumple en el año
+function edadCat(F, fechaISO, regla){
+  const f = new Date(fechaISO || Date.now());
+  if (F.fechaNac && /^\d{4}-\d{2}-\d{2}$/.test(F.fechaNac)) {
+    const [y, m, d] = F.fechaNac.split('-').map(Number); let a = f.getFullYear() - y;
+    if (regla !== 'wr' && (f.getMonth() + 1 < m || (f.getMonth() + 1 === m && f.getDate() < d))) a--;
+    return a;
+  }
+  const e = parseInt(F.edad, 10); return e > 0 ? e : null;   // fichas viejas: solo la edad
+}
+function catBase(a){
+  if (a == null) return null;
+  if (a <= 12) return 'Promocional hasta 12 años'; if (a <= 14) return 'Cadete hasta 14 años'; if (a <= 16) return 'Menor hasta 16 años';
+  if (a <= 18) return 'Junior hasta 18 años'; if (a <= 22) return 'Sub 23'; if (a <= 26) return 'Senior';
+  const m = CAT_MAS.find(x => a >= x[1] && a <= x[2]); return m[0] === 'J' ? 'Masters J - Más de 80 años' : `Masters ${m[0]} - ${m[1]} a ${m[2]} años`;
+}
+const generoDe = F => F.sexo === 'Mujer' ? 'Femenino' : F.sexo === 'Hombre' ? 'Masculino' : '';
+const ligLim = g => g === 'Femenino' ? 59 : 72.5;
+function catCalc(F, fechaISO, regla){
+  const g = generoDe(F), a = edadCat(F, fechaISO, regla);
+  let b = F.catEsp && CAT_ESP.includes(F.catEsp) ? F.catEsp : catBase(a);
+  if (!b || !g) return { cat:'Sin categoría', ed:a };
+  if (F.lig === 'Sí' && (b === 'Sub 23' || b === 'Senior')) b += ` Peso Ligero - ${String(ligLim(g)).replace('.', ',')}kg`;
+  return { cat:`${b} · ${g}`, ed:a };
+}
+const catDe = e => (e && (e.catA || e.cat)) || 'Sin categoría';
+const esLig = c => /Peso Ligero/.test(c || '');
+const sinLig = c => String(c || '').replace(/ Peso Ligero - [\d,]+kg/, '');
+const catCorta = c => { const [b, g] = String(c).split(' · '); const m = b.match(/^Masters (\w)/); const s = m ? 'Masters ' + m[1] : b.replace(/ hasta .*| - \d.*/, '').replace(' Peso Ligero', ' PL'); return s + (g ? ' ' + g[0] : ''); };
+function compMiCat(s){
+  const F = fichaDe(CFG.activo), c = catCalc(F, s && s.fp, s && s.regla);
+  return { cat:c.cat, cl:(F.club || '').slice(0, 40), an:F.fechaNac ? +F.fechaNac.slice(0, 4) : null };
+}
+const todasCats = () => { const o = []; ['Masculino', 'Femenino'].forEach(g => { ['Promocional hasta 12 años', 'Cadete hasta 14 años', 'Colegial hasta 14 años', 'Menor hasta 16 años', 'Junior hasta 18 años', 'Sub 23', `Sub 23 Peso Ligero - ${String(ligLim(g)).replace('.', ',')}kg`, 'Universitario - 19 a 26 años', 'Senior', `Senior Peso Ligero - ${String(ligLim(g)).replace('.', ',')}kg`, 'Adaptado', ...CAT_MAS.map(m => m[0] === 'J' ? 'Masters J - Más de 80 años' : `Masters ${m[0]} - ${m[1]} a ${m[2]} años`)].forEach(b => o.push(b + ' · ' + g)); }); return o; };
+let TODAS_C = null; const tcIdx = c => (TODAS_C || (TODAS_C = todasCats())).indexOf(c);
+// --- calles: en el orden en que entraron; el árbitro las puede cambiar ---
+function compCalles(){
+  const s = COMP.data, rem = (s && s.rem) || {}, ids = Object.keys(rem).filter(i => !s.arb || i !== s.arb).sort((a, b) => (rem[a].j || 0) - (rem[b].j || 0) || (a < b ? -1 : 1));
+  const usadas = new Set(ids.map(i => rem[i].calle).filter(Boolean)), out = {}; let k = 1;
+  ids.forEach(i => { if (rem[i].calle) out[i] = rem[i].calle; else { while (usadas.has(k)) k++; out[i] = k; usadas.add(k); } });
+  return out;
+}
+// --- clasificación por categoría (empates comparten puesto, como en el CARI: 4, 4, 6) ---
+function compClasif(){
+  const s = COMP.data; if (!s) return { cats:[], info:{} };
+  const T = s.modo === 'tiempo', L = compLista(), calles = compCalles(), grupos = {}, orden = [];
+  L.forEach(e => { const c = catDe(e); if (!grupos[c]) { grupos[c] = []; orden.push(c); } grupos[c].push(e); });
+  orden.sort((a, b) => a === 'Sin categoría' ? 1 : b === 'Sin categoría' ? -1 : tcIdx(a) - tcIdx(b));
+  const info = {}, dv = e => e.fin ? (T ? e.of : (e.dnf ? e.d || 0 : s.dist)) : e.d || 0;
+  const cats = orden.map((c, ci) => {
+    const lst = grupos[c], col = CAT_COL[ci % CAT_COL.length], vivos = lst.filter(e => !e.dq), lead = Math.max(0, ...vivos.map(dv));
+    let pos = 0, prev = null;
+    lst.forEach((e, i) => {
+      let p = null;
+      if (!e.dq && COMP.go) { const v = e.fin && !e.dnf ? e.of : null; if (v != null && prev != null && v === prev.v) p = prev.p; else p = i + 1; prev = { v, p }; pos = p; }
+      info[e.id] = { pos:p, cat:c, col, calle:calles[e.id], d:dv(e), dif:COMP.go && !e.dq ? Math.max(0, Math.round(lead - dv(e))) : null };
+    });
+    return { c, col, L:lst };
+  });
+  return { cats, info, calles };
+}
+// --- comunicación oficial: avisos del árbitro y automáticos (minutos para la salida, salidas en falso) ---
+function compMsgs(){ const m = (COMP.data && COMP.data.msg) || {}; return Object.entries(m).map(([k, v]) => ({ k, ...v })).filter(x => x.x).sort((a, b) => (b.t || 0) - (a.t || 0)); }
+async function compAviso(key, txt){ try { await fb('PUT', `${COMP.sala}/msg/${key}`, { t:{ '.sv':'timestamp' }, x:String(txt).slice(0, 200) }); } catch(e){} }
+function compAvisosAuto(s, n){   // lo corre quien dirige la sala (el árbitro, o el que la creó si no hay árbitro)
+  if (!(s.arb ? COMP.esArb : COMP.host) || s.prueba) return;
+  COMP.avHechos = COMP.avHechos || {};
+  const ya = k => COMP.avHechos[k] || (s.msg && s.msg[k]), hago = (k, x) => { COMP.avHechos[k] = true; compAviso(k, x); };
+  if (s.t1 && s.estado === 'cuenta' && n < s.t1) {
+    const r = (s.t0 - n) / 1000;
+    [[5, '5 minutos para la salida'], [2, "2' para la salida"], [1, "1' para la salida"]].forEach(([m, x]) => { const k = `a${s.t1}_${m}`; if (r <= m * 60 && r > m * 60 - 25 && !ya(k)) hago(k, x); });
+  }
+  if (s.estado === 'relargada' && s.fs && s.rl) {
+    const k = `f${s.nr || 0}_${s.rl}`; if (!ya(k)) {
+      const id = Object.keys(s.rem || {}).find(i => s.rem[i].n === s.fs.n), ca = id ? compCalles()[id] : null;
+      hago(k, `Salida falsa${ca ? ' calle ' + ca : ''} (${s.fs.n}). ${s.fs.am >= 2 ? 'Descalificado: segunda salida en falso.' : 'Tarjeta amarilla.'}`);
+      const k2 = `g${s.nr || 0}`; if (s.fs.am < 2 && !ya(k2)) setTimeout(() => hago(k2, 'Si repiten salida falsa quedan descalificados.'), 400);
+    }
+  }
+}
+function offBanner(){   // el remero ve el último aviso oficial arriba unos segundos
+  if (!COMP.sala || COMP.esArb) return; const m = compMsgs()[0]; if (!m) return;
+  if (COMP.msgVisto === undefined) { COMP.msgVisto = m.k; return; }   // al entrar no muestra los viejos
+  if (COMP.msgVisto === m.k) return; COMP.msgVisto = m.k;
+  let b = $('offBan'); if (!b) { b = document.createElement('div'); b.id = 'offBan'; b.onclick = () => b.classList.add('hide'); document.body.appendChild(b); }
+  b.innerHTML = `<b>Comunicación oficial</b>${escH(m.x)}`; b.classList.remove('hide'); beep(900, 150);
+  clearTimeout(COMP.offTm); COMP.offTm = setTimeout(() => b.classList.add('hide'), 10000);
+}
+// --- nueva carrera en la misma sala, con los mismos remeros ---
+async function compNueva(){
+  const s = COMP.data; if (!s) return;
+  const limpio = { listo:false, fin:null, of:null, dnf:null, d:null, t:null, p:null, spm:null, hr:null, cx:null, pen:null, sa:null, am:null, dq:null, dqm:null, rdy:null, fuera:null, mv:null };
+  try {
+    await Promise.all(Object.keys(s.rem || {}).map(id => fb('PATCH', `${COMP.sala}/rem/${id}`, limpio)));
+    await fb('PATCH', COMP.sala, { estado:'espera', hab:null, tp:null, t1:null, t2:null, t0:null, fs:null, rl:null, nr:(s.nr || 0) + 1 });
+  } catch(e){ compMsg(errFb(e)); }
+  ARB.blob = null; ARB.hash = null; COMP.finSnap = null; ARBV.ph = ''; compTick();
+}
+function compNuevaVista(s){   // todos: al empezar otra carrera en la sala se borra lo de la anterior
+  const nr = s.nr || 0; if (COMP.nrVisto === undefined) { COMP.nrVisto = nr; return; } if (COMP.nrVisto === nr) return;
+  COMP.nrVisto = nr; COMP.go = false; COMP.tStart = null; COMP.finData = null; COMP.sa = null; COMP.fase = ''; COMP.dq = false; COMP.finSnap = null; COMP.libre = false; COMP.autoK = null; COMP.avK = null; COMP.rlVisto = null;
+  if (!COMP.mirar && !COMP.esArb) { (async () => { try { if (R.running || R.finished || R.d > 0.5) { R.running = false; R.tarde = true; await liberarPM5(); await new Promise(r => setTimeout(r, 1500)); } resetRun(); if (pmOn() && CFG.autoProg) await programarPM5(true); } catch(e){} })(); compMsg('El árbitro armó una nueva carrera en la sala. Tocá «Estoy listo» cuando estés.'); }
+}
+// --- pesaje para peso ligero: foto con la cámara de la app (no de la galería), con nombre, fecha y hora grabados ---
+async function pesFoto(){
+  const kg = parseFloat(String($('cPesKg').value).replace(',', '.')); if (!(kg > 25 && kg < 160)) { compMsg('Escribí el peso que marca la balanza, en kg (ej.: 71,8).'); return; }
+  const yo = (COMP.data && COMP.data.rem && COMP.data.rem[COMP.id]) || {}, lim = /Femenino/.test(catDe(yo)) ? 59 : 72.5;
+  if (kg > lim && !$('cPesKg').dataset.ok) { $('cPesKg').dataset.ok = '1'; compMsg(`${String(kg).replace('.', ',')} kg supera el límite de peso ligero (${String(lim).replace('.', ',')} kg). Si igual querés mandarlo, tocá de nuevo.`); return; }
+  $('cPesBtn').disabled = true; compMsg('Abriendo la cámara…');
+  try {
+    if (!CAM.stream) { try { await camOn(); } catch(e){} await new Promise(r => setTimeout(r, 1500)); }
+    const v = $('camVideo'); if (!CAM.stream || !v.videoWidth) { compMsg('No se pudo abrir la cámara: permitila para esta página en Chrome.'); return; }
+    compMsg('Mostrá a la cámara la balanza y tu cara… la foto sale en 3 segundos.'); beep(700, 120); await new Promise(r => setTimeout(r, 3000)); beep(1100, 200);
+    const D = dimsCam(v, 720), c = document.createElement('canvas'); c.width = D.w; c.height = D.h; const g = c.getContext('2d'); pintaVideo(g, v, D);
+    const f = new Date(srvNow()), txt = `${CFG.activo} · pesaje ${String(kg).replace('.', ',')} kg · ${f.toLocaleDateString('es-AR')} ${f.toLocaleTimeString('es-AR', { hour12:false })} · sala ${COMP.sala}`;
+    g.fillStyle = 'rgba(0,0,0,.6)'; g.fillRect(0, D.h - 34, D.w, 34); g.fillStyle = '#fff'; g.font = '600 18px Roboto, system-ui, sans-serif'; g.textBaseline = 'middle'; g.fillText(txt, 10, D.h - 17);
+    const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', .7)), url = c.toDataURL('image/jpeg', .7), h = await sha256(blob);
+    await fb('PUT', `${COMP.sala}_p/${COMP.id}`, { img:url });
+    await fb('PATCH', `${COMP.sala}/rem/${COMP.id}`, { pes:{ kg, ts:{ '.sv':'timestamp' }, h:h.slice(0, 16), ok:null } });
+    compMsg('Pesaje enviado al árbitro.'); compTick();
+  } catch(e){ compMsg('No se pudo mandar el pesaje: ' + errFb(e)); }
+  finally { $('cPesBtn').disabled = false; delete $('cPesKg').dataset.ok; }
+}
+function pesTxt(e){
+  if (!esLig(catDe(e))) return '';
+  const p = e.pes; if (!p) return 'pesaje: falta';
+  const h = p.ts ? new Date(p.ts).toLocaleTimeString('es-AR', { hour12:false, hour:'2-digit', minute:'2-digit' }) : '';
+  return `pesaje ${String(p.kg).replace('.', ',')} kg · ${h}${p.ok === true ? ' · aprobado' : p.ok === false ? ' · rechazado' : ' · para revisar'}`;
+}
+async function pesVer(id){
+  const e = ((COMP.data || {}).rem || {})[id]; if (!e) return;
+  let img = null; try { img = (await fb('GET', `${COMP.sala}_p/${id}`) || {}).img; } catch(x){}
+  const d = document.createElement('div'); d.id = 'pesMod';
+  d.innerHTML = `<div class="card" style="max-width:560px;width:100%"><div class="lbl" style="font-size:19px">Pesaje · ${escH(e.n)}</div>
+    ${img ? `<img src="${img}" style="width:100%;border-radius:8px;margin-top:8px">` : '<div class="note">No llegó la foto.</div>'}
+    <div class="note">${escH(pesTxt(e))} · categoría ${escH(catDe(e))}</div>
+    <div class="row"><button class="pri" data-pok="1">Aprobar</button><button data-pok="0">Rechazar (pasa a la categoría sin límite de peso)</button><button data-pok="x">Cerrar</button></div></div>`;
+  d.onclick = async ev => {
+    const b = ev.target.closest('[data-pok]'); if (!b && ev.target !== d) return; d.remove(); if (!b || b.dataset.pok === 'x') return;
+    const ok = b.dataset.pok === '1', pa = { pes:{ ...e.pes, ok } }; if (!ok) pa.catA = sinLig(catDe(e));
+    try { await fb('PATCH', `${COMP.sala}/rem/${id}`, pa); if (!ok) compAviso('p' + id + Date.now(), `${e.n}: pesaje rechazado, compite en ${sinLig(catDe(e))}.`); } catch(x){ compMsg(errFb(x)); }
+    compTick();
+  };
+  document.body.appendChild(d);
+}
+
+// ================= vistas del árbitro =================
+const ARBV = { tab:'Largada', auto:true, ph:'', foco:null, rot:false, rotI:0, rotT:0 };
+const ARB_TABS = ['Largada', 'Carrera', 'Cámaras', 'Foco', 'Solo datos', 'Resultados'];
+const arbAngosto = () => window.innerWidth < 900;
+function arbFase(s, n){ if (!s) return 'espera'; if (compTerminada(s) || COMP.cerrada) return 'res'; if (s.estado === 'relargada' || (s.t1 && n < s.t0)) return 'cuenta'; if (COMP.go) return 'carrera'; return 'espera'; }
+function arbEstado(e, s){   // en palabras del árbitro (sin las instrucciones que son para el remero)
+  if (!arbEnLinea(e)) return { c:'no', t:'Sin señal' };
+  if (s && s.prueba) return { c:e.listo ? 'ok' : 'wa', t:e.listo ? 'Listo' : 'Esperando' };
+  const q = ckEstado(e, s), f = q.f.map(x => /fuerza/.test(x) ? 'falta probar el PM5' : /^PM5 en /.test(x) ? 'el PM5 tiene otra prueba' : /app/.test(x) ? 'app desactualizada' : x);
+  const hr = e.ck && e.ck.hr ? '' : ' · sin pulso';
+  if (q.c === 'v') return { c:e.listo ? 'ok' : 'wa', t:(e.listo ? 'Listo' : 'Esperando') + ' · PM5 OK' + hr };
+  return { c:q.c === 'r' ? 'no' : 'wa', t:(e.listo ? 'Listo' : 'Esperando') + ' · ' + f.join(' · ') };
+}
+function arbAlertas(s, n, C){
+  const out = [], L = compLista();
+  if (s.estado === 'relargada' && s.fs) out.push({ t:`Salida en falso: ${s.fs.n} (${s.fs.am >= 2 ? 'descalificado' : 'tarjeta amarilla'})`, id:(L.find(e => e.n === s.fs.n) || {}).id });
+  if (COMP.go && !compTerminada(s)) L.filter(e => !e.fin && !e.dq && part(e)).forEach(e => {
+    if (e.ts && n - e.ts > 8000) out.push({ t:`Sin señal: ${e.n} (calle ${C.info[e.id] ? C.info[e.id].calle : '–'})`, id:e.id });
+    else if (e.pm === false) out.push({ t:`PM5 desconectado: ${e.n}`, id:e.id });
+  });
+  L.filter(e => e.pes && e.pes.ok == null && esLig(catDe(e))).forEach(e => out.push({ t:`Pesaje para revisar: ${e.n}`, id:e.id, pes:true }));
+  return out;
+}
+const slot = (id, cls) => `<div class="aslot ${cls || ''}" data-slot="${id}"></div>`;
+const fmtRitmo = e => e.p ? fmt(e.p) : '–';
+function arbFila(e, C, T){   // valor principal de cada remero (metros en carrera, tiempo o metros al terminar)
+  if (e.dq) return 'DSQ'; if (e.fin) return T ? mfmt(e.of) + ' m' : (e.dnf ? 'DNF' : fmt(e.of)); return COMP.go ? (e.d || 0) + ' m' : '–';
+}
+function arbVLargada(s, C){
+  const L = compLista(), cats = todasCats();
+  return `<div class="aGrid">${L.map(e => { const I = C.info[e.id] || {}, st = arbEstado(e, s), ps = pesTxt(e);
+    return `<div class="aTile">${slot(e.id)}<div class="aInf"><b>${escH(e.n)}</b>${e.am ? ' <span title="tarjeta amarilla">🟨</span>' : ''}${e.dq ? ' <b class="no">DSQ</b>' : ''}
+      <div class="aSt ${st.c}">● ${escH(st.t)}</div>
+      <div class="aEd">Calle <input data-calle="${e.id}" value="${I.calle || ''}" inputmode="numeric" maxlength="2">
+        <select data-cat="${e.id}"><option value="">${escH(e.cat || 'Sin categoría')} (auto)</option>${cats.map(c => `<option${e.catA === c ? ' selected' : ''}>${escH(c)}</option>`).join('')}</select></div>
+      ${e.cl ? `<div class="aSub">${escH(e.cl)}${e.an ? ' · ' + e.an : ''}</div>` : e.an ? `<div class="aSub">${e.an}</div>` : ''}
+      ${ps ? `<div class="aSub ${e.pes && e.pes.ok == null ? 'wa' : ''}">${escH(ps)} ${e.pes ? `<button data-pes="${e.id}">ver</button>` : ''}</div>` : ''}
+      <button class="aDq" data-dq="${e.id}">${e.dq ? 'Quitar descalificación' : 'Descalificar'}</button></div></div>`; }).join('') || '<div class="note">Todavía no entró ningún remero: mandales la invitación por WhatsApp.</div>'}</div>`;
+}
+function arbVCarrera(s, C){
+  const T = s.modo === 'tiempo', L = compLista(), meta = T ? Math.max(100, ...L.map(e => C.info[e.id] ? C.info[e.id].d : 0)) * 1.05 : s.dist;
+  return `<div class="aCar">${L.map(e => { const I = C.info[e.id] || {}, pct = e.dq ? 0 : Math.max(0, Math.min(1, (I.d || 0) / meta));
+    return `<div class="aLn${e.dq ? ' dq' : ''}" data-fo="${e.id}"><div class="aPos" style="color:${I.col}">${I.pos || (e.dq ? '✖' : '')}</div>${slot(e.id, 'mini')}
+      <div class="aNm"><b>${escH(e.n)}</b>${e.am ? ' 🟨' : ''}<small>calle ${I.calle} · ${escH(catCorta(I.cat || ''))}</small></div>
+      <div class="aTrk"><div class="aBoat" style="left:calc((100% - 28px) * ${pct.toFixed(4)});background:${I.col}">${e.spm || ''}</div></div>
+      <div class="aD"><b>${arbFila(e, C, T)}</b></div><div class="aD"><b>${e.fin ? '' : fmtRitmo(e)}</b><small>${e.fin ? '' : '/500'}</small></div><div class="aD"><b>${e.fin || !e.spm ? '' : e.spm}</b><small>${e.fin || !e.spm ? '' : 's/m'}</small></div>
+      <div class="aD dif">${e.dq ? '' : e.fin ? '' : I.dif ? '−' + I.dif + ' m' : I.pos === 1 ? 'punta' : ''}</div></div>`; }).join('')}</div>`;
+}
+function arbVCamaras(s, C){
+  const L = compLista(); if (ARBV.rot && L.length && Date.now() - ARBV.rotT > 5000) { ARBV.rotT = Date.now(); ARBV.rotI = (ARBV.rotI + 1) % L.length; }
+  const n = L.length, cols = n <= 1 ? 1 : n <= 4 ? 2 : n <= 6 ? 3 : n <= 8 ? 4 : 5;
+  return `<div class="aMos" style="grid-template-columns:repeat(${arbAngosto() ? Math.min(2, cols) : cols},1fr)">${L.map((e, i) => { const I = C.info[e.id] || {};
+    return `<div class="aCam${ARBV.rot && i === ARBV.rotI ? ' rot' : ''}" data-fo="${e.id}">${slot(e.id)}<div class="aOv"><b class="aPp" style="background:${I.col}">${I.pos || I.calle}</b><span class="nn">${escH(e.n)}${e.am ? ' 🟨' : ''}</span><span class="dd">${COMP.go ? arbFila(e, C, s.modo === 'tiempo') + ' · ' + fmtRitmo(e) : 'calle ' + I.calle}</span></div></div>`; }).join('')}</div>
+    <label class="aChk"><input type="checkbox" id="arbRot"${ARBV.rot ? ' checked' : ''}> Rotación automática: agranda una cámara distinta cada 5 s</label>`;
+}
+function arbVFoco(s, C){
+  const L = compLista(); if (!L.length) return '<div class="note">Todavía no hay remeros.</div>';
+  if (!L.some(e => e.id === ARBV.foco)) ARBV.foco = L[0].id;
+  const e = L.find(x => x.id === ARBV.foco), I = C.info[e.id] || {}, ps = pesTxt(e);
+  return `<div class="aFoco"><div class="aBig">${slot(e.id)}<div class="aOv"><b class="aPp" style="background:${I.col}">${I.pos || I.calle}</b><span class="nn">${escH(e.n)} · calle ${I.calle}</span><span class="dd">${arbFila(e, C, s.modo === 'tiempo')} · ${fmtRitmo(e)} · ${e.spm || '–'} s/m</span></div></div>
+    <div class="aSide"><div class="aSub">${escH(I.cat || '')}${e.cl ? ' · ' + escH(e.cl) : ''}</div>${e.sa != null ? `<div class="aSub wa">⚑ ${saTxt(e)}</div>` : ''}${e.am ? `<div class="aSub">🟨 ${e.am} salida${e.am > 1 ? 's' : ''} en falso</div>` : ''}
+      ${ps ? `<div class="aSub">${escH(ps)} ${e.pes ? `<button data-pes="${e.id}">ver foto</button>` : ''}</div>` : ''}
+      <button class="aDq" data-dq="${e.id}">${e.dq ? 'Quitar descalificación' : 'Descalificar'}</button>
+      <div class="aLst">${L.map(x => { const J = C.info[x.id] || {}; return `<div class="${x.id === e.id ? 'on' : ''}" data-fo="${x.id}"><b style="color:${J.col}">${J.pos || '·'}</b> ${escH(x.n)} <small>${arbFila(x, C, s.modo === 'tiempo')}</small></div>`; }).join('')}</div></div></div>`;
+}
+// tabla estilo Time Team: por categoría, banderita con las s/m que avanza por la fila (es el bote), tiempo final al llegar
+function compTTHtml(yoId){
+  const s = COMP.data; if (!s) return ''; const C = compClasif(), T = s.modo === 'tiempo';
+  const el = s.t0 ? Math.max(0, (srvNow() - s.t0) / 1000) : 0, lead = Math.max(1, ...Object.values(C.info).map(x => x.d || 0));
+  const meta = T ? Math.max(lead * 1.05, el > 10 ? lead / el * s.dist : 0, 100) : s.dist;
+  const marcas = T ? [] : [0.25, 0.5, 0.75].map(f => Math.round(s.dist * (1 - f)));
+  return `<div class="tt"><div class="ttReg">${marcas.map((m, i) => `<span style="left:${(i + 1) * 25}%">${mfmt(m)}</span>`).join('')}</div>${C.cats.map(g => `
+    <div class="ttCat"><i style="background:${g.col}"></i>${escH(g.c)} · ${T ? fmt(s.dist, 0) : mfmt(s.dist) + ' m'} · ${g.L.length} remero${g.L.length > 1 ? 's' : ''}</div>
+    ${g.L.map(e => { const I = C.info[e.id], pct = Math.max(0, Math.min(1, (I.d || 0) / meta)), gris = e.dq || e.dnf || (e.fuera && !e.fin) || (COMP.go && !part(e));
+      const val = e.dq ? 'DSQ' : e.fin ? (T ? mfmt(e.of) + ' m' : e.dnf ? 'DNF' : fmt(e.of)) : COMP.go ? (T ? (e.d || 0) + ' m' : mfmt(Math.max(0, s.dist - (e.d || 0))) + ' m') : (e.listo ? 'listo' : '–');
+      const rit = e.fin && !e.dnf && !e.dq && e.of ? (T ? fmt(s.dist / e.of * 500) : fmt(e.of / s.dist * 500)) : fmtRitmo(e);
+      return `<div class="ttR${e.id === yoId ? ' yo' : ''}${gris ? ' gris' : ''}" ${e.id === yoId ? 'id="ttYo"' : ''}><b class="ttP">${I.pos || (e.dq ? '✖' : '')}</b><span class="ttV">${val}</span>
+        <span class="ttN">${escH(e.n)}${e.am ? ' 🟨' : ''}<small> · calle ${I.calle}</small></span><span class="ttF">${e.fin || e.dq ? '' : `<em style="left:calc((100% - 46px) * ${pct.toFixed(4)});background:${g.col};color:${g.col === '#f5c542' ? '#111' : '#fff'}">${e.spm || ''}</em>`}</span>
+        <span class="ttRt">${rit}</span><span class="ttDf">${!e.fin && !e.dq && I.dif ? '−' + I.dif + ' m' : ''}</span></div>`; }).join('')}`).join('')}</div>`;
+}
+function arbVDatos(s){
+  const M = compMsgs(), L = compLista();
+  return `<div class="aDat"><div>${compTTHtml(null)}</div><div class="aCom"><h3>Comunicación oficial</h3>
+    <div class="aIn"><input id="arbMsgTx" maxlength="200" placeholder="Escribir un aviso para todos…"><button class="pri" id="arbMsgOk">Enviar</button></div>
+    ${M.map(m => `<div class="aMsg">${escH(m.x)}<small>${m.t ? new Date(m.t).toLocaleTimeString('es-AR', { hour12:false, hour:'2-digit', minute:'2-digit' }) : ''}</small></div>`).join('') || '<div class="note">Sin avisos todavía.</div>'}
+    <div class="aSub">● Señal: ${L.filter(arbEnLinea).length} de ${L.length} con conexión</div></div></div>`;
+}
+function arbVRes(s){
+  if (!compTerminada(s) && !COMP.cerrada) return '<div class="note">Los resultados aparecen cuando termina la carrera. Mientras tanto, mirá Carrera o Solo datos.</div>';
+  const C = compClasif();
+  return C.cats.map(g => `<div class="ttCat" style="margin-top:14px"><i style="background:${g.col}"></i>${escH(g.c)}</div>` + compTablaHtml(g.L.map(e => e.id))).join('');
+}
+function arbRenderVista(){
+  const s = COMP.data, root = $('arbView'); if (!root || !s) return;
+  const n = srvNow(), ph = arbFase(s, n), L = compLista();
+  if (ph !== ARBV.ph) { ARBV.ph = ph; if (ARBV.auto) { const chico = arbAngosto() && L.length > 4; ARBV.tab = { espera:'Largada', cuenta:chico ? 'Solo datos' : 'Cámaras', carrera:chico ? 'Solo datos' : 'Carrera', res:'Resultados' }[ph]; } }
+  const C = compClasif();
+  $('arbTabs').innerHTML = ARB_TABS.map(t => `<button class="${t === ARBV.tab ? 'on' : ''}" data-at="${t}">${t}</button>`).join('') + `<span class="aRel">${s.t0 && n >= s.t0 && !compTerminada(s) ? (s.modo === 'tiempo' ? fmt(Math.max(0, s.dist - (n - s.t0) / 1000)) : fmt((n - s.t0) / 1000)) : ''}</span>`;
+  const A = arbAlertas(s, n, C);
+  $('arbAlert').innerHTML = A.map(a => `<div class="aAl" data-${a.pes ? 'pes' : 'fo'}="${a.id || ''}">⚠ ${escH(a.t)}</div>`).join('');
+  $('arbMovil').classList.toggle('hide', !arbAngosto());
+  // las cámaras se guardan aparte antes de redibujar, para no cortar el video
+  const park = $('arbGrid'); root.querySelectorAll('.vt').forEach(t => park.appendChild(t));
+  const f = { 'Largada':arbVLargada, 'Carrera':arbVCarrera, 'Cámaras':arbVCamaras, 'Foco':arbVFoco, 'Solo datos':arbVDatos, 'Resultados':arbVRes }[ARBV.tab];
+  const foc = document.activeElement && document.activeElement.id === 'arbMsgTx' ? $('arbMsgTx').value : null;
+  if (foc != null && ARBV.tab === 'Solo datos') { const x = root.querySelector('.tt'); if (x) x.outerHTML = compTTHtml(null); }   // no se pisa lo que el árbitro está escribiendo
+  else if (!(root.contains(document.activeElement) && /INPUT|SELECT/.test(document.activeElement.tagName))) root.innerHTML = f(s, C);
+  root.querySelectorAll('[data-slot]').forEach(sl => { const t = park.querySelector(`.vt[data-p="${sl.dataset.slot}"]`) || root.querySelector(`.vt[data-p="${sl.dataset.slot}"]`); if (t && t.parentNode !== sl) sl.appendChild(t); });
+  root.querySelectorAll('.vt video').forEach(v => { if (v.paused) v.play().catch(() => {}); });
+}
+
+// ================= pantalla de carrera del remero: como la del PM5 en una regata =================
+// arriba de la línea: lo que falta, s/m, ritmo grande y ritmo medio · abajo: el primero, el de adelante, vos y el de atrás (de tu categoría)
+function compRace4Html(conDatos){
+  const s = COMP.data; if (!s) return ''; const T = s.modo === 'tiempo', C = compClasif(), yoI = C.info[COMP.id];
+  const g = yoI ? C.cats.find(x => x.c === yoI.cat) : null, lst = g ? g.L.filter(e => !e.dq) : [];
+  const dy = R.d || 0, dOf = e => e.id === COMP.id ? (e.fin ? C.info[e.id].d : Math.max(dy, C.info[e.id].d || 0)) : (C.info[e.id] || {}).d || 0;
+  const ord = lst.slice().sort((a, b) => dOf(b) - dOf(a)), i = ord.findIndex(e => e.id === COMP.id);
+  let filas = [];
+  if (i >= 0) { const w = [ord[0], ord[i - 1], ord[i], ord[i + 1], ord[i + 2], ord[i + 3]]; filas = w.filter((e, k) => e && w.indexOf(e) === k).slice(0, 4); }
+  const rows = filas.map(e => { const yo = e.id === COMP.id, df = Math.round(dOf(e) - dy);
+    return `<div class="rcR${yo ? ' yo' : ''}"><b>${ord.indexOf(e) + 1}</b><span>${yo ? 'Vos · ' + escH(String(e.n).split(' ')[0]) : escH(e.n)}${e.am ? ' 🟨' : ''}</span><span class="${df > 0 ? 'up' : 'dn'}">${yo ? '' : (df > 0 ? '+' : df < 0 ? '−' : '') + Math.abs(df) + ' m'}</span></div>`; }).join('');
+  const falta = T ? fmt(Math.max(0, s.dist - R.t), 0) : String(Math.max(0, Math.ceil(s.dist - dy)));
+  const datos = `<div class="rcTop"><div><b>${falta}</b><small>${T ? 'tiempo que falta' : 'metros que faltan'}</small></div><div style="text-align:right"><b>${R.spm || 0}</b><small>s/m</small></div></div>
+    <div class="rcBig">${R.pace ? fmt(R.pace) : '–'}<small>/500 m ahora</small></div><div class="rcAvg"><b>${R.d > 20 ? fmt(R.t / R.d * 500) : '–'}</b><small>ritmo medio</small></div>`;
+  const msg = compMsgs()[0], pie = `<div class="rcPie">${escH(g ? g.c : '')} · ${T ? fmt(s.dist, 0) : mfmt(s.dist) + ' m'} · ${compLista().length} en la sala${msg ? `<br><b>Aviso:</b> ${escH(msg.x)}` : ''}</div>`;
+  const tog = `<button class="rcTog" data-rctab="1">Ver tabla completa</button>`;
+  return conDatos ? `<div class="race"><div class="rcL">${datos}</div><div class="rcRt">${rows}${pie}${tog}</div></div>` : `<div class="race1">${rows}${pie}${tog}</div>`;
+}
+function compTablaRemero(){ return `<div class="rcTabla">${compTTHtml(COMP.id)}</div><button class="rcTog" data-rctab="0">Volver a mi carrera</button>`; }
+document.addEventListener('click', ev => {
+  const b = ev.target.closest && ev.target.closest('[data-rctab]'); if (!b) return;
+  COMP.vTabla = b.dataset.rctab === '1'; try { compVivoRender(); } catch(e){} schedule();
+  setTimeout(() => { const y = document.getElementById('ttYo'); if (y) y.scrollIntoView({ block:'center' }); }, 50);   // mantener mi fila a la vista
+});
+// ================= PDF de resultados (sin librerías: PDF 1.4 con Helvetica) =================
+const HW = [[278, 278, 355, 556, 556, 889, 667, 191, 333, 333, 389, 584, 278, 333, 278, 278, 556, 556, 556, 556, 556, 556, 556, 556, 556, 556, 278, 278, 584, 584, 584, 556, 1015, 667, 667, 722, 722, 667, 611, 778, 722, 278, 500, 667, 556, 833, 722, 778, 667, 778, 722, 667, 611, 722, 667, 944, 667, 667, 611, 278, 278, 278, 469, 556, 333, 556, 556, 500, 556, 556, 278, 556, 556, 222, 222, 500, 222, 833, 556, 556, 556, 556, 333, 500, 278, 556, 500, 722, 500, 500, 500, 334, 260, 334, 584, 761, 556, 556, 222, 556, 333, 1000, 556, 556, 333, 1000, 667, 333, 1000, 556, 611, 556, 556, 222, 222, 333, 333, 350, 556, 1000, 333, 1000, 500, 333, 944, 556, 500, 667, 278, 333, 556, 556, 556, 556, 260, 556, 333, 737, 370, 556, 584, 333, 737, 333, 400, 584, 333, 333, 333, 556, 537, 278, 333, 333, 365, 556, 834, 834, 834, 611, 667, 667, 667, 667, 667, 667, 1000, 722, 667, 667, 667, 667, 278, 278, 278, 278, 722, 722, 778, 778, 778, 778, 778, 584, 778, 722, 722, 722, 722, 667, 667, 611, 556, 556, 556, 556, 556, 556, 889, 500, 556, 556, 556, 556, 278, 278, 278, 278, 556, 556, 556, 556, 556, 556, 556, 584, 611, 556, 556, 556, 556, 500, 556, 500], [278, 333, 474, 556, 556, 889, 722, 238, 333, 333, 389, 584, 278, 333, 278, 278, 556, 556, 556, 556, 556, 556, 556, 556, 556, 556, 333, 333, 584, 584, 584, 611, 975, 722, 722, 722, 722, 667, 611, 778, 722, 278, 556, 722, 611, 833, 722, 778, 667, 778, 722, 667, 611, 722, 667, 944, 667, 667, 611, 333, 278, 333, 584, 556, 333, 556, 611, 556, 611, 556, 333, 611, 611, 278, 278, 556, 278, 889, 611, 611, 611, 611, 389, 556, 333, 611, 556, 778, 556, 556, 500, 389, 280, 389, 584, 761, 556, 611, 278, 556, 500, 1000, 556, 556, 333, 1000, 667, 333, 1000, 611, 611, 611, 611, 278, 278, 500, 500, 350, 556, 1000, 333, 1000, 556, 333, 944, 611, 500, 667, 278, 333, 556, 556, 556, 556, 280, 556, 333, 737, 370, 556, 584, 333, 737, 333, 400, 584, 333, 333, 333, 611, 556, 278, 333, 333, 365, 556, 834, 834, 834, 611, 722, 722, 722, 722, 722, 722, 1000, 722, 667, 667, 667, 667, 278, 278, 278, 278, 722, 722, 778, 778, 778, 778, 778, 584, 778, 722, 722, 722, 722, 667, 667, 611, 556, 556, 556, 556, 556, 556, 889, 556, 556, 556, 556, 556, 278, 278, 278, 278, 611, 611, 611, 611, 611, 611, 611, 584, 611, 611, 611, 611, 611, 556, 611, 556]];
+function pdfAncho(txt, sz, b){ const w = HW[b ? 1 : 0]; let a = 0; for (const ch of String(txt)) { const c = pdfCod(ch); a += (c >= 32 && c <= 255 ? w[c - 32] : 556); } return a * sz / 1000; }
+const PDF_MAP = { '€':128, '‚':130, '„':132, '…':133, '–':150, '—':151, '‘':145, '’':146, '“':147, '”':148, '•':149, '−':45, '✖':120, '⚑':42, '🟨':42 };
+function pdfCod(ch){ const c = ch.codePointAt(0); if (c < 256) return c; return PDF_MAP[ch] || 63; }
+function pdfStr(t){ let o = ''; for (const ch of String(t)) { const c = pdfCod(ch); const x = String.fromCharCode(c); o += x === '(' || x === ')' || x === '\\' ? '\\' + x : x; } return o; }
+function pdfDoc(paginas){   // paginas: listas de [tipo, ...] en mm desde arriba a la izquierda (A4)
+  const k = 72 / 25.4, H = 297, objs = [], add = s => { objs.push(s); return objs.length; };
+  const f1 = add('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>'), f2 = add('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>');
+  const pagesId = objs.length + 1; objs.push(null); const kids = [];
+  for (const P of paginas) {
+    let c = '';
+    for (const op of P) {
+      if (op[0] === 'T') { const [, x, y, sz, txt, o] = op, b = o && o.b, col = (o && o.c) || [0, 0, 0], w = pdfAncho(txt, sz, b) / k, al = (o && o.al) || 'l';
+        const xx = al === 'r' ? x - w : al === 'c' ? x - w / 2 : x;
+        c += `BT /${b ? 'F2' : 'F1'} ${sz} Tf ${col.map(v => (v / 255).toFixed(3)).join(' ')} rg ${(xx * k).toFixed(2)} ${((H - y) * k).toFixed(2)} Td (${pdfStr(txt)}) Tj ET\n`; }
+      else if (op[0] === 'L') { const [, x1, y1, x2, y2, w, col] = op; c += `${(col || [0, 0, 0]).map(v => (v / 255).toFixed(3)).join(' ')} RG ${(w || .3) * k} w ${(x1 * k).toFixed(2)} ${((H - y1) * k).toFixed(2)} m ${(x2 * k).toFixed(2)} ${((H - y2) * k).toFixed(2)} l S\n`; }
+      else if (op[0] === 'R') { const [, x, y, w, h, col] = op; c += `${col.map(v => (v / 255).toFixed(3)).join(' ')} rg ${(x * k).toFixed(2)} ${((H - y - h) * k).toFixed(2)} ${(w * k).toFixed(2)} ${(h * k).toFixed(2)} re f\n`; }
+    }
+    const cs = add(`<< /Length ${c.length} >>\nstream\n${c}endstream`);
+    kids.push(add(`<< /Type /Page /Parent ${pagesId} 0 R /MediaBox [0 0 595.28 841.89] /Resources << /Font << /F1 ${f1} 0 R /F2 ${f2} 0 R >> >> /Contents ${cs} 0 R >>`));
+  }
+  objs[pagesId - 1] = `<< /Type /Pages /Kids [${kids.map(i => i + ' 0 R').join(' ')}] /Count ${kids.length} >>`;
+  const cat = add(`<< /Type /Catalog /Pages ${pagesId} 0 R >>`);
+  let out = '%PDF-1.4\n', off = [];
+  objs.forEach((o, i) => { off.push(out.length); out += `${i + 1} 0 obj\n${o}\nendobj\n`; });
+  const xr = out.length; out += `xref\n0 ${objs.length + 1}\n0000000000 65535 f \n` + off.map(o => String(o).padStart(10, '0') + ' 00000 n \n').join('');
+  out += `trailer\n<< /Size ${objs.length + 1} /Root ${cat} 0 R >>\nstartxref\n${xr}\n%%EOF`;
+  const u = new Uint8Array(out.length); for (let i = 0; i < out.length; i++) u[i] = out.charCodeAt(i) & 255;
+  return new Blob([u], { type:'application/pdf' });
+}
+function pdfFmt(v){ return v == null ? '' : fmt(v).replace(/^(\d):/, '0$1:'); }   // 03:14,3 como Time Team
+const pdfDif = (v, T) => v == null ? '' : (v >= 0 ? '+' : '−') + (T ? Math.abs(Math.round(v)) + ' m' : (Math.abs(v) >= 60 ? fmt(Math.abs(v)) : Math.abs(v).toFixed(1).replace('.', ',')));
+function compPdfTT(){
+  const s = COMP.data; if (!s) return null; const T = s.modo === 'tiempo', C = compClasif(), trAll = compTramos();
+  let paso = 1; while (Math.ceil(trAll.length / paso) > 6) paso++;
+  const idx = trAll.map((x, k) => k).filter(k => (k + 1) % paso === 0 || k === trAll.length - 1);
+  const fecha = new Date(s.t0 || Date.now()), pags = [], AZ = [116, 172, 223], GR = [80, 80, 80];
+  const titulo = tituloDe({ modo:s.modo, dist:s.dist, split:s.split });
+  const cab = (P, cat, n) => {
+    P.push(['R', 15, 12, 18, 18, AZ], ['T', 24, 20, 8, 'Indoor', { b:true, c:[255, 255, 255], al:'c' }], ['T', 24, 25, 8, 'IRT', { b:true, c:[255, 255, 255], al:'c' }]);
+    P.push(['T', 38, 18, 18, 'RESULTADOS', { b:true }], ['T', 38, 24, 9.5, `Competencia en vivo IndoorIRT · Sala ${COMP.sala}`], ['T', 38, 29, 9.5, `${fecha.toLocaleDateString('es-AR', { day:'numeric', month:'short', year:'numeric' })}${s.arbN ? ' · Árbitro: ' + s.arbN : ''}`]);
+    P.push(['T', 15, 41, 8, 'categoría', { c:GR }], ['T', 32, 41, 9, cat], ['T', 15, 49, 16, catCorta(cat).replace(/ [MF]$/, '')], ['T', 195, 41, 8, `${n} remero${n > 1 ? 's' : ''} · largada ${fecha.toLocaleTimeString('es-AR', { hour12:false, hour:'2-digit', minute:'2-digit' })}`, { al:'r', c:GR }], ['T', 195, 49, 16, T ? fmt(s.dist, 0) : mfmt(s.dist) + ' m', { al:'r' }]);
+    P.push(['L', 15, 51.5, 195, 51.5, .5]);
+    const xs = colX(); P.push(['T', 15, 57, 8.5, 'pos.'], ['T', 27, 57, 8.5, 'calle · remero/a']);
+    idx.forEach((k, j) => P.push(['T', xs[j], 57, 8.5, k === trAll.length - 1 ? 'final' : eje(trAll, trAll[k].b) + (T ? '' : ' m'), { al:'r' }])); P.push(['T', 195, 57, 8.5, 'diferencia', { al:'r' }], ['L', 15, 59, 195, 59, .3]);
+  };
+  const colX = () => { const ini = 100, fin = 175, n = idx.length; return idx.map((x, j) => n === 1 ? fin : ini + (fin - ini) * j / (n - 1)); };
+  const pie = (P, i, n) => { P.push(['L', 15, 280, 195, 280, .3], ['T', 15, 284, 7, `${new Date().toLocaleString('es-AR', { hour12:false })} · IndoorIRT · nano7798.github.io`, { c:GR }], ['T', 105, 285, 11, 'IndoorIRT', { b:true, al:'c' }], ['T', 195, 285, 11, `${i}/${n}`, { b:true, al:'r' }]);
+    P.push(['T', 15, 276, 6.5, `Tiempos del PM5 de cada remero por Bluetooth. Reglamento de edad: ${REGLA_TXT[s.regla || 'cari']}.${ARB.hash ? ' Video de la prueba · SHA-256 ' + ARB.hash.slice(0, 16) + '…' : ''}`, { c:GR }]); };
+  C.cats.forEach(g => {
+    const fin = g.L.filter(e => e.fin && !e.dnf && !e.dq), gan = fin[0], rows = g.L;
+    let P = [], y = 63; cab(P, g.c, rows.length); pags.push(P);
+    // puesto en cada parcial (dentro de la categoría)
+    const cum = e => idx.map(k => (e.cx || [])[k]), pp = idx.map((k, j) => { const v = rows.filter(e => !e.dq && (e.cx || [])[k] != null).map(e => [e.id, e.cx[k]]); v.sort((a, b) => T ? b[1] - a[1] : a[1] - b[1]); const m = {}; v.forEach(([id, x], i) => m[id] = i + 1); return m; });
+    rows.forEach(e => {
+      if (y > 262) { P = []; y = 63; cab(P, g.c + ' (sigue)', rows.length); pags.push(P); }
+      const I = C.info[e.id] || {}, xs = colX(), apellido = String(e.n);
+      P.push(['T', 15, y + 1, 12, I.pos ? I.pos + '.' : e.dq ? 'DSQ' : e.fin && e.dnf ? 'DNF' : 'DNS', { b:!!I.pos }], ['T', 27, y, 10, (() => { let t = `${I.calle ? I.calle + ' · ' : ''}${apellido}`; while (t.length > 4 && pdfAncho(t, 10, false) / (72 / 25.4) > 50) t = t.slice(0, -2); return t; })()], ['T', 27, y + 4, 6.5, (e.am ? 'tarjeta amarilla · ' : '') + (e.cl || 'Independiente') + (e.an ? ' · ' + e.an : '') + (esLig(catDe(e)) && e.pes ? ` · pesaje ${String(e.pes.kg).replace('.', ',')} kg${e.pes.ok ? ' verificado' : ''}` : ''), { c:GR }]);
+      if (e.dq || !e.fin || e.dnf) { P.push(['T', 100, y + 1, 9, e.dq ? 'Descalificado' + (e.dqm ? ' · ' + e.dqm : '') + (e.sa != null ? ` (${saTxt(e)})` : '') : e.dnf ? 'No terminó' : 'No largó', { c:GR }]); }
+      else {
+        const c = cum(e); let prevSeg = null;
+        idx.forEach((k, j) => { const v = c[j], a0 = j ? c[j - 1] : 0, seg = v != null && a0 != null ? v - a0 : null, last = j === idx.length - 1;
+          P.push(['T', xs[j] - 5, y, 9.5, v == null ? '' : (T ? mfmt(v) : pdfFmt(v)), { al:'r', b:last }], ['T', xs[j], y, 8, pp[j][e.id] ? `(${pp[j][e.id]})` : '', { al:'r', c:GR }]);
+          if (j > 0 && seg != null) { P.push(['T', xs[j] - 5, y + 3.6, 6.8, T ? mfmt(seg) + ' m' : pdfFmt(seg), { al:'r' }]); if (prevSeg != null) P.push(['T', xs[j] - 5, y + 6.8, 6.8, pdfDif(seg - prevSeg, T), { al:'r' }]); }
+          prevSeg = seg; });
+        if (gan && e !== gan) P.push(['T', 195, y, 9.5, T ? '−' + Math.round(gan.of - e.of) + ' m' : '+' + (e.of - gan.of).toFixed(1).replace('.', ','), { al:'r' }]);
+      }
+      P.push(['L', 15, y + 9, 195, y + 9, .15, [200, 200, 200]]); y += 13;
+    });
+  });
+  if (!pags.length) { const P = []; cab(P, '—', 0); pags.push(P); }
+  pags.forEach((P, i) => pie(P, i + 1, pags.length));
+  return pdfDoc(pags);
+}
+function compPdfCari(){   // planilla como la del Campeonato Argentino: una fila por remero, por categoría
+  const s = COMP.data; if (!s) return null; const T = s.modo === 'tiempo', C = compClasif(), fecha = new Date(s.t0 || Date.now());
+  const pags = []; let P = null, y = 0, n = 0;
+  const X = [12, 56, 74, 100, 124, 166, 182, 198];
+  const cab = () => { P = []; pags.push(P); y = 36;
+    P.push(['T', 105, 14, 12, `Resultados · Competencia IndoorIRT · Sala ${COMP.sala}`, { b:true, al:'c' }], ['T', 105, 20, 9, `${fecha.toLocaleDateString('es-AR', { weekday:'long', day:'numeric', month:'long', year:'numeric' })}${s.arbN ? ' · Árbitro: ' + s.arbN : ''} · Reglamento ${s.regla === 'wr' ? 'World Rowing' : 'CARI'}`, { al:'c' }]);
+    ['Categoría', 'Género', 'Apellido', 'Nombre', 'Institución/Club', 'Año Nac.', T ? 'Metros' : 'Tiempo', 'Resultado'].forEach((h, i) => P.push(['T', X[i], 30, 7.5, h, { b:true, al:i >= 5 ? 'r' : 'l' }]));
+    P.push(['L', 12, 32, 200, 32, .4]); };
+  cab();
+  C.cats.forEach(g => {
+    if (y > 270) cab();
+    P.push(['R', 12, y - 3.5, 188, 5, [225, 236, 246]], ['T', 13, y, 7.5, `${fecha.toLocaleDateString('es-AR')} · Distancia: ${T ? fmt(s.dist, 0) : s.dist + 'm'} · ${g.c}`, { b:true }]); y += 6;
+    g.L.forEach(e => {
+      if (y > 280) cab();
+      const I = C.info[e.id] || {}, [cb, ge] = String(g.c).split(' · '), parts = String(e.n).trim().split(/\s+/), ap = parts.length > 1 ? parts.pop() : parts[0], no = parts.length ? parts.join(' ') : '';
+      const res = e.dq ? 'DSQ' : !e.fin ? 'DNS' : e.dnf ? 'DNF' : String(I.pos || ''), val = e.fin && !e.dq && !e.dnf ? (T ? mfmt(e.of) : pdfFmt(e.of)) : '';
+      const corta = (t, w) => { t = String(t); while (t.length > 3 && pdfAncho(t, 7, false) / (72 / 25.4) > w) t = t.slice(0, -2); return t; };
+      [corta(cb, 45), ge || '', corta(ap.toUpperCase(), 25), corta(no.toUpperCase(), 23), corta(e.cl || 'Independiente', 36), e.an || '', val, res].forEach((v, i) => P.push(['T', X[i], y, 7, String(v), { al:i >= 5 ? 'r' : 'l' }]));
+      y += 4.6; n++;
+    });
+    y += 2;
+  });
+  pags.forEach((P, i) => P.push(['T', 105, 290, 7, `Competencia en vivo IndoorIRT · página ${i + 1} de ${pags.length}`, { al:'c', c:[90, 90, 90] }]));
+  return pdfDoc(pags);
+}
+function compPdfBajar(cual){
+  const b = cual === 'cari' ? compPdfCari() : compPdfTT(); if (!b) return;
+  const name = `Resultados_${COMP.sala}_${new Date((COMP.data && COMP.data.t0) || Date.now()).toISOString().slice(0, 10)}${cual === 'cari' ? '_CARI' : ''}.pdf`;
+  if (navigator.share && navigator.canShare && navigator.canShare({ files:[new File([b], name, { type:'application/pdf' })] }) && /Android|iPhone|iPad/.test(navigator.userAgent)) { navigator.share({ files:[new File([b], name, { type:'application/pdf' })] }).catch(() => bajar({ blob:b, name })); }
+  else bajar({ blob:b, name });
+}
+
 $('cCrear').onclick = () => compCrear(false);
 $('cCrearArb').onclick = () => compCrear(true);
 $('cCrearPrueba').onclick = () => compCrear(true, true);
