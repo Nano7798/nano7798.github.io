@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Prueba Bluefy · IndoorIRT</title>
+<style>
+body{font-family:system-ui,sans-serif;background:#14181d;color:#fff;margin:0;padding:18px;font-size:18px}
+h1{font-size:24px;margin:0 0 6px}p{color:#c9d1d9;margin:8px 0 14px}
+a.b{display:block;background:#1f6fd6;color:#fff;text-decoration:none;border-radius:10px;border-bottom:4px solid #0f4591;padding:14px 16px;margin:10px 0;font-weight:600}
+a.b small{display:block;font-weight:400;opacity:.8;word-break:break-all;font-size:13px;margin-top:3px}
+#est{background:#262e37;border-radius:10px;padding:12px 14px;margin:14px 0}
+.ok{color:#7ee2a8}.no{color:#ffb4b4}
+</style></head><body>
+<h1>Prueba de Bluefy</h1>
+<div id="est"></div>
+<p>Abrí esta página en <b>Safari</b> del iPhone y tocá los botones de a uno. Anotá cuál abre <b>Bluefy</b> directo en esta misma página (tiene que decir arriba «Estás en Bluefy»). Si un botón no hace nada o da error, volvé y probá el siguiente.</p>
+<div id="links"></div>
+<p>Cuando encuentres el que anda, pasame el número. Si estás en Bluefy, pasame también lo que dice el recuadro de arriba.</p>
+<script>
+const aqui = location.href.split('#')[0].split('?')[0] + '?desde=bluefy';
+const sin = aqui.replace(/^https?:\/\//, '');
+const op = [
+  ['1', 'bluefy://' + sin],
+  ['2', 'bluefy://open?url=' + encodeURIComponent(aqui)],
+  ['3', 'bluefy://' + aqui],
+  ['4', 'bluefy://open/' + aqui],
+  ['5', 'bluefy://?url=' + encodeURIComponent(aqui)],
+  ['6', 'bluefy://x-callback-url/open?url=' + encodeURIComponent(aqui)],
+];
+document.getElementById('links').innerHTML = op.map(([n, u]) => `<a class="b" href="${u}">Botón ${n}<small>${u}</small></a>`).join('');
+const bt = !!navigator.bluetooth, gd = bt && typeof navigator.bluetooth.getDevices === 'function';
+const vino = new URLSearchParams(location.search).get('desde') === 'bluefy';
+document.getElementById('est').innerHTML =
+  (bt ? '<b class="ok">Estás en Bluefy (hay Bluetooth)</b>' : '<b class="no">Estás en Safari u otro navegador sin Bluetooth</b>') +
+  `<br>Llegó desde un botón: ${vino ? '<b class="ok">sí</b>' : 'no'}` +
+  (bt ? `<br>Recordar el PM5 (getDevices): ${gd ? '<b class="ok">sí</b>' : '<b class="no">no</b>'}` : '') +
+  `<br><small>${navigator.userAgent}</small>`;
+</script>
+</body></html>
